@@ -1,0 +1,189 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { COMMON_ERROR_CODES, MEDIA_ERROR_CODES } from '@patudos/shared';
+import { AppError } from '../common/errors/app-error.js';
+import { type Prisma } from '../generated/prisma/client.js';
+import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { StorageService } from '../storage/storage.service.js';
+import {
+  type PrivateUserDto,
+  type PublicUserDto,
+  type UpdateMeDto,
+} from './dto/user.dto.js';
+
+const publicSelect = {
+  id: true,
+  displayName: true,
+  createdAt: true,
+  avatarPhoto: { select: { id: true, status: true, variants: true } },
+} satisfies Prisma.UserSelect;
+
+type UserWithAvatar = Prisma.UserGetPayload<{ include: { avatarPhoto: true } }>;
+type PublicUserRow = Prisma.UserGetPayload<{ select: typeof publicSelect }>;
+
+@Injectable()
+export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+  /** Include needed by toPrivateDto. */
+  readonly privateInclude = { avatarPhoto: true } satisfies Prisma.UserInclude;
+  /** Select needed by toPublicDto (embed in other DTOs, e.g. animal.owner). */
+  readonly publicSelect = publicSelect;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
+
+  toPublicDto(user: PublicUserRow): PublicUserDto {
+    return {
+      id: user.id,
+      displayName: user.displayName,
+      avatar: user.avatarPhoto
+        ? toPhotoDto(user.avatarPhoto, this.storage)
+        : null,
+      createdAt: user.createdAt.toISOString(),
+    };
+  }
+
+  toPrivateDto(user: UserWithAvatar): PrivateUserDto {
+    return {
+      ...this.toPublicDto(user),
+      email: user.email,
+      phone: user.phone,
+      locale: user.locale as PrivateUserDto['locale'],
+      role: user.role,
+    };
+  }
+
+  async getPrivate(userId: string): Promise<PrivateUserDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: this.privateInclude,
+    });
+    if (!user)
+      throw new AppError(
+        COMMON_ERROR_CODES.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'User not found',
+      );
+    return this.toPrivateDto(user);
+  }
+
+  async updateMe(userId: string, dto: UpdateMeDto): Promise<PrivateUserDto> {
+    if (dto.avatarPhotoId) {
+      const photo = await this.prisma.photo.findFirst({
+        where: { id: dto.avatarPhotoId, ownerId: userId },
+        select: { status: true },
+      });
+      if (!photo)
+        throw new AppError(
+          MEDIA_ERROR_CODES.PHOTO_NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'Photo not found',
+        );
+      if (photo.status !== 'READY') {
+        throw new AppError(
+          MEDIA_ERROR_CODES.PHOTO_NOT_READY,
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'Photo not processed yet',
+        );
+      }
+    }
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        displayName: dto.displayName,
+        phone: dto.phone,
+        locale: dto.locale,
+        avatarPhotoId: dto.avatarPhotoId,
+      },
+      include: this.privateInclude,
+    });
+    return this.toPrivateDto(user);
+  }
+
+  /**
+   * GDPR erasure: the user row goes away with everything hanging off it (cascades),
+   * then the photo objects are removed from storage.
+   */
+  async deleteAccount(userId: string): Promise<void> {
+    const photos = await this.prisma.photo.findMany({
+      where: { ownerId: userId },
+      select: { variants: true, incomingKey: true },
+    });
+    await this.prisma.user.delete({ where: { id: userId } });
+
+    const keys = photos.map(photoObjectKeys);
+    const publicKeys = keys.flatMap((k) => k.public);
+    const incomingKeys = keys.flatMap((k) => k.incoming);
+    try {
+      if (publicKeys.length)
+        await this.storage.deleteObjects('public', publicKeys);
+      if (incomingKeys.length)
+        await this.storage.deleteObjects('incoming', incomingKeys);
+    } catch (err) {
+      // The account is already gone; log so the objects can be cleaned up by hand.
+      this.logger.error(
+        `orphaned objects after deleting user ${userId}: ${[...publicKeys, ...incomingKeys].join(',')} — ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  }
+
+  /** GDPR portability: every personal data point we hold, as plain JSON. */
+  async exportData(userId: string): Promise<Record<string, unknown>> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: {
+        avatarPhoto: true,
+        photos: true,
+        animals: {
+          include: {
+            breed: true,
+            photos: { include: { photo: true }, orderBy: { position: 'asc' } },
+          },
+        },
+        identities: { select: { provider: true, createdAt: true } },
+      },
+    });
+    const photoUrls = (p: { id: string; status: string; variants: unknown }) =>
+      toPhotoDto(p as never, this.storage);
+    return {
+      exportedAt: new Date().toISOString(),
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        phone: user.phone,
+        locale: user.locale,
+        role: user.role,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        avatar: user.avatarPhoto ? photoUrls(user.avatarPhoto) : null,
+        linkedAccounts: user.identities,
+      },
+      animals: user.animals.map((a) => ({
+        id: a.id,
+        name: a.name,
+        species: a.species,
+        breed: a.breed?.namePt ?? null,
+        sex: a.sex,
+        birthDate: a.birthDate,
+        birthPrecision: a.birthPrecision,
+        size: a.size,
+        colors: a.colors,
+        distinctiveMarks: a.distinctiveMarks,
+        neutered: a.neutered,
+        microchip: a.microchip,
+        publicSlug: a.publicSlug,
+        createdAt: a.createdAt,
+        photos: a.photos.map((ap) => photoUrls(ap.photo)).filter(Boolean),
+      })),
+      photos: user.photos.map((p) => ({
+        id: p.id,
+        status: p.status,
+        createdAt: p.createdAt,
+        urls: photoUrls(p),
+      })),
+    };
+  }
+}

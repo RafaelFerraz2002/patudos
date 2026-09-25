@@ -8,3 +8,5 @@ onlyBuiltDependencies:
   - esbuild
   - prisma
   - unrs-resolver
+  - argon2
+  - sharp

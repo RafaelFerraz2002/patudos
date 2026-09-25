@@ -1,4 +1,4 @@
-export const ptPT = {
+export const common = {
   app: { name: 'Patudos' },
   tabs: { feed: 'Início', map: 'Mapa', lostFound: 'Perdidos & Achados', profile: 'Perfil' },
   common: {

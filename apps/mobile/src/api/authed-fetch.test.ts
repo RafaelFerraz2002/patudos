@@ -1,0 +1,88 @@
+import type { AuthTokens } from '@patudos/shared';
+import { useSession } from '@/auth/session-store';
+import { authedFetch } from './authed-fetch';
+import { ApiClientError } from './client';
+
+jest.mock('@/auth/token-storage', () => ({
+  tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
+}));
+
+const fetchMock = jest.fn();
+global.fetch = fetchMock as unknown as typeof fetch;
+
+const tokens: AuthTokens = {
+  accessToken: 'old-access',
+  accessExpiresIn: 900,
+  refreshToken: 'r'.repeat(30),
+};
+const fresh: AuthTokens = {
+  accessToken: 'new-access',
+  accessExpiresIn: 900,
+  refreshToken: 's'.repeat(30),
+};
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+function authHeader(call: number) {
+  const [, init] = fetchMock.mock.calls[call] as [string, RequestInit];
+  return (init.headers as Record<string, string>).authorization;
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  useSession.setState({ status: 'signedIn', tokens, user: null });
+});
+
+describe('authedFetch', () => {
+  it('attaches the access token', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    await authedFetch('/v1/me');
+    expect(authHeader(0)).toBe('Bearer old-access');
+  });
+
+  it('refreshes once on 401 and retries with the new token', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockResolvedValueOnce(json(200, { user: {}, tokens: fresh }))
+      .mockResolvedValueOnce(json(200, { id: 'me' }));
+    const result = await authedFetch<{ id: string }>('/v1/me');
+    expect(result).toEqual({ id: 'me' });
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('/v1/auth/refresh');
+    expect(authHeader(2)).toBe('Bearer new-access');
+    expect(useSession.getState().tokens).toEqual(fresh);
+  });
+
+  it('signs out when the refresh token is rejected', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'INVALID_REFRESH_TOKEN', message: 'nope' }),
+      );
+    await expect(authedFetch('/v1/me')).rejects.toBeInstanceOf(ApiClientError);
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
+  it('keeps the session when the refresh fails because of the network', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
+    expect(useSession.getState().status).toBe('signedIn');
+  });
+
+  it('throws UNAUTHORIZED without a network call when signed out', async () => {
+    useSession.setState({ status: 'signedOut', tokens: null });
+    await expect(authedFetch('/v1/me')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

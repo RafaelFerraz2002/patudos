@@ -1,0 +1,183 @@
+import { randomInt } from 'node:crypto';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AUTH_ERROR_CODES } from '@patudos/shared';
+import { AppError } from '../common/errors/app-error.js';
+import { type Env } from '../config/env.js';
+import { MailService } from '../mail/mail.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { UsersService } from '../users/users.service.js';
+import {
+  type AuthResponseDto,
+  type RegisterDto,
+  type ResetPasswordDto,
+} from './dto/auth.dto.js';
+import { PasswordService } from './password.service.js';
+import { TokenService } from './token.service.js';
+
+const RESET_MAX_ATTEMPTS = 5;
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private readonly resetTtlMinutes: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+    private readonly passwords: PasswordService,
+    private readonly tokens: TokenService,
+    private readonly mail: MailService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.resetTtlMinutes = config.get('PASSWORD_RESET_TTL_MINUTES', {
+      infer: true,
+    });
+  }
+
+  async register(dto: RegisterDto): Promise<AuthResponseDto> {
+    const existing = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true },
+    });
+    if (existing)
+      throw new AppError(
+        AUTH_ERROR_CODES.EMAIL_TAKEN,
+        HttpStatus.CONFLICT,
+        'Email already registered',
+      );
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        passwordHash: await this.passwords.hash(dto.password),
+        displayName: dto.displayName,
+        locale: dto.locale ?? 'pt-PT',
+      },
+      include: this.users.privateInclude,
+    });
+    return {
+      user: this.users.toPrivateDto(user),
+      tokens: await this.tokens.issue(user),
+    };
+  }
+
+  async login(email: string, password: string): Promise<AuthResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      include: this.users.privateInclude,
+    });
+    // Same error for unknown email and wrong password.
+    if (!user || !(await this.passwords.verify(user.passwordHash, password))) {
+      throw new AppError(
+        AUTH_ERROR_CODES.INVALID_CREDENTIALS,
+        HttpStatus.UNAUTHORIZED,
+        'Invalid email or password',
+      );
+    }
+    if (user.status === 'SUSPENDED') {
+      throw new AppError(
+        AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
+        HttpStatus.FORBIDDEN,
+        'Account suspended',
+      );
+    }
+    return {
+      user: this.users.toPrivateDto(user),
+      tokens: await this.tokens.issue(user),
+    };
+  }
+
+  async refresh(refreshToken: string): Promise<AuthResponseDto> {
+    const { userId, tokens } = await this.tokens.rotate(refreshToken);
+    const user = await this.users.getPrivate(userId);
+    return { user, tokens };
+  }
+
+  logout(refreshToken: string): Promise<void> {
+    return this.tokens.revokeByToken(refreshToken);
+  }
+
+  /** Always resolves, so the endpoint cannot be used to discover which emails exist. */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, locale: true },
+    });
+    if (!user) return;
+
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    await this.prisma.$transaction([
+      this.prisma.passwordResetCode.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.passwordResetCode.create({
+        data: {
+          userId: user.id,
+          codeHash: await this.passwords.hash(code),
+          expiresAt: new Date(Date.now() + this.resetTtlMinutes * 60_000),
+        },
+      }),
+    ]);
+    try {
+      await this.mail.sendPasswordResetCode(
+        email,
+        code,
+        this.resetTtlMinutes,
+        user.locale,
+      );
+    } catch (err) {
+      this.logger.error(
+        `could not send reset email: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true },
+    });
+    const reset = user
+      ? await this.prisma.passwordResetCode.findFirst({
+          where: {
+            userId: user.id,
+            usedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : null;
+    if (!user || !reset || reset.attempts >= RESET_MAX_ATTEMPTS)
+      throw invalidResetCode();
+
+    if (!(await this.passwords.verify(reset.codeHash, dto.code))) {
+      await this.prisma.passwordResetCode.update({
+        where: { id: reset.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalidResetCode();
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.passwordResetCode.update({
+        where: { id: reset.id },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await this.passwords.hash(dto.newPassword) },
+      }),
+    ]);
+    await this.tokens.revokeAllForUser(user.id);
+  }
+}
+
+function invalidResetCode() {
+  return new AppError(
+    AUTH_ERROR_CODES.INVALID_RESET_CODE,
+    HttpStatus.BAD_REQUEST,
+    'Invalid or expired code',
+  );
+}

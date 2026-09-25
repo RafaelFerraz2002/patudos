@@ -22,8 +22,45 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   CORS_ORIGINS: csv,
   WEB_BASE_URL: z.url(),
-  /** Global fallback rate limit (requests per minute per IP). Sensitive routes get stricter, named limits. */
+  /** Global fallback rate limit (requests per minute per IP). */
   THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(120),
+  /** Rate limit for auth endpoints (requests per minute per IP). */
+  THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(10),
+
+  // --- Auth ---
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_ACCESS_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+
+  // --- Object storage (S3 compatible) ---
+  S3_ENDPOINT: z.url(),
+  /** Endpoint as reachable by clients (presigned URLs, public photo URLs). Defaults to S3_ENDPOINT. */
+  S3_PUBLIC_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  S3_BUCKET_INCOMING: z.string().default('incoming'),
+  S3_BUCKET_PUBLIC: z.string().default('public'),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
+  // --- Email (SMTP) ---
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  MAIL_FROM: z.string().min(3).default('Patudos <no-reply@patudos.local>'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -6,10 +6,12 @@ import {
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { type Response } from 'express';
+import { Public } from '../common/auth/index.js';
 import { HealthDto } from './health.dto.js';
 import { HealthService } from './health.service.js';
 
 @ApiTags('infra')
+@Public()
 @SkipThrottle()
 @Controller({ path: 'health', version: undefined })
 export class HealthController {

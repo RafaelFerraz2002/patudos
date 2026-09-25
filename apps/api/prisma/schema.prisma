@@ -1,5 +1,5 @@
-// Models arrive in Phase 1. Geographic columns use Unsupported("geography(Point,4326)")
-// and get their GiST indexes in hand-written migration SQL.
+// Geographic columns use Unsupported("geography(Point,4326)") and get their GiST indexes
+// in hand-written migration SQL (Phase 3). Keep enums in sync with packages/shared/src/enums.ts.
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,4 +7,213 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------- Accounts ----------
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AuthProvider {
+  GOOGLE
+  APPLE
+}
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  email         String     @unique @db.Citext
+  passwordHash  String
+  displayName   String
+  /// Never shown publicly; shared inside a chat only if the owner opts in (Phase 3).
+  phone         String?
+  locale        String     @default("pt-PT")
+  role          UserRole   @default(USER)
+  status        UserStatus @default(ACTIVE)
+  avatarPhotoId String?    @db.Uuid
+  avatarPhoto   Photo?     @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  identities         AuthIdentity[]
+  refreshTokens      RefreshToken[]
+  passwordResetCodes PasswordResetCode[]
+  photos             Photo[]             @relation("PhotoOwner")
+  animals            Animal[]
+}
+
+/// Prepared for Google/Apple Sign-In (not MVP).
+model AuthIdentity {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  AuthProvider
+  subject   String
+  createdAt DateTime     @default(now())
+
+  @@unique([provider, subject])
+}
+
+/// Opaque rotating refresh tokens. Reusing a rotated token revokes its whole family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model PasswordResetCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// ---------- Media ----------
+
+enum PhotoStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+/// Processed variants live in the public bucket; the raw upload is deleted after processing.
+model Photo {
+  id          String      @id @default(uuid()) @db.Uuid
+  ownerId     String      @db.Uuid
+  owner       User        @relation("PhotoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  status      PhotoStatus @default(PENDING)
+  contentType String
+  incomingKey String?
+  /// { thumb: {key,width,height}, medium: {...}, large: {...} } — set when READY
+  variants    Json?
+  width       Int?
+  height      Int?
+  createdAt   DateTime    @default(now())
+
+  animalPhotos AnimalPhoto[]
+  avatarOf     User[]          @relation("UserAvatar")
+  embedding    PhotoEmbedding?
+
+  @@index([ownerId])
+}
+
+/// Reserved for image-similarity matching v2 (pgvector). Written by nothing yet.
+model PhotoEmbedding {
+  photoId   String                     @id @db.Uuid
+  photo     Photo                      @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  model     String
+  embedding Unsupported("vector(512)")
+  createdAt DateTime                   @default(now())
+}
+
+// ---------- Animals ----------
+
+enum Species {
+  DOG
+  CAT
+  OTHER
+}
+
+enum Sex {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum AnimalSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum Color {
+  BLACK
+  WHITE
+  BROWN
+  GREY
+  GOLDEN
+  CREAM
+  ORANGE
+  BRINDLE
+  TRICOLOR
+  SPOTTED
+}
+
+enum BirthPrecision {
+  DAY
+  MONTH
+  YEAR
+}
+
+model Breed {
+  id      Int     @id @default(autoincrement())
+  species Species
+  namePt  String
+  nameEn  String
+  animals Animal[]
+
+  @@unique([species, namePt])
+}
+
+model Animal {
+  id               String          @id @default(uuid()) @db.Uuid
+  ownerId          String          @db.Uuid
+  owner            User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name             String
+  species          Species
+  breedId          Int?
+  breed            Breed?          @relation(fields: [breedId], references: [id], onDelete: SetNull)
+  sex              Sex             @default(UNKNOWN)
+  birthDate        DateTime?       @db.Date
+  birthPrecision   BirthPrecision?
+  size             AnimalSize
+  colors           Color[]
+  distinctiveMarks String?
+  neutered         Boolean?
+  /// Private: only ever returned to the owner (and in the GDPR export).
+  microchip        String?
+  /// Used in public URLs (/p/:slug).
+  publicSlug       String          @unique
+  /// Printed on the collar QR (/q/:token); can be regenerated.
+  qrToken          String          @unique
+  followersCount   Int             @default(0)
+  postsCount       Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  photos AnimalPhoto[]
+
+  @@index([ownerId])
+}
+
+model AnimalPhoto {
+  animalId String @db.Uuid
+  animal   Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  photoId  String @db.Uuid
+  photo    Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  position Int
+
+  @@id([animalId, photoId])
+  @@unique([animalId, position])
 }

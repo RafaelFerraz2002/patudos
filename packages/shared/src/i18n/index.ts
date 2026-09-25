@@ -1,5 +1,5 @@
-import { en } from './en.js';
-import { ptPT } from './pt-PT.js';
+import { en } from './en/index.js';
+import { ptPT } from './pt-PT/index.js';
 
 export const resources = {
   'pt-PT': { translation: ptPT },
@@ -7,4 +7,5 @@ export const resources = {
 } as const;
 
 export type TranslationKeys = typeof ptPT;
+export type { DeepStringify } from './types.js';
 export { ptPT, en };

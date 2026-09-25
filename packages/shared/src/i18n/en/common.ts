@@ -1,8 +1,7 @@
-import { type TranslationKeys } from './index.js';
+import { type common as ptCommon } from '../pt-PT/common.js';
+import { type DeepStringify } from '../types.js';
 
-type DeepStringify<T> = { [K in keyof T]: T[K] extends string ? string : DeepStringify<T[K]> };
-
-export const en: DeepStringify<TranslationKeys> = {
+export const common: DeepStringify<typeof ptCommon> = {
   app: { name: 'Patudos' },
   tabs: { feed: 'Home', map: 'Map', lostFound: 'Lost & Found', profile: 'Profile' },
   common: { retry: 'Try again', loading: 'Loading…', back: 'Back', cancel: 'Cancel', save: 'Save' },

@@ -11,7 +11,7 @@ jest.mock('@/api/client', () => {
 const apiFetchMock = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 function wrapper({ children }: PropsWithChildren) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 

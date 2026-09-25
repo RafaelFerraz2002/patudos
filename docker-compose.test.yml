@@ -1,6 +1,6 @@
 name: patudos-test
 
-# Throwaway database for the API e2e suite (pnpm test:e2e). Data lives in memory only.
+# Throwaway database + object store + SMTP sink for the API e2e suite (pnpm test:e2e). Data lives in memory only.
 services:
   db-test:
     build: ./docker/postgres
@@ -14,6 +14,33 @@ services:
       - /var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U patudos -d patudos_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  minio-test:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    environment:
+      MINIO_ROOT_USER: patudos
+      MINIO_ROOT_PASSWORD: patudos-test
+      MINIO_DEFAULT_BUCKETS: incoming,public:download
+    ports:
+      - '9100:9000'
+    tmpfs:
+      - /bitnami/minio/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit-test:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '1125:1025' # SMTP
+      - '8125:8025' # HTTP API, used by e2e to read the reset code
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
       interval: 2s
       timeout: 3s
       retries: 30
