@@ -1,0 +1,97 @@
+import type { AuthTokens, PrivateUser } from '@patudos/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { PropsWithChildren } from 'react';
+import { meApi } from '@/api/auth';
+import { ApiClientError } from '@/api/client';
+import { useSession } from '@/auth/session-store';
+import { meQueryKey } from '@/auth/use-me';
+import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
+
+jest.mock('@/api/auth', () => ({
+  meApi: { get: jest.fn(), update: jest.fn(), delete: jest.fn(), export: jest.fn() },
+}));
+jest.mock('@/auth/token-storage', () => ({
+  tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
+}));
+jest.mock('@/api/client', () => {
+  const actual = jest.requireActual('@/api/client');
+  return { ...actual, apiFetch: jest.fn().mockResolvedValue(undefined) };
+});
+
+const api = meApi as jest.Mocked<typeof meApi>;
+
+const tokens: AuthTokens = { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) };
+const user: PrivateUser = {
+  id: '5f2b4d4e-0d8b-4f3c-9a2b-1c2d3e4f5a6b',
+  displayName: 'Ana',
+  avatar: null,
+  createdAt: '2026-09-25T00:00:00.000Z',
+  email: 'ana@example.com',
+  phone: null,
+  locale: 'pt-PT',
+  role: 'USER',
+};
+
+let queryClient: QueryClient;
+function wrapper({ children }: PropsWithChildren) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  });
+  useSession.setState({ status: 'signedIn', tokens, user });
+});
+
+describe('useUpdateMe', () => {
+  it('updates the cache and the session user', async () => {
+    const updated = { ...user, displayName: 'Ana Silva', locale: 'en' as const };
+    api.update.mockResolvedValue(updated);
+    const setQueryData = jest.spyOn(queryClient, 'setQueryData');
+    const { result } = await renderHook(() => useUpdateMe(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ displayName: 'Ana Silva', locale: 'en' });
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(api.update).toHaveBeenCalledWith({ displayName: 'Ana Silva', locale: 'en' });
+    expect(setQueryData).toHaveBeenCalledWith(meQueryKey, updated);
+    expect(useSession.getState().user).toEqual(updated);
+  });
+});
+
+describe('useDeleteAccount', () => {
+  it('signs out and drops cached queries after deleting', async () => {
+    api.delete.mockResolvedValue(undefined);
+    const removeQueries = jest.spyOn(queryClient, 'removeQueries');
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate('secret123');
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(api.delete).toHaveBeenCalledWith('secret123');
+    expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
+    expect(removeQueries).toHaveBeenCalled();
+  });
+
+  it('keeps the session when the password is wrong', async () => {
+    api.delete.mockRejectedValue(
+      new ApiClientError({ statusCode: 401, code: 'WRONG_PASSWORD', message: 'wrong' }),
+    );
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate('nope');
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect((result.current.error as ApiClientError).code).toBe('WRONG_PASSWORD');
+    expect(useSession.getState().status).toBe('signedIn');
+  });
+});

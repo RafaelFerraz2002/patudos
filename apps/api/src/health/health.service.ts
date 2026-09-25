@@ -1,11 +1,9 @@
-import { createRequire } from 'node:module';
 import { Injectable, Logger } from '@nestjs/common';
+import { readApiVersion } from '../config/version.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type HealthDto } from './health.dto.js';
 
-const { version } = createRequire(import.meta.url)('../../package.json') as {
-  version: string;
-};
+const version = readApiVersion();
 
 @Injectable()
 export class HealthService {

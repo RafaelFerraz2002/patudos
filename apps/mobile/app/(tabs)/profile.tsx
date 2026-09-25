@@ -1,9 +1,40 @@
+import { type PrivateUser } from '@patudos/shared';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSession } from '@/auth/session-store';
+import { useMe } from '@/auth/use-me';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
+import { MyAnimalsSection } from '@/features/animals/MyAnimalsSection';
+import { errorMessageKey } from '@/features/auth/error-message';
+import { ActionRow } from '@/features/profile/ActionRow';
+import { Avatar } from '@/features/profile/Avatar';
+import { exportErrorKey, useExportData } from '@/features/profile/use-export-data';
+import { useEndSession } from '@/features/profile/use-profile-mutations';
+import { radius, spacing, useTheme } from '@/theme';
 
 export default function ProfileScreen() {
+  const status = useSession((s) => s.status);
+  if (status === 'loading') return <LoadingProfile />;
+  if (status === 'signedOut') return <SignedOutProfile />;
+  return <SignedInProfile />;
+}
+
+function LoadingProfile() {
   const { t } = useTranslation();
+  return (
+    <Screen>
+      <StateView kind="loading" title={t('common.loading')} />
+    </Screen>
+  );
+}
+
+function SignedOutProfile() {
+  const { t } = useTranslation();
+  const router = useRouter();
   return (
     <Screen>
       <StateView
@@ -12,6 +43,123 @@ export default function ProfileScreen() {
         body={t('profile.emptyBody')}
         icon="person-circle-outline"
       />
+      <View style={styles.ctaGroup}>
+        <Button label={t('auth.profile.signIn')} onPress={() => router.push('/(auth)/login')} />
+        <Button
+          label={t('auth.profile.register')}
+          variant="secondary"
+          onPress={() => router.push('/(auth)/register')}
+        />
+      </View>
     </Screen>
   );
 }
+
+function SignedInProfile() {
+  const { t } = useTranslation();
+  const sessionUser = useSession((s) => s.user);
+  const me = useMe();
+  const user = me.data ?? sessionUser;
+
+  if (!user) {
+    return (
+      <Screen>
+        {me.isError ? (
+          <StateView
+            kind="error"
+            title={t('auth.profile.loadErrorTitle')}
+            body={t(errorMessageKey(me.error))}
+            actionLabel={t('common.retry')}
+            onAction={() => void me.refetch()}
+          />
+        ) : (
+          <StateView kind="loading" title={t('common.loading')} />
+        )}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={styles.content}>
+        <ProfileHeader user={user} />
+        <MyAnimalsSection />
+        <ProfileActions />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function ProfileHeader({ user }: { user: PrivateUser }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Avatar
+        name={user.displayName}
+        photo={user.avatar}
+        accessibilityLabel={t('auth.profile.avatar', { name: user.displayName })}
+      />
+      <View style={styles.identity}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+          {user.displayName}
+        </Text>
+        <Text style={[styles.email, { color: colors.muted }]} numberOfLines={1}>
+          {user.email}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ProfileActions() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const endSession = useEndSession();
+  const exportData = useExportData();
+
+  return (
+    <View style={styles.actions}>
+      {exportData.error ? <Notice kind="error" text={t(exportErrorKey(exportData.error))} /> : null}
+      <ActionRow
+        icon="create-outline"
+        label={t('auth.profile.edit')}
+        onPress={() => router.push('/profile/edit')}
+      />
+      <ActionRow
+        icon="download-outline"
+        label={exportData.isPending ? t('auth.profile.exporting') : t('auth.profile.export')}
+        loading={exportData.isPending}
+        onPress={() => exportData.mutate(t('auth.profile.exportTitle'))}
+      />
+      <ActionRow
+        icon="log-out-outline"
+        label={t('auth.profile.signOut')}
+        onPress={() => void endSession()}
+      />
+      <ActionRow
+        icon="trash-outline"
+        tone="danger"
+        label={t('auth.profile.deleteAccount')}
+        onPress={() => router.push('/profile/delete-account')}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  ctaGroup: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
+  content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.lg },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+  },
+  identity: { flex: 1, gap: spacing.xs },
+  name: { fontSize: 20, fontWeight: '700' },
+  email: { fontSize: 14 },
+  actions: { gap: spacing.sm },
+});

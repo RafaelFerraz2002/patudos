@@ -4,7 +4,16 @@ import tseslint from 'typescript-eslint';
 
 /** Shared base: JS recommended + TS recommended + prettier compatibility. */
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/.next/**', '**/.expo/**', '**/coverage/**', '**/generated/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/dist-seed/**',
+      '**/.next/**',
+      '**/.expo/**',
+      '**/coverage/**',
+      '**/generated/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

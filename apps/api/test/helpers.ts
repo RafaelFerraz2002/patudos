@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
-import { type AuthTokens, type PrivateUser } from '@patudos/shared';
+import { type AuthTokens, type Photo, type PrivateUser } from '@patudos/shared';
+import sharp from 'sharp';
 import request from 'supertest';
 
 export const TEST_PASSWORD = 'correct-horse-battery';
@@ -56,4 +57,50 @@ export async function latestMailText(to: string): Promise<string> {
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`no email for ${to} in Mailpit`);
+}
+
+/** Small JPEG (with EXIF/GPS tags, like a phone camera) for upload tests. */
+export async function testJpeg(
+  width = 640,
+  height = 480,
+  background = '#c2410c',
+): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 3, background } })
+    .jpeg()
+    .withExif({
+      IFD0: { Copyright: 'test', ImageDescription: 'gps-test' },
+      IFD3: {
+        GPSLatitudeRef: 'N',
+        GPSLatitude: '41/1 9/1 0/1',
+        GPSLongitudeRef: 'W',
+        GPSLongitude: '8/1 36/1 0/1',
+      },
+    })
+    .toBuffer();
+}
+
+/** Runs the create → PUT → complete upload flow and returns the READY photo. */
+export async function uploadTestPhoto(
+  app: INestApplication,
+  auth: TestUser['auth'],
+  bytes?: Buffer,
+  contentType = 'image/jpeg',
+): Promise<Photo> {
+  const body = bytes ?? (await testJpeg());
+  const created = await request(app.getHttpServer())
+    .post('/v1/uploads')
+    .set(auth)
+    .send({ contentType, sizeBytes: body.length })
+    .expect(201);
+  const put = await fetch(created.body.uploadUrl, {
+    method: 'PUT',
+    headers: created.body.headers,
+    body: new Uint8Array(body),
+  });
+  if (!put.ok) throw new Error(`upload PUT failed: ${put.status}`);
+  const completed = await request(app.getHttpServer())
+    .post(`/v1/uploads/${created.body.photoId}/complete`)
+    .set(auth)
+    .expect(200);
+  return completed.body as Photo;
 }

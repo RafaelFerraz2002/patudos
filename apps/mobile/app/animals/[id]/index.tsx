@@ -1,0 +1,339 @@
+import { Ionicons } from '@expo/vector-icons';
+import { type Photo } from '@patudos/shared';
+import { Image } from 'expo-image';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FlatList, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { type Animal } from '@/api/animals';
+import { ApiClientError } from '@/api/client';
+import { useMe } from '@/auth/use-me';
+import { Button } from '@/components/ui/Button';
+import { Screen } from '@/components/ui/Screen';
+import { StateView } from '@/components/ui/StateView';
+import { computeAge } from '@/features/animals/age';
+import { breedName } from '@/features/animals/labels';
+import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
+import { radius, spacing, useTheme } from '@/theme';
+
+export default function AnimalDetailScreen() {
+  const { t } = useTranslation();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const animal = useAnimal(id);
+  const notFound =
+    animal.error instanceof ApiClientError &&
+    (animal.error.statusCode === 404 || animal.error.code === 'ANIMAL_NOT_FOUND');
+
+  return (
+    <>
+      <Stack.Screen options={{ title: animal.data?.name ?? t('app.name') }} />
+      <Screen>
+        {animal.isPending ? (
+          <StateView kind="loading" title={t('common.loading')} />
+        ) : animal.isError ? (
+          notFound ? (
+            <StateView
+              kind="empty"
+              title={t('animals.detail.notFoundTitle')}
+              body={t('animals.detail.notFoundBody')}
+              icon="help-circle-outline"
+            />
+          ) : (
+            <StateView
+              kind="error"
+              title={t('animals.detail.loadErrorTitle')}
+              actionLabel={t('common.retry')}
+              onAction={() => void animal.refetch()}
+            />
+          )
+        ) : (
+          <AnimalDetail animal={animal.data} />
+        )}
+      </Screen>
+    </>
+  );
+}
+
+function AnimalDetail({ animal }: { animal: Animal }) {
+  const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const me = useMe();
+  const isOwner = animal.qrToken !== undefined || me.data?.id === animal.owner.id;
+
+  const age = computeAge(animal.birthDate, animal.birthPrecision);
+  const rows: { label: string; value: string }[] = [
+    {
+      label: t('animals.detail.breed'),
+      value: [
+        t(`animals.species.${animal.species}`),
+        animal.breed ? breedName(animal.breed, i18n.language) : t('animals.section.noBreed'),
+      ].join(' · '),
+    },
+    { label: t('animals.detail.sex'), value: t(`animals.sex.${animal.sex}`) },
+    { label: t('animals.detail.size'), value: t(`animals.size.${animal.size}`) },
+    {
+      label: t('animals.detail.age'),
+      value: age ? t(`animals.age.${age.unit}`, { count: age.count }) : t('animals.age.unknown'),
+    },
+    {
+      label: t('animals.detail.colors'),
+      value: animal.colors.map((c) => t(`animals.colors.${c}`)).join(', '),
+    },
+    ...(animal.distinctiveMarks
+      ? [{ label: t('animals.detail.marks'), value: animal.distinctiveMarks }]
+      : []),
+    {
+      label: t('animals.detail.neutered'),
+      value:
+        animal.neutered === null
+          ? t('animals.neutered.unknown')
+          : animal.neutered
+            ? t('animals.neutered.yes')
+            : t('animals.neutered.no'),
+    },
+  ];
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Gallery photos={animal.photos} name={animal.name} />
+
+      <View style={styles.headerBlock}>
+        <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
+          {animal.name}
+        </Text>
+        <Text style={[styles.owner, { color: colors.muted }]}>
+          {t('animals.detail.ownerLine', { name: animal.owner.displayName })}
+        </Text>
+      </View>
+
+      <View style={styles.stats}>
+        <Stat value={animal.followersCount} label={t('animals.detail.followers')} />
+        <Stat value={animal.postsCount} label={t('animals.detail.posts')} />
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {rows.map((row, index) => (
+          <View
+            key={row.label}
+            style={[
+              styles.row,
+              index > 0 && {
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: colors.border,
+              },
+            ]}
+            accessible
+            accessibilityLabel={`${row.label}: ${row.value}`}
+          >
+            <Text style={[styles.rowLabel, { color: colors.muted }]}>{row.label}</Text>
+            <Text style={[styles.rowValue, { color: colors.text }]}>{row.value}</Text>
+          </View>
+        ))}
+      </View>
+
+      {isOwner ? (
+        <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Gallery({ photos, name }: { photos: Photo[]; name: string }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  const height = Math.round(width * 0.8);
+
+  if (photos.length === 0) {
+    return (
+      <View
+        style={[styles.galleryEmpty, { height, backgroundColor: colors.surface }]}
+        accessibilityLabel={t('animals.detail.noPhotos')}
+      >
+        <Ionicons name="paw" size={64} color={colors.muted} accessibilityElementsHidden />
+        <Text style={[styles.galleryEmptyText, { color: colors.muted }]}>
+          {t('animals.detail.noPhotos')}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View accessibilityLabel={t('animals.detail.galleryLabel', { name })}>
+      <FlatList
+        data={photos}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(p) => p.id}
+        onMomentumScrollEnd={(e) =>
+          setIndex(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)))
+        }
+        renderItem={({ item, index: i }) => (
+          <Image
+            source={{ uri: item.large.url }}
+            placeholder={{ uri: item.thumb.url }}
+            style={{ width, height }}
+            contentFit="cover"
+            transition={200}
+            accessibilityLabel={t('animals.photos.gallery', { index: i + 1, total: photos.length })}
+          />
+        )}
+      />
+      {photos.length > 1 ? (
+        <View style={[styles.counter, { backgroundColor: 'rgba(0,0,0,0.55)' }]}>
+          <Text style={styles.counterText}>
+            {t('animals.photos.gallery', { index: index + 1, total: photos.length })}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+      <Text style={[styles.statLabel, { color: colors.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
+function OwnerPanel({ animal, onEdit }: { animal: Animal; onEdit: () => void }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const remove = useDeleteAnimal();
+  const [confirming, setConfirming] = useState(false);
+
+  const confirmDelete = () => {
+    remove.mutate(animal.id, {
+      onSuccess: () => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)/profile');
+      },
+    });
+  };
+
+  return (
+    <View style={styles.ownerPanel}>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.row} accessible>
+          <Text style={[styles.rowLabel, { color: colors.muted }]}>
+            {t('animals.detail.microchip')}
+          </Text>
+          <Text style={[styles.rowValue, { color: colors.text }]}>
+            {animal.microchip ?? t('animals.detail.microchipNone')}
+          </Text>
+          <View style={styles.privateLine}>
+            <Ionicons
+              name="lock-closed"
+              size={14}
+              color={colors.muted}
+              accessibilityElementsHidden
+            />
+            <Text style={[styles.privateText, { color: colors.muted }]}>
+              {t('animals.detail.microchipPrivate')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {confirming ? (
+        <View
+          style={[
+            styles.card,
+            styles.confirm,
+            { backgroundColor: colors.surface, borderColor: colors.danger },
+          ]}
+          accessibilityRole="alert"
+        >
+          <Text style={[styles.confirmTitle, { color: colors.text }]}>
+            {t('animals.detail.deleteConfirmTitle', { name: animal.name })}
+          </Text>
+          <Text style={[styles.confirmBody, { color: colors.muted }]}>
+            {t('animals.detail.deleteConfirmBody')}
+          </Text>
+          {remove.isError ? (
+            <Text style={[styles.confirmBody, { color: colors.danger }]}>
+              {t('animals.detail.deleteError')}
+            </Text>
+          ) : null}
+          <View style={styles.confirmActions}>
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              onPress={() => setConfirming(false)}
+              disabled={remove.isPending}
+              style={styles.action}
+            />
+            <Button
+              label={t('animals.detail.deleteConfirm')}
+              onPress={confirmDelete}
+              loading={remove.isPending}
+              style={{
+                ...styles.action,
+                backgroundColor: colors.danger,
+                borderColor: colors.danger,
+              }}
+            />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Button label={t('animals.detail.edit')} onPress={onEdit} style={styles.action} />
+          <Button
+            label={t('animals.detail.delete')}
+            variant="secondary"
+            onPress={() => setConfirming(true)}
+            style={styles.action}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: spacing.xl * 2, gap: spacing.md },
+  galleryEmpty: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  galleryEmptyText: { fontSize: 15 },
+  counter: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: spacing.md,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+  },
+  counterText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  headerBlock: { paddingHorizontal: spacing.md, gap: spacing.xs },
+  name: { fontSize: 26, fontWeight: '800' },
+  owner: { fontSize: 15 },
+  stats: { flexDirection: 'row', paddingHorizontal: spacing.md, gap: spacing.lg },
+  stat: { alignItems: 'flex-start' },
+  statValue: { fontSize: 20, fontWeight: '700' },
+  statLabel: { fontSize: 13 },
+  card: {
+    marginHorizontal: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
+  row: { paddingVertical: spacing.sm + 2, gap: 2 },
+  rowLabel: { fontSize: 13 },
+  rowValue: { fontSize: 16, lineHeight: 22 },
+  privateLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+  privateText: { fontSize: 12 },
+  ownerPanel: { gap: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
+  confirmActions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1 },
+  confirm: { paddingVertical: spacing.md, gap: spacing.sm },
+  confirmTitle: { fontSize: 17, fontWeight: '700' },
+  confirmBody: { fontSize: 14, lineHeight: 20 },
+});
