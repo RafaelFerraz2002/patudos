@@ -1,0 +1,98 @@
+name: patudos
+
+# Everything needed to run the backend locally. `docker compose up --build` works with no .env file;
+# the defaults below are development-only credentials (see .env.example to override them).
+services:
+  db:
+    build: ./docker/postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-patudos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-patudos}
+      POSTGRES_DB: patudos
+    ports:
+      - '5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-patudos} -d patudos']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    # MinIO no longer publishes container images; Bitnami's frozen legacy build (July 2025) still works.
+    # Creates the two buckets on first start: `incoming` (private, raw uploads) and
+    # `public` (processed photos, anonymous read).
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-patudos}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-patudos-dev}
+      MINIO_DEFAULT_BUCKETS: incoming,public:download
+    ports:
+      - '9000:9000' # S3 API
+      - '9001:9001' # web console
+    volumes:
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '8025:8025' # web UI
+      - '1025:1025' # SMTP
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-patudos}:${POSTGRES_PASSWORD:-patudos}@db:5432/patudos
+      CORS_ORIGINS: http://localhost:3001
+      WEB_BASE_URL: http://localhost:3001
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_URL: http://api:3000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3001
+      PORT: 3000
+    ports:
+      - '3001:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  minio-data:

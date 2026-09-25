@@ -1,0 +1,51 @@
+import { existsSync } from 'node:fs';
+import { type ConfigContext, type ExpoConfig } from 'expo/config';
+
+// Secrets come from the environment (see .env.example); nothing here is committed.
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
+const easProjectId = process.env.EXPO_PROJECT_ID;
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'Patudos',
+  slug: 'patudos',
+  scheme: 'patudos',
+  version: '0.1.0',
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    supportsTablet: false,
+    bundleIdentifier: 'pt.patudos.app',
+    infoPlist: { CFBundleAllowMixedLocalizations: true },
+  },
+  android: {
+    package: 'pt.patudos.app',
+    adaptiveIcon: {
+      backgroundColor: '#FFF7ED',
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+    config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? '' } },
+    ...(existsSync(googleServicesFile) ? { googleServicesFile } : {}),
+  },
+  web: { bundler: 'metro', output: 'static', favicon: './assets/images/favicon.png' },
+  locales: {},
+  plugins: [
+    'expo-router',
+    'expo-localization',
+    'expo-secure-store',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-icon.png',
+        resizeMode: 'contain',
+        backgroundColor: '#FFF7ED',
+      },
+    ],
+  ],
+  experiments: { typedRoutes: true },
+  extra: easProjectId ? { eas: { projectId: easProjectId } } : undefined,
+});

@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/.turbo
+**/coverage
+.git
+apps/mobile
+apps/api/src/generated
+**/.env
+**/.env.*
+!**/.env.example
+docker/data

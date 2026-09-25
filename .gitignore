@@ -1,0 +1,31 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.DS_Store
+
+# env — only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Expo
+.expo/
+expo-env.d.ts
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/google-services.json
+apps/mobile/GoogleService-Info.plist
+
+# Prisma generated client
+apps/api/src/generated/
+
+# local data
+docker/data/
+*.log

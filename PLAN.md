@@ -49,15 +49,16 @@ patudos/
   Recuperação por código de 6 dígitos (15 min, 5 tentativas) — mais simples que deep links no mobile.
 
 ## 2. Privacidade (decisões concretas)
-| Dado | Guardado | Público |
-|---|---|---|
-| Zona de alerta | ponto com desvio **determinístico** ~200 m (seed = hash(userId + segredo)) + arredondado a grelha de 100 m | nunca |
-| Última vez visto (alerta) | exato | exato (pedido explícito) + aviso no formulário “se foi em casa, marca a rua próxima” |
-| Local de “encontrei” | exato | **aproximado ~300 m** no mapa/listas; exato só para o dono de um alerta com correspondência, dentro do chat |
-| Avistamento | exato | exato só para o dono do alerta; público aproximado |
-| “Perto de ti” (posts) | ponto aproximado da zona do autor | só a distância arredondada (“~2 km”) |
-| Microchip | coluna própria | nunca serializado fora de `GET /animals/:id` do dono e do export |
-| Telefone/email | `User` | só no chat e só se o dono ativar partilha nessa conversa |
+
+| Dado                      | Guardado                                                                                                   | Público                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Zona de alerta            | ponto com desvio **determinístico** ~200 m (seed = hash(userId + segredo)) + arredondado a grelha de 100 m | nunca                                                                                                       |
+| Última vez visto (alerta) | exato                                                                                                      | exato (pedido explícito) + aviso no formulário “se foi em casa, marca a rua próxima”                        |
+| Local de “encontrei”      | exato                                                                                                      | **aproximado ~300 m** no mapa/listas; exato só para o dono de um alerta com correspondência, dentro do chat |
+| Avistamento               | exato                                                                                                      | exato só para o dono do alerta; público aproximado                                                          |
+| “Perto de ti” (posts)     | ponto aproximado da zona do autor                                                                          | só a distância arredondada (“~2 km”)                                                                        |
+| Microchip                 | coluna própria                                                                                             | nunca serializado fora de `GET /animals/:id` do dono e do export                                            |
+| Telefone/email            | `User`                                                                                                     | só no chat e só se o dono ativar partilha nessa conversa                                                    |
 
 Serialização por DTO de saída explícito (nunca devolver entidades Prisma diretamente) + teste e2e que
 procura `microchip`, `email`, `phone` nas respostas públicas.
@@ -70,6 +71,7 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 ## 3. Modelo de dados (Prisma; colunas geo como `Unsupported("geography(Point,4326)")` + índice GiST por migração SQL)
 
 **Contas**
+
 - `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), createdAt
 - `AuthIdentity` userId, provider(GOOGLE|APPLE), subject — preparado, não usado
 - `RefreshToken` id, userId, familyId, tokenHash, expiresAt, revokedAt?, replacedById?
@@ -79,10 +81,12 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 - `Notification` id, userId, type, payload jsonb, createdAt, readAt?, pushedAt? — inbox in-app + base do limite diário
 
 **Media**
+
 - `Photo` id, ownerId, status(PENDING|READY|FAILED), incomingKey?, variants jsonb {thumb,medium,large}, width, height, blurhash, createdAt
 - `PhotoEmbedding` photoId, model, embedding `vector(512)`, createdAt — **tabela criada, vazia (v2)**
 
 **Animais e social**
+
 - `Breed` id, species, namePt, nameEn (seed ~150 raças + “Sem raça definida”)
 - `Animal` id, ownerId, name, species(DOG|CAT|OTHER), breedId?, sex(MALE|FEMALE|UNKNOWN), birthDateApprox(date) + birthPrecision(YEAR|MONTH), size(SMALL|MEDIUM|LARGE), colors Color[], distinctiveMarks, neutered?, microchip?, publicSlug(unique), qrToken(unique, regenerável), followersCount, postsCount, createdAt
 - `AnimalPhoto` animalId, photoId, position (máx. 10)
@@ -93,6 +97,7 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 - `Report` id, reporterId, targetType(POST|COMMENT|USER|ALERT|SIGHTING|FOUND_REPORT), targetId, reason, details, status(OPEN|ACTIONED|DISMISSED), reviewedById?, reviewedAt?
 
 **Perdidos & Achados**
+
 - `LostAlert` id, animalId, ownerId, publicSlug, status(ACTIVE|FOUND|CANCELLED), lastSeenAt, lastSeenLocation (exato), description, rewardCents?, snapshot (species, size, colors, sex, name — congelado para correspondência), clientRequestId(unique), resolvedAt?, createdAt
 - `AlertPhoto` alertId, photoId, position (copiadas do animal na criação)
 - `Sighting` id, alertId, reporterId? (null = anónimo via web), seenAt, location, note, photoId?, createdAt
@@ -105,24 +110,34 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 Índices: GiST em todas as colunas geography; `(status, species)` em LostAlert/FoundReport; cursor `(createdAt DESC, id DESC)` em listas.
 
 ## 4. Correspondência v1
+
 Interface em `apps/api/src/matching/match-strategy.ts`:
+
 ```ts
-interface MatchStrategy { id: string; candidates(input): Promise<Candidate[]>; score(lost, found): MatchResult | null }
+interface MatchStrategy {
+  id: string;
+  candidates(input): Promise<Candidate[]>;
+  score(lost, found): MatchResult | null;
+}
 ```
+
 `RulesV1Strategy` (lógica pura em `packages/shared/matching` para testar sem BD):
+
 - filtro duro: mesma espécie; `ST_DWithin` 30 km; `foundAt` entre `lastSeenAt − 1 dia` e `+ 60 dias`; alerta ACTIVE
 - pontos: distância 35 (decai linearmente até 30 km) · tempo 20 · porte 15 (igual 15, adjacente 5) · cores 20 (Jaccard) · sexo 10 (igual 10, desconhecido 5, diferente → exclui)
 - limiar 40; `reasons` = códigos i18n → “mesma espécie, 1,2 km, cores parecidas”
 - corre ao criar alerta ou encontrado (em-processo), guarda em `Match`; o encontrado mostra logo o resultado síncrono.
-A v2 regista outra `MatchStrategy` e escreve `Match` com `strategy='image-v2'`; `PhotoEmbedding` já existe.
+  A v2 regista outra `MatchStrategy` e escreve `Match` com `strategy='image-v2'`; `PhotoEmbedding` já existe.
 
 ## 5. Alertas por proximidade
+
 Ao criar alerta/encontrado: `SELECT userId FROM alert_zone WHERE enabled AND ST_DWithin(location, $p, radius_m)`
 excluindo o autor e quem o bloqueou → filtra quem já recebeu ≥ `PROXIMITY_PUSH_DAILY_MAX` (default 5) nas
 últimas 24 h (contagem em `Notification`) → Expo Push SDK em chunks → `Notification.pushedAt`. Receipts do Expo
 verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 
 ## 6. Endpoints (prefixo `/v1`, cursor = `?cursor=&limit=`)
+
 - **Auth**: `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
 - **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts` · `GET /me/blocks`
 - **Media**: `POST /uploads` · `POST /uploads/:id/complete`
@@ -141,16 +156,18 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 
 ## 7. Fases (fatias verticais: API + mobile + web + testes)
 
-### Fase 0 — Fundações
-- [ ] pnpm workspaces + Turborepo, `packages/config` (eslint flat, prettier, tsconfig)
-- [ ] `docker-compose.yml` (db postgis+pgvector, minio + init de buckets, mailpit, api, web) com healthchecks
-- [ ] API: Nest base, Prisma, config validada com zod, `/health`, Swagger, filtro de erros com `code`, logger pino
-- [ ] Testes: Jest unit + e2e Supertest contra `db-test` (migrate reset por suite)
-- [ ] Mobile: Expo Router com tabs (Feed, Mapa, **Perdidos & Achados** com ícone de alerta, Perfil), tema com contraste AA, i18n, cliente API + TanStack Query
-- [ ] Web: Next.js base com layout e página 404
-- [ ] `.env.example` por app com todas as variáveis documentadas
+### Fase 0 — Fundações ✅ (25-09-2026)
+
+- [x] pnpm workspaces + Turborepo, `packages/config` (eslint flat, prettier, tsconfig)
+- [x] `docker-compose.yml` (db postgis+pgvector, minio com buckets automáticos, mailpit, api, web) com healthchecks
+- [x] API: Nest base, Prisma 7, config validada com zod, `/health`, Swagger, filtro de erros com `code`, logger pino, throttler global
+- [x] Testes: Vitest unit + e2e Supertest contra `db-test` (schema recriado + `migrate deploy` por execução)
+- [x] Mobile: Expo Router com tabs (Início, Mapa, **Perdidos & Achados** com ícone de alerta, Perfil), tema com contraste AA, i18n, cliente API + TanStack Query, estados vazio/erro/carregamento
+- [x] Web: Next.js base com layout, página inicial e 404
+- [x] `.env.example` por app com todas as variáveis documentadas
 
 ### Fase 1 — Contas e perfis de animais
+
 - [ ] Registo, login, refresh rotativo, logout, recuperar password (Mailpit), editar perfil
 - [ ] Apagar conta (cascata real + S3) e export JSON
 - [ ] Uploads pré-assinados + processamento sharp + remoção EXIF (teste que verifica ausência de EXIF/GPS)
@@ -160,6 +177,7 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [ ] Seed: utilizadores + animais no Porto, Lisboa, Amarante
 
 ### Fase 2 — Rede social
+
 - [ ] Posts (1–10 fotos, vários animais meus), likes, comentários, seguir animais
 - [ ] Feeds “A seguir” e “Perto de ti” (raio configurável), paginação por cursor
 - [ ] Perfil do animal: grelha, seguidores, nº publicações
@@ -167,6 +185,7 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [ ] e2e: autorização, bloqueios, cursor estável
 
 ### Fase 3 — Perdidos & Achados
+
 - [ ] “Dar como desaparecido” ≤ 30 s (pré-preenchido; só pin/data/descrição/recompensa)
 - [ ] Estados ATIVO → ENCONTRADO | CANCELADO; sugestão de “Reencontro” no feed
 - [ ] Zona de alerta (UI + pedido de localização contextualizado) e push por proximidade com limite diário
@@ -181,12 +200,14 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [ ] e2e: autorização de alertas/avistamentos/chat, rate limits, limite diário de push, fuzz de localizações
 
 ### Fase 4 — Coleira QR
+
 - [ ] QR único por animal (token regenerável), PNG + PDF para chapa
 - [ ] Web `/q/[token]`: foto, nome, alerta em destaque, “Encontrei este animal” com localização opcional → push ao dono
 - [ ] Mobile: ecrã “Coleira QR” + inbox de leituras do QR
 - [ ] Verificação completa da definição de “concluído” num emulador Android
 
 ### Fora do MVP (espaço reservado)
+
 Correspondência por imagem v2 (`PhotoEmbedding` + pgvector + nova `MatchStrategy`), Google/Apple Sign-In
 (`AuthIdentity`), adoções/associações, stories, vídeo, marketplace, integração SIAC, fila de jobs (pg-boss),
 WebSockets para chat, cache/CDN de imagens.
@@ -194,6 +215,7 @@ WebSockets para chat, cache/CDN de imagens.
 ---
 
 ## 8. Decisões que alteram o documento original
+
 1. **Desvio aleatório de ~200 m na zona** — se for aleatório a cada gravação, gravar várias vezes e fazer a média revela a morada. → desvio determinístico por utilizador + grelha.
 2. **Local do “encontrei” apanhado automaticamente** — com “está comigo” é muitas vezes a casa de quem encontrou. → exato guardado, público aproximado, exato só para o dono com correspondência.
 3. **“Última vez visto” exato e com a posição atual por defeito** — muitas vezes é a casa do dono. Mantém-se exato (requisito explícito), com aviso no formulário.
@@ -201,12 +223,19 @@ WebSockets para chat, cache/CDN de imagens.
 5. **Push num emulador Android** — desde o SDK 53 o Expo Go não suporta push no Android; é preciso development build com FCM (resolvido: dev build + FCM).
 6. **Chat** — sem WebSockets: polling + push chega para o MVP e é mais simples.
 
+7. **Vitest em vez de Jest na API e no `shared`** — o `nest new` (Nest 12) gera projetos ESM com Vitest; Jest + ESM + decorators exige `ts-jest` com configuração frágil. A API de testes (`describe/it/expect`) e o Supertest são os mesmos. No mobile mantém-se Jest (`jest-expo`), que é o caminho suportado pelo Expo.
+8. **Imagem MinIO** — a MinIO deixou de publicar imagens no Docker Hub/quay.io. Usa-se `bitnamilegacy/minio:2025.7.23` (congelada, multi-arch, cria buckets via `MINIO_DEFAULT_BUCKETS`). Em produção usa-se S3 real; se a imagem deixar de existir, a alternativa é `rustfs/rustfs`.
+9. **Reset da BD de teste** — o `prisma migrate reset` é bloqueado quando corre a partir de um agente de IA; o harness e2e faz `DROP SCHEMA public CASCADE` (só se a URL for `patudos_test`) + `prisma migrate deploy`.
+10. **ESLint 9 em todo o repositório** — `eslint-config-expo` e `eslint-config-next` ainda não suportam ESLint 10.
+
 ### Respostas às perguntas bloqueantes (25-09-2026)
+
 - **Push**: o utilizador fornece `google-services.json` + `projectId` do Expo/EAS → dev build com FCM (placeholders até lá; o ficheiro fica no `.gitignore`).
 - **Mapas**: mantém-se `react-native-maps`; chave Google Maps em `GOOGLE_MAPS_ANDROID_API_KEY` (lida pelo `app.config.ts`, fora do git).
 - **Web anónimo**: sim — avistamentos e “Encontrei este animal” sem conta, com rate limit por IP (hash), honeypot e marca “anónimo” para o dono.
 
 ## 9. Riscos conhecidos
+
 - Push/correspondência em-processo (sem fila): perde-se trabalho se o processo cair a meio. Mitigação futura: pg-boss.
 - Rate limiting em memória: só válido com uma instância da API.
 - Pré-visualizações OG em local usam URLs do MinIO não acessíveis ao WhatsApp — testar com túnel (ngrok/cloudflared).

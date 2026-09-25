@@ -1,0 +1,19 @@
+name: patudos-test
+
+# Throwaway database for the API e2e suite (pnpm test:e2e). Data lives in memory only.
+services:
+  db-test:
+    build: ./docker/postgres
+    environment:
+      POSTGRES_USER: patudos
+      POSTGRES_PASSWORD: patudos
+      POSTGRES_DB: patudos_test
+    ports:
+      - '5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U patudos -d patudos_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30

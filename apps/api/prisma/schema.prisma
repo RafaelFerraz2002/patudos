@@ -1,0 +1,10 @@
+// Models arrive in Phase 1. Geographic columns use Unsupported("geography(Point,4326)")
+// and get their GiST indexes in hand-written migration SQL.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
