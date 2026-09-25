@@ -1,6 +1,13 @@
 export const common = {
   app: { name: 'Patudos' },
-  tabs: { feed: 'Início', map: 'Mapa', lostFound: 'Perdidos & Achados', profile: 'Perfil' },
+  tabs: {
+    feed: 'Início',
+    map: 'Mapa',
+    lostFound: 'Perdidos & Achados',
+    /** Short label for the tab bar (the long one truncates). */
+    lostFoundTab: 'Perdidos',
+    profile: 'Perfil',
+  },
   common: {
     retry: 'Tentar novamente',
     loading: 'A carregar…',

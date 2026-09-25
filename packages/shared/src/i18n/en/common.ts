@@ -3,7 +3,13 @@ import { type DeepStringify } from '../types.js';
 
 export const common: DeepStringify<typeof ptCommon> = {
   app: { name: 'Patudos' },
-  tabs: { feed: 'Home', map: 'Map', lostFound: 'Lost & Found', profile: 'Profile' },
+  tabs: {
+    feed: 'Home',
+    map: 'Map',
+    lostFound: 'Lost & Found',
+    lostFoundTab: 'Lost & Found',
+    profile: 'Profile',
+  },
   common: { retry: 'Try again', loading: 'Loading…', back: 'Back', cancel: 'Cancel', save: 'Save' },
   feed: { emptyTitle: 'No posts yet', emptyBody: 'Follow animals to see their posts here.' },
   map: {

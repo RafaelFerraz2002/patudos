@@ -58,6 +58,7 @@ export default function TabLayout() {
         name="lost-found"
         options={{
           title: t('tabs.lostFound'),
+          tabBarLabel: t('tabs.lostFoundTab'),
           tabBarAccessibilityLabel: t('tabs.lostFound'),
           tabBarIcon: (p) => (
             <TabIcon {...p} name="alert-circle-outline" focusedName="alert-circle" />

@@ -2,11 +2,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { InteractionManager, useColorScheme } from 'react-native';
 import 'react-native-reanimated';
 import { createQueryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
-import { initI18n } from '@/i18n';
+import { i18n, initI18n } from '@/i18n';
+import { setStoredLocale } from '@/i18n/locale-storage';
 import { useTheme } from '@/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -21,6 +22,19 @@ export default function RootLayout() {
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  // The signed-in user's saved language wins over the device language.
+  const userLocale = useSession((s) => s.user?.locale);
+  useEffect(() => {
+    if (!userLocale) return;
+    void setStoredLocale(userLocale);
+    if (i18n.language === userLocale) return;
+    // Defer so the global re-render never lands in the middle of a navigator mount.
+    const task = InteractionManager.runAfterInteractions(
+      () => void i18n.changeLanguage(userLocale),
+    );
+    return () => task.cancel();
+  }, [userLocale]);
   const scheme = useColorScheme();
   const { colors } = useTheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

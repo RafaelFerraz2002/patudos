@@ -1,6 +1,6 @@
 import { type Locale, updateMeBodySchema } from '@patudos/shared';
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type TextInput } from 'react-native';
 import { useSession } from '@/auth/session-store';
@@ -53,19 +53,11 @@ export default function EditProfileScreen() {
 type FormValues = { displayName: string; phone: string; locale: Locale };
 
 function EditProfileForm({ initial }: { initial: FormValues }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const form = useFormState<FormValues>(initial);
   const update = useUpdateMe();
   const phoneRef = useRef<TextInput>(null);
-  const savedLocale = useRef<Locale | null>(null);
-
-  // Switch the UI language only once the server has accepted the change.
-  useEffect(() => {
-    if (update.isSuccess && savedLocale.current && i18n.language !== savedLocale.current) {
-      void i18n.changeLanguage(savedLocale.current);
-    }
-  }, [update.isSuccess, i18n]);
 
   const submit = () => {
     if (update.isPending) return;
@@ -76,7 +68,6 @@ function EditProfileForm({ initial }: { initial: FormValues }) {
       locale: form.values.locale,
     });
     if (result.errors) return form.setErrors(result.errors);
-    savedLocale.current = result.data.locale ?? null;
     update.mutate(result.data, { onSuccess: () => router.back() });
   };
 

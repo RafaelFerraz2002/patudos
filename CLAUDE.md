@@ -15,22 +15,28 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 
 ## Comandos (na raiz)
 
-| Comando                                | O que faz                                                                        |
-| -------------------------------------- | -------------------------------------------------------------------------------- |
-| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                  |
-| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev |
-| `pnpm dev`                             | api + web em modo dev (turbo)                                                    |
-| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)        |
-| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                          |
-| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433) |
-| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                          |
-| `pnpm format` · `pnpm format:check`    | Prettier                                                                         |
-| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                           |
-| `pnpm db:deploy`                       | `prisma migrate deploy`                                                          |
-| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                |
-| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante                                      |
+| Comando                                | O que faz                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------- |
+| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                   |
+| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev  |
+| `pnpm dev`                             | api + web em modo dev (turbo)                                                     |
+| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)         |
+| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                           |
+| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)  |
+| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                           |
+| `pnpm format` · `pnpm format:check`    | Prettier                                                                          |
+| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                            |
+| `pnpm db:deploy`                       | `prisma migrate deploy`                                                           |
+| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                 |
+| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante (compila com `tsc` para `dist-seed/`) |
 
 Antes da primeira execução local: `cp apps/api/.env.example apps/api/.env` e `pnpm --filter api prisma:generate`.
+Contas de seed: `ana.silva@patudos.dev` (ADMIN), `rui.costa@`, `joana.pereira@`, `miguel.santos@`, `carla.mendes@`, `pedro.alves@patudos.dev` — password `patudos123`.
+
+**Emulador Android**: `cp apps/mobile/.env.example apps/mobile/.env` (API em `http://10.0.2.2:3000`), e na raiz `.env` com `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` antes de `docker compose up` (senão as fotos e os uploads apontam para `localhost`, que no emulador é o próprio telemóvel). Depois `pnpm --filter mobile android` (primeira compilação nativa demora vários minutos; precisa de JDK 17+ e do Android SDK).
+Notas do emulador: nunca arrancar o Metro com `CI=1` (desliga o watch mode e as alterações não chegam à app); no AVD Pixel 9 Pro XL o Gboard mostra um cartão "Try out your stylus" que intercepta o `adb shell input text` — fechá-lo e correr `adb shell settings put secure stylus_handwriting_enabled 0`; a imagem de produção do AVD não permite mudar o locale do sistema por adb — muda-se a língua em "Editar perfil".
+
+**e2e**: `pnpm test:e2e` recria o schema da BD de teste; para correr um só ficheiro sem apagar a BD: `cd apps/api && E2E_KEEP_DB=1 pnpm exec vitest run --config vitest.e2e.config.ts test/<ficheiro>.e2e-spec.ts`.
 
 URLs locais: API `http://localhost:3000` (emulador Android: `http://10.0.2.2:3000`), Swagger `/docs`,
 web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / patudos-dev), Mailpit `http://localhost:8025`.
@@ -75,3 +81,8 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - Imagem Postgres própria (`docker/postgres`): `pgvector/pgvector:pg16` + PostGIS via apt (a imagem `postgis/postgis` não tem arm64).
 - MinIO via `bitnamilegacy/minio` (a MinIO deixou de publicar imagens); buckets criados por `MINIO_DEFAULT_BUCKETS`.
 - BD de teste: `DROP SCHEMA` + `migrate deploy` no `globalSetup` do Vitest (o `prisma migrate reset` recusa correr a partir de agentes de IA).
+- Seed compilado com `tsc` (não `tsx`): o esbuild não emite metadados de decorators, o Nest DI falha.
+- Fotos: `Photo.variants` guarda chaves relativas ao bucket público; os URLs são construídos com `S3_PUBLIC_ENDPOINT` no momento da resposta (`media/photo.mapper.ts`).
+- i18n dividido por domínio (`packages/shared/src/i18n/<locale>/{common,auth,animals}.ts`); um teste garante que `en` tem exatamente as chaves de `pt-PT`.
+- Mobile: `expo-file-system`/`expo-image-manipulator` usam a API nova do SDK 57 (`File`, `ImageManipulator.manipulate`); RNTL 14 tem `render`/`renderHook` assíncronos.
+- Língua da app: o `locale` guardado no servidor manda; é persistido em SecureStore e lido de forma síncrona no `initI18n` para o primeiro render já sair certo. Mudanças em runtime (`i18n.changeLanguage`) só acontecem no efeito do `app/_layout.tsx`, adiadas com `InteractionManager` — chamá-lo a meio de uma navegação provoca um aviso de state update no `ContextNavigator` do expo-router.

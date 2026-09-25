@@ -166,15 +166,15 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Web: Next.js base com layout, página inicial e 404
 - [x] `.env.example` por app com todas as variáveis documentadas
 
-### Fase 1 — Contas e perfis de animais
+### Fase 1 — Contas e perfis de animais ✅ (25-09-2026)
 
-- [ ] Registo, login, refresh rotativo, logout, recuperar password (Mailpit), editar perfil
-- [ ] Apagar conta (cascata real + S3) e export JSON
-- [ ] Uploads pré-assinados + processamento sharp + remoção EXIF (teste que verifica ausência de EXIF/GPS)
-- [ ] CRUD de animais com raças, cores, até 10 fotos, microchip privado
-- [ ] Mobile: ecrãs auth, perfil, lista/criar/editar animal, image picker + compressão
-- [ ] e2e: ninguém edita/apaga animal alheio; microchip nunca aparece em respostas de terceiros
-- [ ] Seed: utilizadores + animais no Porto, Lisboa, Amarante
+- [x] Registo, login, refresh rotativo, logout, recuperar password (Mailpit), editar perfil
+- [x] Apagar conta (cascata real + S3) e export JSON
+- [x] Uploads pré-assinados + processamento sharp + remoção EXIF (teste que verifica ausência de EXIF/GPS)
+- [x] CRUD de animais com raças, cores, até 10 fotos, microchip privado
+- [x] Mobile: ecrãs auth, perfil, lista/criar/editar animal, image picker + compressão
+- [x] e2e: ninguém edita/apaga animal alheio; microchip nunca aparece em respostas de terceiros
+- [x] Seed: utilizadores + animais no Porto, Lisboa, Amarante
 
 ### Fase 2 — Rede social
 
@@ -227,6 +227,12 @@ WebSockets para chat, cache/CDN de imagens.
 8. **Imagem MinIO** — a MinIO deixou de publicar imagens no Docker Hub/quay.io. Usa-se `bitnamilegacy/minio:2025.7.23` (congelada, multi-arch, cria buckets via `MINIO_DEFAULT_BUCKETS`). Em produção usa-se S3 real; se a imagem deixar de existir, a alternativa é `rustfs/rustfs`.
 9. **Reset da BD de teste** — o `prisma migrate reset` é bloqueado quando corre a partir de um agente de IA; o harness e2e faz `DROP SCHEMA public CASCADE` (só se a URL for `patudos_test`) + `prisma migrate deploy`.
 10. **ESLint 9 em todo o repositório** — `eslint-config-expo` e `eslint-config-next` ainda não suportam ESLint 10.
+
+11. **Seed compilado com `tsc`** (`tsconfig.seed.json` → `dist-seed/`) em vez de `tsx`: o esbuild não emite metadados de decorators e a injeção de dependências do Nest falha. O seed arranca um `ApplicationContext` do Nest e reutiliza `MediaService`/`processImage`, por isso as fotos de seed passam pelo mesmo pipeline sem EXIF.
+12. **`S3_PUBLIC_ENDPOINT`** — os URLs pré-assinados e os URLs públicos das fotos são assinados/gerados com o endpoint que o telemóvel consegue alcançar (emulador Android: `http://10.0.2.2:9000`), separado do endpoint interno (`http://minio:9000`). O content-type não faz parte da assinatura; o tamanho e o formato reais são verificados no `complete` (sharp), não na assinatura.
+13. **Uploads de emergência (Fase 3)** — o tamanho do ficheiro só é verificado depois do PUT (HEAD no `complete`); com rate limit de 30 uploads/min por utilizador aceita-se o risco de uploads grandes descartados.
+
+14. **Língua** — o `locale` do utilizador (servidor) prevalece sobre a língua do dispositivo; é persistido localmente para o arranque e as trocas em runtime são adiadas para fora das transições de navegação (ver CLAUDE.md).
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
