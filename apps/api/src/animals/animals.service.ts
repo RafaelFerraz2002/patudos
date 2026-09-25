@@ -10,6 +10,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { FollowsService } from './follows.service.js';
 import { UsersService } from '../users/users.service.js';
 import { makePublicSlug, makeQrToken } from './animal-ids.js';
 import {
@@ -37,6 +38,7 @@ export class AnimalsService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly storage: StorageService,
+    private readonly follows: FollowsService,
   ) {
     this.include = animalInclude(users);
   }
@@ -45,8 +47,8 @@ export class AnimalsService {
     return toOwnerAnimalDto(row, this.users, this.storage);
   }
 
-  toPublicDto(row: AnimalRow): PublicAnimalDto {
-    return toPublicAnimalDto(row, this.users, this.storage);
+  toPublicDto(row: AnimalRow, followedByMe = false): PublicAnimalDto {
+    return toPublicAnimalDto(row, this.users, this.storage, followedByMe);
   }
 
   async create(ownerId: string, dto: CreateAnimalDto): Promise<OwnerAnimalDto> {
@@ -89,9 +91,8 @@ export class AnimalsService {
     viewerId: string | null,
   ): Promise<PublicAnimalDto | OwnerAnimalDto> {
     const row = await this.findOrThrow({ id });
-    return row.ownerId === viewerId
-      ? this.toOwnerDto(row)
-      : this.toPublicDto(row);
+    if (row.ownerId === viewerId) return this.toOwnerDto(row);
+    return this.toPublicDto(row, await this.follows.isFollowing(viewerId, id));
   }
 
   async listMine(ownerId: string): Promise<OwnerAnimalDto[]> {

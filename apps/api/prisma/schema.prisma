@@ -46,6 +46,14 @@ model User {
   passwordResetCodes PasswordResetCode[]
   photos             Photo[]             @relation("PhotoOwner")
   animals            Animal[]
+  posts              Post[]
+  likes              Like[]
+  comments           Comment[]
+  follows            Follow[]
+  blocksMade         Block[]             @relation("Blocker")
+  blocksReceived     Block[]             @relation("Blocked")
+  reports            Report[]            @relation("Reporter")
+  reviewedReports    Report[]            @relation("Reviewer")
 }
 
 /// Prepared for Google/Apple Sign-In (not MVP).
@@ -112,6 +120,7 @@ model Photo {
   createdAt   DateTime    @default(now())
 
   animalPhotos AnimalPhoto[]
+  postPhotos   PostPhoto[]
   avatarOf     User[]          @relation("UserAvatar")
   embedding    PhotoEmbedding?
 
@@ -167,7 +176,7 @@ enum BirthPrecision {
 }
 
 model Breed {
-  id      Int     @id @default(autoincrement())
+  id      Int      @id @default(autoincrement())
   species Species
   namePt  String
   nameEn  String
@@ -202,7 +211,9 @@ model Animal {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  photos AnimalPhoto[]
+  photos    AnimalPhoto[]
+  followers Follow[]
+  posts     PostAnimal[]
 
   @@index([ownerId])
 }
@@ -216,4 +227,155 @@ model AnimalPhoto {
 
   @@id([animalId, photoId])
   @@unique([animalId, position])
+}
+
+// ---------- Social ----------
+
+enum PostType {
+  REGULAR
+  /// Published when a lost animal is found again (Phase 3).
+  REUNION
+}
+
+enum PostVisibility {
+  PUBLIC
+  FOLLOWERS
+}
+
+model Post {
+  id            String                                @id @default(uuid()) @db.Uuid
+  authorId      String                                @db.Uuid
+  author        User                                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  type          PostType                              @default(REGULAR)
+  caption       String
+  visibility    PostVisibility                        @default(PUBLIC)
+  /// Approximate (already fuzzed ~300 m) — the exact point is never stored. GiST index in migration SQL.
+  location      Unsupported("geography(Point,4326)")?
+  likesCount    Int                                   @default(0)
+  commentsCount Int                                   @default(0)
+  /// Set by moderation; hidden posts disappear from every feed.
+  hiddenAt      DateTime?
+  createdAt     DateTime                              @default(now())
+  updatedAt     DateTime                              @updatedAt
+
+  animals  PostAnimal[]
+  photos   PostPhoto[]
+  likes    Like[]
+  comments Comment[]
+
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+}
+
+model PostAnimal {
+  postId   String @db.Uuid
+  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  animalId String @db.Uuid
+  animal   Animal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+
+  @@id([postId, animalId])
+  @@index([animalId])
+}
+
+model PostPhoto {
+  postId   String @db.Uuid
+  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  photoId  String @db.Uuid
+  photo    Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  position Int
+
+  @@id([postId, photoId])
+  @@unique([postId, position])
+}
+
+model Like {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String   @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, postId])
+  @@index([postId])
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @db.Uuid
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String    @db.Uuid
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([postId, createdAt, id])
+}
+
+/// You follow animals, not people.
+model Follow {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  animalId  String   @db.Uuid
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, animalId])
+  @@index([animalId])
+}
+
+// ---------- Moderation ----------
+
+model Block {
+  blockerId String   @db.Uuid
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String   @db.Uuid
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  USER
+  ANIMAL
+}
+
+enum ReportReason {
+  SPAM
+  ABUSE
+  SCAM
+  INAPPROPRIATE
+  ANIMAL_WELFARE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model Report {
+  id           String           @id @default(uuid()) @db.Uuid
+  reporterId   String           @db.Uuid
+  reporter     User             @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   ReportTargetType
+  /// Id of the post/comment/user/animal. Not a FK on purpose: the target may be deleted later.
+  targetId     String           @db.Uuid
+  reason       ReportReason
+  details      String?
+  status       ReportStatus     @default(OPEN)
+  reviewedById String?          @db.Uuid
+  reviewedBy   User?            @relation("Reviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  /// What the moderator did (DISMISS | HIDE_CONTENT | SUSPEND_USER) plus an optional note.
+  resolution   String?
+  createdAt    DateTime         @default(now())
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt(sort: Desc)])
 }

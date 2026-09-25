@@ -49,6 +49,7 @@ export function toPublicAnimalDto(
   row: AnimalRow,
   users: UsersService,
   storage: StorageService,
+  followedByMe = false,
 ): PublicAnimalDto {
   return {
     id: row.id,
@@ -69,6 +70,7 @@ export function toPublicAnimalDto(
     owner: users.toPublicDto(row.owner),
     followersCount: row.followersCount,
     postsCount: row.postsCount,
+    followedByMe,
     createdAt: row.createdAt.toISOString(),
   };
 }

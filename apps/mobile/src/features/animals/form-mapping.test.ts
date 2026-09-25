@@ -39,6 +39,7 @@ const animal: PublicAnimal & { microchip?: string | null } = {
   },
   followersCount: 3,
   postsCount: 1,
+  followedByMe: false,
   createdAt: '2026-01-02T00:00:00.000Z',
   microchip: '941000012345678',
 };

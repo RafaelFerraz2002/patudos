@@ -3,5 +3,8 @@ export * from './api/auth.js';
 export * from './api/errors.js';
 export * from './api/health.js';
 export * from './api/media.js';
+export * from './api/moderation.js';
+export * from './api/pagination.js';
+export * from './api/social.js';
 export * from './api/users.js';
 export * from './enums.js';

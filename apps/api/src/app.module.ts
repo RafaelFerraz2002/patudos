@@ -12,7 +12,10 @@ import { type Env, validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MediaModule } from './media/media.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
+import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { BlocksModule } from './social/blocks.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -55,7 +58,10 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     UsersModule,
     MediaModule,
+    BlocksModule,
     AnimalsModule,
+    PostsModule,
+    ModerationModule,
     HealthModule,
   ],
   providers: [

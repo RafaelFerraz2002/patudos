@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
-import { type AuthTokens, type Photo, type PrivateUser } from '@patudos/shared';
+import {
+  type AuthTokens,
+  type OwnerAnimal,
+  type Photo,
+  type PrivateUser,
+} from '@patudos/shared';
 import sharp from 'sharp';
 import request from 'supertest';
 
@@ -103,4 +108,36 @@ export async function uploadTestPhoto(
     .set(auth)
     .expect(200);
   return completed.body as Photo;
+}
+
+/** Creates an animal for `auth`'s user through the real endpoint. Returns the owner DTO. */
+export async function createTestAnimal(
+  app: INestApplication,
+  auth: { Authorization: string },
+  overrides: Record<string, unknown> = {},
+): Promise<OwnerAnimal> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/animals')
+    .set(auth)
+    .send({
+      name: 'Bolinhas',
+      species: 'DOG',
+      sex: 'MALE',
+      size: 'MEDIUM',
+      colors: ['BLACK', 'WHITE'],
+      ...overrides,
+    })
+    .expect(201);
+  return res.body as OwnerAnimal;
+}
+
+/** Promotes a user to ADMIN directly in the database (no endpoint does this on purpose). */
+export async function makeAdmin(
+  app: INestApplication,
+  userId: string,
+): Promise<void> {
+  const { PrismaService } = await import('../src/prisma/prisma.service.js');
+  await app
+    .get(PrismaService)
+    .user.update({ where: { id: userId }, data: { role: 'ADMIN' } });
 }

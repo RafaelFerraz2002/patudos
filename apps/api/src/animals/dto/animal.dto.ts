@@ -67,6 +67,7 @@ export class PublicAnimalDto implements PublicAnimal {
   @ApiProperty({ type: PublicUserDto }) owner!: PublicUserDto;
   @ApiProperty() followersCount!: number;
   @ApiProperty() postsCount!: number;
+  @ApiProperty() followedByMe!: boolean;
   @ApiProperty() createdAt!: string;
 }
 

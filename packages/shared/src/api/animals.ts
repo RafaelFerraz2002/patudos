@@ -70,6 +70,8 @@ export const publicAnimalSchema = z.object({
   owner: publicUserSchema,
   followersCount: z.number().int(),
   postsCount: z.number().int(),
+  /** False for anonymous callers and for the owner. */
+  followedByMe: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type PublicAnimal = z.infer<typeof publicAnimalSchema>;
