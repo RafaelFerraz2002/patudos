@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
+  type Alert,
   type AuthTokens,
   type OwnerAnimal,
   type Photo,
   type Post,
   type PrivateUser,
+  type Sighting,
 } from '@patudos/shared';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -216,4 +218,52 @@ export async function insertTestPost(
     select: { id: true },
   });
   return post.id;
+}
+
+// ---------- lost & found ----------
+
+/** An ISO timestamp `minutes` in the past (default: one hour ago). */
+export function minutesAgo(minutes = 60): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+/** Creates a lost alert for `animalId` through the real endpoint. Returns the alert DTO. */
+export async function createTestAlert(
+  app: INestApplication,
+  auth: { Authorization: string },
+  animalId: string,
+  overrides: Record<string, unknown> = {},
+): Promise<Alert> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/alerts')
+    .set(auth)
+    .send({
+      animalId,
+      lastSeenAt: minutesAgo(),
+      lastSeenLocation: { lat: 41.1579, lng: -8.6291 },
+      description: 'Fugiu no parque',
+      ...overrides,
+    })
+    .expect(201);
+  return res.body as Alert;
+}
+
+/** Reports a sighting on `alertId` through the real endpoint. Returns the sighting DTO. */
+export async function createTestSighting(
+  app: INestApplication,
+  auth: { Authorization: string },
+  alertId: string,
+  overrides: Record<string, unknown> = {},
+): Promise<Sighting> {
+  const res = await request(app.getHttpServer())
+    .post(`/v1/alerts/${alertId}/sightings`)
+    .set(auth)
+    .send({
+      seenAt: minutesAgo(30),
+      location: { lat: 41.16, lng: -8.63 },
+      note: 'Vi-o perto do café',
+      ...overrides,
+    })
+    .expect(201);
+  return res.body as Sighting;
 }

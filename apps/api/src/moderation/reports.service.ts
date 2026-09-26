@@ -297,9 +297,24 @@ export class ReportsService {
         });
         return row?.ownerId ?? null;
       }
-      // Lost & found targets get real handling with their modules (phase 3).
-      case 'ALERT':
-      case 'SIGHTING':
+      case 'ALERT': {
+        const row = await db.lostAlert.findUnique({
+          where: { id: targetId },
+          select: { ownerId: true },
+        });
+        return row?.ownerId ?? null;
+      }
+      case 'SIGHTING': {
+        const row = await db.sighting.findUnique({
+          where: { id: targetId },
+          select: { reporterId: true },
+        });
+        if (!row) return null;
+        // Anonymous (web) sightings have nobody to hold accountable.
+        if (!row.reporterId) throw anonymousSighting();
+        return row.reporterId;
+      }
+      // Found reports get real handling with their module (phase 3).
       case 'FOUND_REPORT':
         throw unsupportedTargetType();
     }
@@ -387,6 +402,45 @@ export class ReportsService {
         });
       }
     }
+    const alertIds = [...(ids.get('ALERT') ?? [])];
+    if (alertIds.length) {
+      const alerts = await this.prisma.lostAlert.findMany({
+        where: { id: { in: alertIds } },
+        select: {
+          id: true,
+          description: true,
+          animal: { select: { name: true } },
+          owner: { select: userSelect },
+        },
+      });
+      for (const a of alerts) {
+        map.set(targetKey('ALERT', a.id), {
+          excerpt: excerpt(joinExcerpt(a.animal.name, a.description)),
+          user: this.users.toPublicDto(a.owner),
+          hidden: a.owner.status === 'SUSPENDED',
+        });
+      }
+    }
+
+    const sightingIds = [...(ids.get('SIGHTING') ?? [])];
+    if (sightingIds.length) {
+      const sightings = await this.prisma.sighting.findMany({
+        where: { id: { in: sightingIds } },
+        select: {
+          id: true,
+          note: true,
+          alert: { select: { animal: { select: { name: true } } } },
+          reporter: { select: userSelect },
+        },
+      });
+      for (const s of sightings) {
+        map.set(targetKey('SIGHTING', s.id), {
+          excerpt: excerpt(joinExcerpt(s.alert.animal.name, s.note)),
+          user: s.reporter ? this.users.toPublicDto(s.reporter) : null,
+          hidden: s.reporter?.status === 'SUSPENDED',
+        });
+      }
+    }
     return map;
   }
 
@@ -418,6 +472,20 @@ function reportNotFound() {
     MODERATION_ERROR_CODES.REPORT_NOT_FOUND,
     HttpStatus.NOT_FOUND,
     'Report not found',
+  );
+}
+
+/** "Pintas — Recompensa suspeita" (the text part is optional). */
+function joinExcerpt(name: string, text: string | null): string {
+  return text?.trim() ? `${name} — ${text}` : name;
+}
+
+function anonymousSighting() {
+  return new AppError(
+    COMMON_ERROR_CODES.VALIDATION_ERROR,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'Cannot report an anonymous sighting',
+    [{ field: 'targetId', constraints: ['anonymousSighting'] }],
   );
 }
 

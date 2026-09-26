@@ -79,13 +79,13 @@ export class CommentDto implements Comment {
 
 // ---------- input ----------
 
-const trim = () =>
+export const trim = () =>
   Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 /** Runs the validators only when a value was sent (undefined and null both skip). */
-const whenPresent = () =>
+export const whenPresent = () =>
   ValidateIf((_, v: unknown) => v !== undefined && v !== null);
 /** Runs the validators unless the key is absent; null is validated (and rejected). */
-const whenDefined = () => ValidateIf((_, v: unknown) => v !== undefined);
+export const whenDefined = () => ValidateIf((_, v: unknown) => v !== undefined);
 
 export class LatLngDto {
   @ApiProperty({ example: 41.1579, minimum: -90, maximum: 90 })

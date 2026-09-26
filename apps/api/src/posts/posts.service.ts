@@ -22,9 +22,11 @@ import { UsersService } from '../users/users.service.js';
 import {
   type CreatePostDto,
   type PostDto,
+  type PostType,
+  type PostVisibility,
   type UpdatePostDto,
 } from './dto/post.dto.js';
-import { fuzzLatLng } from './geo.js';
+import { fuzzLatLng, type LatLng } from './geo.js';
 import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
 import { visibleWhere } from './post-visibility.js';
 
@@ -119,38 +121,93 @@ export class PostsService {
   async create(authorId: string, dto: CreatePostDto): Promise<PostDto> {
     const animalIds = await this.checkAnimals(authorId, dto.animalIds);
     const photoIds = await this.checkPhotos(authorId, dto.photoIds);
-    const location = dto.location ? fuzzLatLng(dto.location) : null;
-
-    const id = await this.prisma.$transaction(async (tx) => {
-      const post = await tx.post.create({
-        data: {
-          authorId,
-          caption: dto.caption,
-          visibility: dto.visibility,
-          animals: { create: animalIds.map((animalId) => ({ animalId })) },
-          photos: {
-            create: photoIds.map((photoId, position) => ({
-              photoId,
-              position,
-            })),
-          },
-        },
-        select: { id: true },
-      });
-      if (location) {
-        // Prisma cannot write the geography column; the point is already fuzzed.
-        await tx.$executeRaw`
-          UPDATE "Post"
-          SET location = ST_SetSRID(ST_MakePoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography
-          WHERE id = ${post.id}::uuid`;
-      }
-      await tx.animal.updateMany({
-        where: { id: { in: animalIds } },
-        data: { postsCount: { increment: 1 } },
-      });
-      return post.id;
-    });
+    const id = await this.prisma.$transaction((tx) =>
+      this.insert(tx, {
+        authorId,
+        caption: dto.caption,
+        visibility: dto.visibility,
+        animalIds,
+        photoIds,
+        location: dto.location ? fuzzLatLng(dto.location) : null,
+      }),
+    );
     return this.get(id, authorId);
+  }
+
+  /**
+   * PUBLIC REUNION post for a resolved alert: tags the animal and reuses the alert photos
+   * (the caller has already checked that the author owns the alert). Pass `tx` to make it
+   * part of the caller's transaction. Returns the post id.
+   */
+  async createReunionPost(
+    authorId: string,
+    input: {
+      alertId: string;
+      animalId: string;
+      photoIds: string[];
+      caption: string;
+    },
+    tx?: Prisma.TransactionClient,
+  ): Promise<string> {
+    const data = {
+      authorId,
+      caption: input.caption,
+      visibility: 'PUBLIC' as const,
+      type: 'REUNION' as const,
+      alertId: input.alertId,
+      animalIds: [input.animalId],
+      photoIds: input.photoIds,
+      location: null,
+    };
+    return tx
+      ? this.insert(tx, data)
+      : this.prisma.$transaction((t) => this.insert(t, data));
+  }
+
+  /** Inserts a post with its animals and photos and bumps the animals' postsCount. */
+  private async insert(
+    tx: Prisma.TransactionClient,
+    data: {
+      authorId: string;
+      caption: string;
+      visibility: PostVisibility;
+      type?: PostType;
+      alertId?: string;
+      animalIds: string[];
+      photoIds: string[];
+      /** Already fuzzed. */
+      location: LatLng | null;
+    },
+  ): Promise<string> {
+    const post = await tx.post.create({
+      data: {
+        authorId: data.authorId,
+        caption: data.caption,
+        visibility: data.visibility,
+        type: data.type,
+        alertId: data.alertId,
+        animals: { create: data.animalIds.map((animalId) => ({ animalId })) },
+        photos: {
+          create: data.photoIds.map((photoId, position) => ({
+            photoId,
+            position,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    if (data.location) {
+      // Prisma cannot write the geography column; the point is already fuzzed.
+      await tx.$executeRaw`
+        UPDATE "Post"
+        SET location = ST_SetSRID(ST_MakePoint(${data.location.lng}::float8, ${data.location.lat}::float8), 4326)::geography
+        WHERE id = ${post.id}::uuid`;
+    }
+    await tx.animal.updateMany({
+      where: { id: { in: data.animalIds } },
+      data: { postsCount: { increment: 1 } },
+    });
+    return post.id;
   }
 
   async get(id: string, viewerId: string | null): Promise<PostDto> {
