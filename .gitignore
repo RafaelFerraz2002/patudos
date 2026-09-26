@@ -31,3 +31,6 @@ docker/data/
 *.log
 apps/api/dist-seed/
 .superpowers/
+
+# TypeScript incremental build state
+*.tsbuildinfo
