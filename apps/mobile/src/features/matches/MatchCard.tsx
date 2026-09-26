@@ -3,7 +3,7 @@ import { type Match, type Photo } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatKm } from '@/features/alerts/AlertCard';
+import { formatKm } from '@/lib/format';
 import { formatRelativeTime } from '@/features/posts/time';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 

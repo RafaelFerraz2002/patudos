@@ -1,5 +1,5 @@
 import { type PrivateUser } from '@patudos/shared';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
@@ -134,14 +134,12 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
       <ActionRow
         icon="notifications-outline"
         label={t('notifications.title')}
-        // Route added with the notifications inbox (Task 12).
-        onPress={() => router.push('/notifications' as Href)}
+        onPress={() => router.push('/notifications')}
       />
       <ActionRow
         icon="locate-outline"
         label={t('zone.title')}
-        // Route added with the alert zone screen (Task 12).
-        onPress={() => router.push('/profile/alert-zone' as Href)}
+        onPress={() => router.push('/profile/alert-zone')}
       />
       <ActionRow
         icon="download-outline"

@@ -6,6 +6,14 @@ export const notifications = {
   markAllRead: 'Marcar todas como lidas',
   unread_one: '{{count}} por ler',
   unread_other: '{{count}} por ler',
+  loadError: 'Não foi possível carregar as notificações.',
+  signIn: 'Inicia sessão para veres as tuas notificações.',
+  row: '{{text}}, {{time}}',
+  rowUnread: 'Por ler: {{text}}, {{time}}',
+  bell: 'Notificações',
+  bellUnread_one: 'Notificações, {{count}} por ler',
+  bellUnread_other: 'Notificações, {{count}} por ler',
+  badgeMax: '99+',
   types: {
     ALERT_NEARBY: '{{animalName}} desapareceu a {{distanceKm}} km de ti',
     FOUND_NEARBY: 'Um {{species}} foi encontrado a {{distanceKm}} km de ti',
@@ -43,4 +51,17 @@ export const zone = {
   notSet: 'Ainda não definiste a tua zona.',
   setHint: 'Escolhe um ponto perto de casa e o raio em que queres ser avisado.',
   privacyNote: 'Guardamos um ponto deslocado ~200 m, nunca a tua morada exata.',
+  savedNote:
+    'O marcador mostra agora o ponto guardado, a cerca de 200 m do que escolheste, para proteger a tua morada.',
+  saveError: 'Não foi possível guardar a zona. Tenta outra vez.',
+  loadError: 'Não foi possível carregar a tua zona.',
+  signIn: 'Inicia sessão para escolheres a tua zona de alertas.',
+  mapLabel: 'Mapa da zona de alertas',
+  markerLabel: 'Centro da zona de alertas',
+  pinHint: 'Arrasta o marcador ou toca no mapa para mudar o centro da zona.',
+  locationBody:
+    'Usamos a tua localização só para pôr o centro da zona onde estás agora. Podes sempre ajustá-lo no mapa.',
+  radiusLabel: 'Raio: {{km}} km',
+  push: 'Notificações',
+  pushGranted: 'As notificações estão ativas neste telemóvel.',
 } as const;

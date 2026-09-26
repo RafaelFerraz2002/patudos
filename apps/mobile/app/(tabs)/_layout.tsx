@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { type ColorValue } from 'react-native';
+import { UnreadBell } from '@/features/notifications/UnreadBell';
 import { MIN_TOUCH, useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -43,6 +44,7 @@ export default function TabLayout() {
         options={{
           title: t('tabs.feed'),
           tabBarAccessibilityLabel: t('tabs.feed'),
+          headerRight: () => <UnreadBell />,
           tabBarIcon: (p) => <TabIcon {...p} name="home-outline" focusedName="home" />,
         }}
       />

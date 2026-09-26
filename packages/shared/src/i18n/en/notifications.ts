@@ -11,6 +11,14 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
   markAllRead: 'Mark all as read',
   unread_one: '{{count}} unread',
   unread_other: '{{count}} unread',
+  loadError: 'Could not load your notifications.',
+  signIn: 'Sign in to see your notifications.',
+  row: '{{text}}, {{time}}',
+  rowUnread: 'Unread: {{text}}, {{time}}',
+  bell: 'Notifications',
+  bellUnread_one: 'Notifications, {{count}} unread',
+  bellUnread_other: 'Notifications, {{count}} unread',
+  badgeMax: '99+',
   types: {
     ALERT_NEARBY: '{{animalName}} went missing {{distanceKm}} km from you',
     FOUND_NEARBY: 'A {{species}} was found {{distanceKm}} km from you',
@@ -48,4 +56,17 @@ export const zone: DeepStringify<typeof ptZone> = {
   notSet: "You haven't set your zone yet.",
   setHint: 'Pick a spot near home and the radius you want to be notified about.',
   privacyNote: 'We store a point shifted by ~200 m, never your exact address.',
+  savedNote:
+    'The pin now shows the stored point, about 200 m from the one you chose, to protect your address.',
+  saveError: 'Could not save your zone. Please try again.',
+  loadError: 'Could not load your zone.',
+  signIn: 'Sign in to choose your alert zone.',
+  mapLabel: 'Alert zone map',
+  markerLabel: 'Centre of the alert zone',
+  pinHint: 'Drag the pin or tap the map to move the centre of the zone.',
+  locationBody:
+    'We only use your location to put the centre of the zone where you are now. You can always adjust it on the map.',
+  radiusLabel: 'Radius: {{km}} km',
+  push: 'Notifications',
+  pushGranted: 'Notifications are on for this phone.',
 };

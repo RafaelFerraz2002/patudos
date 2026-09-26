@@ -22,10 +22,25 @@ const map = {
   typeFOUND: 'Encontrados',
   typeSIGHTING: 'Avistamentos',
   allSpecies: 'Todas as espécies',
-  emptyTitle: 'Mapa em construção',
-  emptyBody: 'Aqui vais ver alertas de desaparecidos, animais encontrados e avistamentos.',
+  emptyTitle: 'Nada por aqui',
+  emptyBody: 'Aproxima ou afasta o mapa para veres alertas, animais encontrados e avistamentos.',
   locating: 'A obter a tua localização…',
   legend: 'Legenda',
+  locate: 'Centrar na minha localização',
+  locationTitle: 'O que há perto de ti',
+  locationBody:
+    'Para centrar o mapa onde estás, o Patudos precisa da tua localização aproximada. Só é usada para mover o mapa e não fica guardada.',
+  mapLabel: 'Mapa de alertas, animais encontrados e avistamentos',
+  types: 'Mostrar no mapa',
+  species: 'Espécie',
+  zoomIn: 'Aproxima o mapa para veres o que há nesta zona.',
+  truncated: 'Há demasiados resultados nesta zona. Aproxima o mapa para os veres todos.',
+  loadError: 'Não foi possível carregar o mapa. Tenta outra vez.',
+  clusterLabel: '{{count}} resultados neste local. Toca para aproximar.',
+  markerLabel: '{{title}}, {{type}}',
+  openAlert: 'Ver alerta',
+  openFound: 'Ver registo',
+  closeCard: 'Fechar',
 };
 
 const alerts = {

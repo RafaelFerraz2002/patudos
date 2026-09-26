@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatRelativeTime } from '@/features/posts/time';
+import { formatKm } from '@/lib/format';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 import { AlertStatusBadge } from './AlertStatusBadge';
 
@@ -85,16 +86,6 @@ export function AlertCard({ alert, onPress, showDistance }: Props) {
       <Ionicons name="chevron-forward" size={20} color={colors.muted} accessibilityElementsHidden />
     </Pressable>
   );
-}
-
-/** "1,2" (locale decimal separator, at most one decimal). */
-export function formatKm(km: number, locale: string): string {
-  const value = Math.max(0, Math.round(km * 10) / 10);
-  try {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
-  } catch {
-    return String(value);
-  }
 }
 
 const styles = StyleSheet.create({

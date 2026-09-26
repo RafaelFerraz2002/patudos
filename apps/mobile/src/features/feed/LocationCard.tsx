@@ -9,6 +9,8 @@ interface Props {
   location: ApproxLocation;
   /** Shown while `idle` (the first explanation) — defaults to the feed copy. */
   idleBody?: string;
+  /** Card title (except when no fix is available) — defaults to the feed copy. */
+  title?: string;
   onDismiss?: () => void;
 }
 
@@ -16,7 +18,7 @@ interface Props {
  * Inline explanation shown before (and instead of) the system location prompt. It covers every
  * non-granted status: first explanation, re-ask after a denial, blocked, and no fix available.
  */
-export function LocationCard({ location, idleBody, onDismiss }: Props) {
+export function LocationCard({ location, idleBody, title: titleProp, onDismiss }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { status } = location;
@@ -36,7 +38,7 @@ export function LocationCard({ location, idleBody, onDismiss }: Props) {
   const title =
     status === 'unavailable'
       ? t('social.feed.location.unavailableTitle')
-      : t('social.feed.location.title');
+      : (titleProp ?? t('social.feed.location.title'));
 
   const primaryLabel =
     status === 'blocked'
