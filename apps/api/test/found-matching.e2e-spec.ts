@@ -478,6 +478,47 @@ describe('found reports & matching (e2e)', () => {
       expect(await matchNotes(finder.user.id)).toHaveLength(1);
     });
 
+    it("re-runs the matching when the owner moves the alert's last-seen place", async () => {
+      const spot = freshSpot();
+      const finder = await registerUser(app);
+      const { report } = await createTestFoundReport(app, finder.auth, {
+        location: north(spot, 500),
+      });
+      // Created ~300 km away (same latitude band): no match.
+      const far = {
+        lat: spot.lat,
+        lng: spot.lng > 0 ? spot.lng - 3 : spot.lng + 3,
+      };
+      const { owner, alert } = await lostDog(far);
+      expect(await prisma.match.count({ where: { alertId: alert.id } })).toBe(
+        0,
+      );
+
+      // Editing only the description does not re-run anything.
+      await http()
+        .patch(`/v1/alerts/${alert.id}`)
+        .set(owner.auth)
+        .send({ description: 'Tem uma coleira azul' })
+        .expect(200);
+      await flushBackgroundJobs();
+      expect(await prisma.match.count({ where: { alertId: alert.id } })).toBe(
+        0,
+      );
+
+      await http()
+        .patch(`/v1/alerts/${alert.id}`)
+        .set(owner.auth)
+        .send({ lastSeenLocation: spot })
+        .expect(200);
+      await flushBackgroundJobs();
+      const rows = await prisma.match.findMany({
+        where: { alertId: alert.id },
+      });
+      expect(rows.map((m) => m.foundReportId)).toEqual([report.id]);
+      expect(await matchNotes(owner.user.id)).toHaveLength(1);
+      expect(await matchNotes(finder.user.id)).toHaveLength(1);
+    });
+
     it('does not match another species, a far point, a late find or a blocked user', async () => {
       const finder = await registerUser(app);
 

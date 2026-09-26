@@ -420,6 +420,11 @@ export class AlertsService {
       if (dto.lastSeenLocation)
         await this.geo.setLastSeen(tx, id, dto.lastSeenLocation);
     });
+    // Where/when the animal was last seen drives the matching: look again (after the
+    // response, like on creation). Existing matches keep their dismissals.
+    if (dto.lastSeenLocation || lastSeenAt) {
+      afterResponse('alert-updated', () => this.matching.runForAlert(id));
+    }
     return this.get(id, ownerId);
   }
 
