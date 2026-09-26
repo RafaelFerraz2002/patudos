@@ -10,7 +10,13 @@ export function foundInclude(users: UsersService) {
   return {
     photos: { include: { photo: true }, orderBy: { position: 'asc' } },
     reporter: { select: users.publicSelect },
-    _count: { select: { matches: { where: { dismissedAt: null } } } },
+    _count: {
+      select: {
+        // Mirrors GET /found-reports/:id/matches (ACTIVE alerts only). Blocks are not
+        // applied here, so the count can be slightly higher than the list.
+        matches: { where: { dismissedAt: null, alert: { status: 'ACTIVE' } } },
+      },
+    },
   } satisfies Prisma.FoundReportInclude;
 }
 

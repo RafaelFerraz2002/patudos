@@ -14,7 +14,14 @@ export function alertInclude(users: UsersService) {
     photos: { include: { photo: true }, orderBy: { position: 'asc' } },
     owner: { select: users.publicSelect },
     _count: {
-      select: { sightings: true, matches: { where: { dismissedAt: null } } },
+      select: {
+        sightings: true,
+        // Mirrors GET /alerts/:id/matches (OPEN reports only). Blocks are not applied
+        // here, so the count can be slightly higher than the list.
+        matches: {
+          where: { dismissedAt: null, foundReport: { status: 'OPEN' } },
+        },
+      },
     },
   } satisfies Prisma.LostAlertInclude;
 }

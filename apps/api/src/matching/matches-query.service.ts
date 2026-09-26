@@ -10,7 +10,6 @@ import {
 import { FoundService } from '../found/found.service.js';
 import { type Match, type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { BlocksService } from '../social/blocks.service.js';
 import { type MatchDto, type MatchesQueryDto } from './dto/match.dto.js';
 import { toMatchDto } from './match.mapper.js';
 
@@ -24,7 +23,6 @@ export class MatchesQueryService {
     private readonly prisma: PrismaService,
     private readonly alerts: AlertsService,
     private readonly found: FoundService,
-    private readonly blocks: BlocksService,
   ) {}
 
   /** The owner's matches for one alert, each embedding the found report (404 otherwise). */
@@ -34,14 +32,9 @@ export class MatchesQueryService {
     query: MatchesQueryDto,
   ): Promise<CursorPage<MatchDto>> {
     await this.alerts.findOwnOrThrow(alertId, viewerId);
-    const hidden = await this.blocks.hiddenUserIds(viewerId);
+    // Same rule as GET /found-reports/:id: resolved or blocked reports drop out.
     const rows = await this.findPage(
-      {
-        alertId,
-        ...(hidden.length
-          ? { foundReport: { reporterId: { notIn: hidden } } }
-          : {}),
-      },
+      { alertId, foundReport: await this.found.visibleFor(viewerId) },
       query,
     );
     return this.page(rows, query.limit, (slice) =>
@@ -101,7 +94,7 @@ export class MatchesQueryService {
     };
   }
 
-  /** Rows whose alert the viewer can no longer see are dropped. */
+  /** Rows whose alert the viewer can no longer see (alert-visibility.ts) are dropped. */
   private async embedAlert(
     rows: Match[],
     viewerId: string,
@@ -122,13 +115,17 @@ export class MatchesQueryService {
     });
   }
 
+  /** Rows whose report the viewer can no longer see (found-visibility.ts) are dropped. */
   private async embedFound(
     rows: Match[],
     viewerId: string,
   ): Promise<MatchDto[]> {
     if (rows.length === 0) return [];
     const reportRows = await this.prisma.foundReport.findMany({
-      where: { id: { in: [...new Set(rows.map((r) => r.foundReportId))] } },
+      where: {
+        id: { in: [...new Set(rows.map((r) => r.foundReportId))] },
+        ...(await this.found.visibleFor(viewerId)),
+      },
       include: this.found.include,
     });
     const dtos = await this.found.toDtos(reportRows, viewerId);

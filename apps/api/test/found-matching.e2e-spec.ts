@@ -43,7 +43,10 @@ let spotIndex = 0;
  */
 function freshSpot(): LatLng {
   spotIndex += 1;
-  return { lat: -55 + spotIndex * 3, lng: -170 + Math.random() * 340 };
+  const lat = -55 + spotIndex * 3;
+  // beforeAll only cleans stale fixtures south of 30°N.
+  if (lat >= 30) throw new Error('freshSpot: out of latitude bands');
+  return { lat, lng: -170 + Math.random() * 340 };
 }
 
 describe('found reports & matching (e2e)', () => {
@@ -54,6 +57,15 @@ describe('found reports & matching (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
+    // With E2E_KEEP_DB, earlier runs leave ACTIVE alerts / OPEN reports on the same
+    // latitude bands (freshSpot); resolve them so they cannot match this run's fixtures.
+    // Only this suite creates points south of 30°N (other suites stay in Portugal).
+    await prisma.$executeRaw`
+      UPDATE "LostAlert" SET status = 'CANCELLED', "resolvedAt" = now()
+      WHERE status = 'ACTIVE' AND ST_Y("lastSeenLocation"::geometry) < 30`;
+    await prisma.$executeRaw`
+      UPDATE "FoundReport" SET status = 'CLOSED', "resolvedAt" = now()
+      WHERE status = 'OPEN' AND ST_Y(location::geometry) < 30`;
   });
   afterAll(async () => {
     await flushBackgroundJobs();
@@ -578,6 +590,12 @@ describe('found reports & matching (e2e)', () => {
       );
       expect(withDismissed).toHaveLength(1);
       expect(withDismissed[0]!.dismissedAt).not.toBeNull();
+      expect(
+        await listFor(
+          `/v1/alerts/${alert.id}/matches?includeDismissed=false`,
+          owner.auth,
+        ),
+      ).toEqual([]);
       // Without a live match the owner is back to the fuzzed point.
       expect(
         foundReportSchema.parse(
@@ -617,6 +635,70 @@ describe('found reports & matching (e2e)', () => {
         .set(finder.auth)
         .expect(204);
       expect(await alertMatchesCount()).toBe(0);
+    });
+
+    it('hides a match from both lists and counts once its counterpart is resolved', async () => {
+      const listFor = async (url: string, auth: TestUser['auth']) =>
+        matchPageSchema.parse(
+          (await http().get(url).set(auth).expect(200)).body,
+        ).items;
+      const alertCount = async (id: string, auth: TestUser['auth']) =>
+        alertSchema.parse(
+          (await http().get(`/v1/alerts/${id}`).set(auth).expect(200)).body,
+        ).matchesCount;
+      const reportCount = async (id: string, auth: TestUser['auth']) =>
+        foundReportSchema.parse((await getReport(id, auth).expect(200)).body)
+          .matchesCount;
+
+      // The reporter closes the report: the owner no longer sees it through the match.
+      const spotA = freshSpot();
+      const a = await lostDog(spotA);
+      const finderA = await registerUser(app);
+      const reportA = await createTestFoundReport(app, finderA.auth, {
+        location: north(spotA, 700),
+      });
+      expect(reportA.matches).toHaveLength(1);
+      expect(
+        await listFor(`/v1/alerts/${a.alert.id}/matches`, a.owner.auth),
+      ).toHaveLength(1);
+      expect(await alertCount(a.alert.id, a.owner.auth)).toBe(1);
+      await http()
+        .patch(`/v1/found-reports/${reportA.report.id}`)
+        .set(finderA.auth)
+        .send({ status: 'CLOSED' })
+        .expect(200);
+      for (const q of ['', '?includeDismissed=true']) {
+        expect(
+          await listFor(`/v1/alerts/${a.alert.id}/matches${q}`, a.owner.auth),
+        ).toEqual([]);
+      }
+      expect(await alertCount(a.alert.id, a.owner.auth)).toBe(0);
+      await getReport(reportA.report.id, a.owner.auth).expect(404);
+      // The row itself is kept.
+      expect(
+        await prisma.match.count({
+          where: { alertId: a.alert.id, dismissedAt: null },
+        }),
+      ).toBe(1);
+
+      // The owner cancels the alert: the reporter no longer sees it through the match.
+      const spotB = freshSpot();
+      const b = await lostDog(spotB);
+      const finderB = await registerUser(app);
+      const reportB = await createTestFoundReport(app, finderB.auth, {
+        location: north(spotB, 700),
+      });
+      const matchesUrl = `/v1/found-reports/${reportB.report.id}/matches`;
+      expect(await listFor(matchesUrl, finderB.auth)).toHaveLength(1);
+      expect(await reportCount(reportB.report.id, finderB.auth)).toBe(1);
+      await http()
+        .post(`/v1/alerts/${b.alert.id}/cancel`)
+        .set(b.owner.auth)
+        .expect(200);
+      for (const q of ['', '?includeDismissed=true']) {
+        expect(await listFor(`${matchesUrl}${q}`, finderB.auth)).toEqual([]);
+      }
+      expect(await reportCount(reportB.report.id, finderB.auth)).toBe(0);
     });
   });
 
