@@ -61,7 +61,9 @@ describe('PushService', () => {
 
   it('drops invalid tokens before calling Expo', async () => {
     const { push, client } = setup();
-    await push.send([msg(token(1)), msg('not-a-token'), msg('')]);
+    expect(await push.send([msg(token(1)), msg('not-a-token'), msg('')])).toBe(
+      1,
+    );
     expect(client.sendPushNotificationsAsync).toHaveBeenCalledTimes(1);
     const sent = client.sendPushNotificationsAsync.mock.calls[0]![0];
     expect(sent.map((m) => m.to)).toEqual([token(1)]);
@@ -74,13 +76,13 @@ describe('PushService', () => {
 
   it('does not call Expo when no token is valid', async () => {
     const { push, client } = setup();
-    await push.send([msg('nope')]);
+    expect(await push.send([msg('nope')])).toBe(0);
     expect(client.sendPushNotificationsAsync).not.toHaveBeenCalled();
   });
 
   it('sends one request per chunk and stores the ok tickets', async () => {
     const { push, client } = setup({ chunkSize: 2 });
-    await push.send([1, 2, 3, 4, 5].map((n) => msg(token(n))));
+    expect(await push.send([1, 2, 3, 4, 5].map((n) => msg(token(n))))).toBe(5);
     expect(client.sendPushNotificationsAsync).toHaveBeenCalledTimes(3);
     expect(
       client.sendPushNotificationsAsync.mock.calls.map((c) => c[0].length),
@@ -124,7 +126,7 @@ describe('PushService', () => {
   it('never calls Expo when push is disabled', async () => {
     const { push, client } = setup({ enabled: false });
     expect(push.enabled).toBe(false);
-    await push.send([msg(token(1))]);
+    expect(await push.send([msg(token(1))])).toBe(0);
     expect(client.chunkPushNotifications).not.toHaveBeenCalled();
     expect(client.sendPushNotificationsAsync).not.toHaveBeenCalled();
   });

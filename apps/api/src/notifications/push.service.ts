@@ -61,9 +61,18 @@ export class PushService {
     return this.client;
   }
 
-  async send(messages: PushMessage[]): Promise<void> {
-    const valid = messages.filter((m) => Expo.isExpoPushToken(m.to));
-    if (!this.enabled || valid.length === 0) return;
+  /** Whether Expo would accept `token` (format check only). */
+  static isValidToken(token: string): boolean {
+    return Expo.isExpoPushToken(token);
+  }
+
+  /**
+   * Sends the messages with a valid Expo token. Returns how many were handed to Expo
+   * (0 when push is disabled or no token is valid).
+   */
+  async send(messages: PushMessage[]): Promise<number> {
+    const valid = messages.filter((m) => PushService.isValidToken(m.to));
+    if (!this.enabled || valid.length === 0) return 0;
 
     const expoMessages: ExpoPushMessage[] = valid.map((m) => ({
       to: m.to,
@@ -99,6 +108,7 @@ export class PushService {
       });
     }
     await this.removeTokens(dead);
+    return valid.length;
   }
 
   /** Hands the stored tickets to the caller and forgets them. */

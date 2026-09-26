@@ -36,7 +36,7 @@ interface NewNotification {
 
 /**
  * In-app inbox + push. Every notification is stored first; push is best effort
- * (`pushedAt` is stamped only when at least one device was targeted).
+ * (`pushedAt` is stamped only when at least one valid device token was handed to Expo).
  */
 @Injectable()
 export class NotificationsService {
@@ -201,11 +201,14 @@ export class NotificationsService {
     const pushedIds: string[] = [];
     for (const n of notifications) {
       const user = byId.get(n.userId);
-      if (!user || user.devices.length === 0) continue;
+      const tokens = (user?.devices ?? [])
+        .map((d) => d.expoPushToken)
+        .filter((t) => PushService.isValidToken(t));
+      if (!user || tokens.length === 0) continue;
       const copy = pushCopy(n.type, n.payload, toPushLocale(user.locale));
-      for (const device of user.devices) {
+      for (const to of tokens) {
         messages.push({
-          to: device.expoPushToken,
+          to,
           ...copy,
           data: { ...n.payload, notificationId: n.id, type: n.type },
         });
@@ -213,7 +216,8 @@ export class NotificationsService {
       pushedIds.push(n.id);
     }
     if (messages.length === 0) return;
-    await this.push.send(messages);
+    const accepted = await this.push.send(messages);
+    if (accepted === 0) return;
     await this.prisma.notification.updateMany({
       where: { id: { in: pushedIds } },
       data: { pushedAt: new Date() },
