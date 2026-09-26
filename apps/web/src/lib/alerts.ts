@@ -1,18 +1,23 @@
 import { publicAlertSchema, type PublicAlert } from '@patudos/shared';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { apiGet, ApiRequestError } from './api';
+import { apiGet, ApiRequestError, visitorIp } from './api';
 import { copy } from './copy';
 import { formatDateTime } from './format';
 import { interpolate, t } from './i18n';
 
 /**
  * The public alert (ACTIVE or FOUND), fetched once per request even though the page and
- * `generateMetadata` both ask for it. Unknown / cancelled alerts → the 404 page.
+ * `generateMetadata` both ask for it, on behalf of the visitor (their IP goes to the API so
+ * a viral share is rate limited per visitor, not per web server). Unknown / cancelled
+ * alerts → the 404 page.
  */
 export const getPublicAlert = cache(async (slug: string): Promise<PublicAlert> => {
   try {
-    return await apiGet(`/v1/public/alerts/${encodeURIComponent(slug)}`, publicAlertSchema);
+    return await apiGet(`/v1/public/alerts/${encodeURIComponent(slug)}`, publicAlertSchema, {
+      ip: visitorIp(await headers()),
+    });
   } catch (err) {
     if (err instanceof ApiRequestError && err.statusCode === 404) notFound();
     throw err;

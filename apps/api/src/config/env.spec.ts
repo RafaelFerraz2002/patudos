@@ -30,23 +30,29 @@ describe('validateEnv', () => {
     expect(env.THROTTLE_DEVICES_LIMIT).toBe(10);
     expect(env.PROXIMITY_PUSH_DAILY_MAX).toBe(5);
     expect(env.PUSH_ENABLED).toBe(true);
-    expect(env.TRUST_PROXY).toBe(false);
+    expect(env.PROXY_SHARED_SECRET).toBeUndefined();
     expect(env.EXPO_ACCESS_TOKEN).toBeUndefined();
     expect(env.GEO_FUZZ_SECRET).toBeUndefined();
     expect(env.IP_HASH_SECRET).toBeUndefined();
   });
 
-  it('parses the PUSH_ENABLED and TRUST_PROXY booleans', () => {
-    const env = validateEnv({
-      ...valid,
-      PUSH_ENABLED: 'false',
-      TRUST_PROXY: 'true',
-    });
-    expect(env.PUSH_ENABLED).toBe(false);
-    expect(env.TRUST_PROXY).toBe(true);
-    expect(() => validateEnv({ ...valid, TRUST_PROXY: 'yes' })).toThrow(
-      /TRUST_PROXY/,
+  it('parses the PUSH_ENABLED boolean', () => {
+    expect(validateEnv({ ...valid, PUSH_ENABLED: 'false' }).PUSH_ENABLED).toBe(
+      false,
     );
+    expect(() => validateEnv({ ...valid, PUSH_ENABLED: 'yes' })).toThrow(
+      /PUSH_ENABLED/,
+    );
+  });
+
+  it('requires PROXY_SHARED_SECRET to be at least 16 chars', () => {
+    expect(() =>
+      validateEnv({ ...valid, PROXY_SHARED_SECRET: 'short' }),
+    ).toThrow(/PROXY_SHARED_SECRET/);
+    expect(
+      validateEnv({ ...valid, PROXY_SHARED_SECRET: 'p'.repeat(16) })
+        .PROXY_SHARED_SECRET,
+    ).toBe('p'.repeat(16));
   });
 
   it('requires the optional hashing secrets to be at least 16 chars', () => {

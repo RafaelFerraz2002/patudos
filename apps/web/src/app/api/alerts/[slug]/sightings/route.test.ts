@@ -26,8 +26,11 @@ function apiResponse(status: number, body?: unknown) {
 
 const fetchMock = vi.fn<typeof fetch>();
 
+const SECRET = 'web-test-proxy-secret-0000';
+
 beforeEach(() => {
   vi.stubEnv('API_URL', 'http://api.test');
+  vi.stubEnv('PROXY_SHARED_SECRET', SECRET);
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -48,7 +51,7 @@ function forwarded() {
 }
 
 describe('POST /api/alerts/[slug]/sightings', () => {
-  it('forwards the body and the first X-Forwarded-For entry, and passes 201 through', async () => {
+  it('forwards the body and the first X-Forwarded-For entry vouched by the proxy secret, and passes 201 through', async () => {
     fetchMock.mockResolvedValue(apiResponse(201, { id: '4f1c2d9e-8a4b-4c1d-9e2f-1a2b3c4d5e6f' }));
 
     const res = await POST(request(validBody, { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }), ctx);
@@ -58,6 +61,7 @@ describe('POST /api/alerts/[slug]/sightings', () => {
     const call = forwarded();
     expect(call.url).toBe(`http://api.test/v1/public/alerts/${SLUG}/sightings`);
     expect(call.headers.get('x-forwarded-for')).toBe('203.0.113.9');
+    expect(call.headers.get('x-patudos-proxy-secret')).toBe(SECRET);
     expect(call.headers.get('content-type')).toBe('application/json');
     expect(call.body).toEqual(validBody);
   });
@@ -70,6 +74,16 @@ describe('POST /api/alerts/[slug]/sightings', () => {
     fetchMock.mockClear();
     await POST(request(validBody), ctx);
     expect(forwarded().headers.has('x-forwarded-for')).toBe(false);
+    expect(forwarded().headers.has('x-patudos-proxy-secret')).toBe(false);
+  });
+
+  it('sends neither header without PROXY_SHARED_SECRET (the API would ignore the ip)', async () => {
+    vi.stubEnv('PROXY_SHARED_SECRET', '');
+    fetchMock.mockResolvedValue(apiResponse(201, { id: '4f1c2d9e-8a4b-4c1d-9e2f-1a2b3c4d5e6f' }));
+    await POST(request(validBody, { 'x-forwarded-for': '203.0.113.9' }), ctx);
+    const { headers } = forwarded();
+    expect(headers.has('x-forwarded-for')).toBe(false);
+    expect(headers.has('x-patudos-proxy-secret')).toBe(false);
   });
 
   it('does not forward the ip when IP_FORWARD_ENABLED=false', async () => {
@@ -77,6 +91,7 @@ describe('POST /api/alerts/[slug]/sightings', () => {
     fetchMock.mockResolvedValue(apiResponse(201, { id: '4f1c2d9e-8a4b-4c1d-9e2f-1a2b3c4d5e6f' }));
     await POST(request(validBody, { 'x-forwarded-for': '203.0.113.9' }), ctx);
     expect(forwarded().headers.has('x-forwarded-for')).toBe(false);
+    expect(forwarded().headers.has('x-patudos-proxy-secret')).toBe(false);
   });
 
   it('passes the honeypot through to the API and answers 204 without a body', async () => {

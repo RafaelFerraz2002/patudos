@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import { type Request } from 'express';
+import { resolveClientIp } from './proxy-ip.js';
 
 /**
- * The caller's IP. `req.ip` honours Express `trust proxy` (see TRUST_PROXY in app.setup.ts);
- * without a real reverse proxy overwriting X-Forwarded-For, clients could spoof it.
+ * The caller's IP: X-Forwarded-For only when vouched for with PROXY_SHARED_SECRET (our web
+ * server), otherwise the socket address (see proxy-ip.ts).
  */
-export function clientIp(req: Request): string {
-  return req.ip ?? req.socket?.remoteAddress ?? '0.0.0.0';
+export function clientIp(
+  req: Request,
+  proxySecret: string | undefined,
+): string {
+  return resolveClientIp(req, proxySecret);
 }
 
 /** Keyed, truncated hash so anonymous submissions can be rate limited without storing the IP. */

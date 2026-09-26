@@ -1,17 +1,6 @@
 import { publicSightingCreatedSchema } from '@patudos/shared';
 import type { ZodType } from 'zod';
-import { apiPost, ApiRequestError } from './api';
-
-/**
- * The visitor's IP as seen by the web server: first `X-Forwarded-For` entry, else
- * `X-Real-IP`. Set IP_FORWARD_ENABLED=false when the web server is not behind a proxy that
- * sets these headers (otherwise a visitor could pick their own rate-limit bucket).
- */
-export function clientIp(request: Request): string | undefined {
-  if (process.env.IP_FORWARD_ENABLED === 'false') return undefined;
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || request.headers.get('x-real-ip')?.trim() || undefined;
-}
+import { apiPost, ApiRequestError, visitorIp } from './api';
 
 function validationError(details: { field: string; constraints: string[] }[]) {
   return Response.json(
@@ -50,7 +39,7 @@ export async function forwardPublicPost(
     const { status, data } = await apiPost(
       apiPath,
       parsed.data,
-      { ip: clientIp(request) },
+      { ip: visitorIp(request.headers) },
       publicSightingCreatedSchema,
     );
     return data === undefined ? new Response(null, { status }) : Response.json(data, { status });

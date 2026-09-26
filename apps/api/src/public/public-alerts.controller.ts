@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpStatus,
   Param,
   Post,
@@ -16,10 +17,12 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
 import { type Request, type Response } from 'express';
 import { Public } from '../common/auth/index.js';
 import { clientIp } from '../common/client-ip.js';
 import { PublicThrottle } from '../common/throttle.js';
+import { type Env } from '../config/env.js';
 import {
   PublicAlertDto,
   PublicHaveItDto,
@@ -27,6 +30,9 @@ import {
   PublicSightingDto,
 } from './dto/public.dto.js';
 import { PublicService } from './public.service.js';
+
+/** Shared pages can go viral: let the web server and any CDN reuse a read for a minute. */
+const PUBLIC_CACHE = 'public, max-age=60';
 
 /**
  * Endpoints behind the public web page `/a/:slug` (the Next.js server calls them).
@@ -36,9 +42,13 @@ import { PublicService } from './public.service.js';
 @Public()
 @Controller('public/alerts')
 export class PublicAlertsController {
-  constructor(private readonly publicService: PublicService) {}
+  constructor(
+    private readonly publicService: PublicService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   @Get(':slug')
+  @Header('Cache-Control', PUBLIC_CACHE)
   @ApiOkResponse({
     type: PublicAlertDto,
     description: 'ACTIVE or FOUND alerts; anything else 404 ALERT_NOT_FOUND',
@@ -61,7 +71,7 @@ export class PublicAlertsController {
     const created = await this.publicService.reportSighting(
       slug,
       dto,
-      clientIp(req),
+      this.ip(req),
     );
     return this.createdOrIgnored(created, res);
   }
@@ -80,7 +90,7 @@ export class PublicAlertsController {
     const created = await this.publicService.reportHaveIt(
       slug,
       dto,
-      clientIp(req),
+      this.ip(req),
     );
     return this.createdOrIgnored(created, res);
   }
@@ -99,8 +109,16 @@ export class PublicAlertsController {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="patudos-${fileSlug}.pdf"`,
         'Content-Length': String(pdf.length),
+        'Cache-Control': PUBLIC_CACHE,
       })
       .end(pdf);
+  }
+
+  private ip(req: Request): string {
+    return clientIp(
+      req,
+      this.config.get('PROXY_SHARED_SECRET', { infer: true }),
+    );
   }
 
   /** 201 with the id, or 204 without a body when the honeypot caught a bot. */

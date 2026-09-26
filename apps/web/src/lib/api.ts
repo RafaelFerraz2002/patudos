@@ -40,11 +40,45 @@ async function toApiError(res: Response): Promise<ApiRequestError> {
     : new ApiRequestError(res.status, 'UNKNOWN', res.statusText);
 }
 
-/** Fetches a public endpoint and validates the response against a zod schema. */
-export async function apiGet<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+/** Anything with `get(name)`: `Request.headers` or `await headers()` from `next/headers`. */
+export interface HeaderReader {
+  get(name: string): string | null;
+}
+
+/**
+ * The visitor's IP as seen by this server: first `X-Forwarded-For` entry, else `X-Real-IP`.
+ * Set IP_FORWARD_ENABLED=false when the web server is not behind a proxy that sets these
+ * headers (otherwise a visitor could pick their own rate-limit bucket).
+ */
+export function visitorIp(headers: HeaderReader): string | undefined {
+  if (process.env.IP_FORWARD_ENABLED === 'false') return undefined;
+  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return forwarded || headers.get('x-real-ip')?.trim() || undefined;
+}
+
+/**
+ * Headers that let the API rate limit per visitor instead of per web server: the visitor's
+ * IP in `X-Forwarded-For`, vouched for with `X-Patudos-Proxy-Secret` (PROXY_SHARED_SECRET,
+ * same value as the API's). Without the secret or an IP nothing is sent — the API would
+ * ignore an unvouched header anyway.
+ */
+export function proxyHeaders(ip: string | undefined): Record<string, string> {
+  const secret = process.env.PROXY_SHARED_SECRET;
+  if (!secret || !ip) return {};
+  return { 'x-forwarded-for': ip, 'x-patudos-proxy-secret': secret };
+}
+
+/**
+ * Fetches a public endpoint and validates the response against a zod schema. `ip` is the
+ * visitor's address (see proxyHeaders).
+ */
+export async function apiGet<T>(
+  path: string,
+  schema: ZodType<T>,
+  opts: { ip?: string } = {},
+): Promise<T> {
   const res = await fetch(`${apiUrl()}${path}`, {
-    ...init,
-    headers: { accept: 'application/json' },
+    headers: { accept: 'application/json', ...proxyHeaders(opts.ip) },
   });
   if (!res.ok) throw await toApiError(res);
   return schema.parse(await res.json());
@@ -57,8 +91,8 @@ export interface ApiPostResult<T> {
 }
 
 /**
- * POSTs JSON to a public endpoint. `ip` (the visitor's address) is forwarded as
- * `X-Forwarded-For` so the API rate limits per visitor instead of per web server.
+ * POSTs JSON to a public endpoint. `ip` (the visitor's address) is forwarded with
+ * proxyHeaders so the API rate limits per visitor instead of per web server.
  * Non-2xx answers throw `ApiRequestError` (with the API's `details`).
  */
 export async function apiPost<T>(
@@ -70,8 +104,8 @@ export async function apiPost<T>(
   const headers: Record<string, string> = {
     accept: 'application/json',
     'content-type': 'application/json',
+    ...proxyHeaders(opts.ip),
   };
-  if (opts.ip) headers['x-forwarded-for'] = opts.ip;
   const res = await fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers,

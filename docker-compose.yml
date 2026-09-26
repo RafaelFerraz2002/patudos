@@ -69,8 +69,8 @@ services:
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-patudos-dev}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
-      # Behind the web container / a reverse proxy; see TRUST_PROXY in apps/api/.env.example
-      TRUST_PROXY: 'true'
+      # Same value as the web service: X-Forwarded-For is trusted only with this secret
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-dev-only-proxy-secret-change-me}
       PUSH_ENABLED: ${PUSH_ENABLED:-true}
     ports:
       - '3000:3000'
@@ -97,6 +97,8 @@ services:
     environment:
       API_URL: http://api:3000
       NEXT_PUBLIC_SITE_URL: http://localhost:3001
+      # Vouches for the visitor IP the web forwards to the API (same value as the api service)
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-dev-only-proxy-secret-change-me}
       PORT: 3000
     ports:
       - '3001:3000'

@@ -22,13 +22,16 @@ export const envSchema = z.object({
   DATABASE_URL: z.url(),
   CORS_ORIGINS: csv,
   WEB_BASE_URL: z.url(),
-  /** Global fallback rate limit (requests per minute per IP). */
+  /**
+   * Global fallback rate limit (requests per minute). Every limit is per signed-in user, or
+   * per client IP for anonymous requests (common/app-throttler.guard.ts).
+   */
   THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(120),
   /** Rate limit for auth endpoints (requests per minute per IP). */
   THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(10),
-  /** Rate limit for POST /reports (requests per minute per IP). */
+  /** Rate limit for POST /reports (requests per minute per user). */
   THROTTLE_REPORT_LIMIT: z.coerce.number().int().positive().default(10),
-  /** Rate limits for creating posts / comments (requests per minute per IP). */
+  /** Rate limits for creating posts / comments (requests per minute per user). */
   THROTTLE_POSTS_LIMIT: z.coerce.number().int().positive().default(20),
   THROTTLE_COMMENTS_LIMIT: z.coerce.number().int().positive().default(30),
   /** Lost & found creation limits (requests per hour per user). */
@@ -42,13 +45,10 @@ export const envSchema = z.object({
   /** Push device registration (requests per minute per user). */
   THROTTLE_DEVICES_LIMIT: z.coerce.number().int().positive().default(10),
   /**
-   * Honour X-Forwarded-For (Express `trust proxy` = 1 hop). Only enable behind a reverse proxy
-   * that overwrites the header, otherwise clients can spoof their IP.
+   * Shared with the web server, which sends it in X-Patudos-Proxy-Secret with the visitor's
+   * IP in X-Forwarded-For. Unset = X-Forwarded-For is never trusted (common/proxy-ip.ts).
    */
-  TRUST_PROXY: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
+  PROXY_SHARED_SECRET: z.string().min(16).optional(),
   /** Secret for hashing anonymous submitters' IPs. Falls back to JWT_ACCESS_SECRET. */
   IP_HASH_SECRET: z.string().min(16).optional(),
 

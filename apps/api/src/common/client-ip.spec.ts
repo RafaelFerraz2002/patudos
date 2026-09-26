@@ -2,21 +2,27 @@ import { createHash } from 'node:crypto';
 import { type Request } from 'express';
 import { clientIp, hashIp } from './client-ip.js';
 
-const fakeReq = (ip: string | undefined, remoteAddress?: string) =>
-  ({ ip, socket: { remoteAddress } }) as unknown as Request;
+const fakeReq = (headers: Record<string, string>, remoteAddress = '10.0.0.1') =>
+  ({
+    headers,
+    ip: remoteAddress,
+    socket: { remoteAddress },
+  }) as unknown as Request;
 
 describe('clientIp', () => {
-  it('prefers req.ip (honours trust proxy)', () => {
-    expect(clientIp(fakeReq('203.0.113.7', '10.0.0.1'))).toBe('203.0.113.7');
+  const secret = 'proxy-secret-0123456789';
+
+  it('uses the socket address, ignoring an unvouched X-Forwarded-For', () => {
+    const req = fakeReq({ 'x-forwarded-for': '203.0.113.7' });
+    expect(clientIp(req, secret)).toBe('10.0.0.1');
   });
 
-  it('falls back to the socket address', () => {
-    expect(clientIp(fakeReq(undefined, '10.0.0.1'))).toBe('10.0.0.1');
-  });
-
-  it('falls back to 0.0.0.0 when nothing is known', () => {
-    expect(clientIp(fakeReq(undefined))).toBe('0.0.0.0');
-    expect(clientIp({} as Request)).toBe('0.0.0.0');
+  it('honours X-Forwarded-For vouched for by the proxy secret', () => {
+    const req = fakeReq({
+      'x-forwarded-for': '203.0.113.7',
+      'x-patudos-proxy-secret': secret,
+    });
+    expect(clientIp(req, secret)).toBe('203.0.113.7');
   });
 });
 

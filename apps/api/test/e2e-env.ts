@@ -17,7 +17,7 @@ export const E2E_ENV = {
   THROTTLE_MESSAGES_LIMIT: '100000',
   THROTTLE_PUBLIC_LIMIT: '100000',
   THROTTLE_DEVICES_LIMIT: '100000',
-  TRUST_PROXY: 'false',
+  PROXY_SHARED_SECRET: 'e2e-only-proxy-secret-0000',
   PUSH_ENABLED: 'false',
   PROXIMITY_PUSH_DAILY_MAX: '5',
   JWT_ACCESS_SECRET: 'e2e-only-access-secret-not-for-production-use',

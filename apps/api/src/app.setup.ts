@@ -10,10 +10,6 @@ export function configureApp(app: INestApplication) {
   const config = app.get(ConfigService<Env, true>);
 
   app.useLogger(app.get(Logger));
-  // req.ip from X-Forwarded-For (one hop). Spoofable unless a real proxy overwrites the header.
-  if (config.get('TRUST_PROXY', { infer: true })) {
-    app.getHttpAdapter().getInstance().set('trust proxy', 1);
-  }
   app.use(helmet());
   app.enableCors({
     origin: config.get('CORS_ORIGINS', { infer: true }),
