@@ -71,6 +71,23 @@ describe('validateEnv', () => {
     expect(env.IP_HASH_SECRET).toBe('i'.repeat(16));
   });
 
+  it('requires GEO_FUZZ_SECRET and IP_HASH_SECRET in production', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(() => validateEnv(production)).toThrow(/GEO_FUZZ_SECRET/);
+    expect(() => validateEnv(production)).toThrow(/IP_HASH_SECRET/);
+    expect(() =>
+      validateEnv({ ...production, GEO_FUZZ_SECRET: 'g'.repeat(16) }),
+    ).toThrow(/IP_HASH_SECRET/);
+    const env = validateEnv({
+      ...production,
+      GEO_FUZZ_SECRET: 'g'.repeat(16),
+      IP_HASH_SECRET: 'i'.repeat(16),
+    });
+    expect(env.NODE_ENV).toBe('production');
+    // Outside production they stay optional (fall back to JWT_ACCESS_SECRET).
+    expect(() => validateEnv({ ...valid, NODE_ENV: 'test' })).not.toThrow();
+  });
+
   it('parses CORS_ORIGINS as a trimmed list', () => {
     const env = validateEnv({
       ...valid,

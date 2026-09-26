@@ -71,6 +71,9 @@ services:
       SMTP_PORT: 1025
       # Same value as the web service: X-Forwarded-For is trusted only with this secret
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-dev-only-proxy-secret-change-me}
+      # Required with NODE_ENV=production (location fuzz seed, anonymous IP hashes)
+      GEO_FUZZ_SECRET: ${GEO_FUZZ_SECRET:-dev-only-geo-fuzz-secret-change-me}
+      IP_HASH_SECRET: ${IP_HASH_SECRET:-dev-only-ip-hash-secret-change-me}
       PUSH_ENABLED: ${PUSH_ENABLED:-true}
     ports:
       - '3000:3000'

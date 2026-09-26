@@ -11,7 +11,7 @@ const csv = z
   );
 
 /** Every environment variable the API reads, validated once at boot. Documented in .env.example. */
-export const envSchema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
@@ -101,6 +101,23 @@ export const envSchema = z.object({
   // --- Lost & found ---
   /** Seed secret for the deterministic public-location fuzz. Falls back to JWT_ACCESS_SECRET. */
   GEO_FUZZ_SECRET: z.string().min(16).optional(),
+});
+
+/**
+ * In production the hashing secrets must be set explicitly: falling back to
+ * JWT_ACCESS_SECRET would tie the location fuzz and IP hashes to a key that gets rotated.
+ */
+export const envSchema = baseSchema.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  for (const key of ['GEO_FUZZ_SECRET', 'IP_HASH_SECRET'] as const) {
+    if (!env[key]) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: 'Required when NODE_ENV=production',
+      });
+    }
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
