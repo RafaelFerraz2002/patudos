@@ -28,6 +28,7 @@ import { describeFollowError, useToggleFollow } from '@/features/animals/follow'
 import { breedName } from '@/features/animals/labels';
 import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
+import { useMyAlerts } from '@/features/alerts/queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
@@ -173,12 +174,44 @@ function AnimalDetail({ animal }: { animal: Animal }) {
         ))}
       </View>
 
+      {isOwner ? <LostAlertEntry animalId={animal.id} /> : null}
+
       {isOwner ? (
         <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
       ) : null}
 
       <PostsSection animalId={animal.id} />
     </ScrollView>
+  );
+}
+
+/** Owner: "Desapareceu?" → the alert form, or a link to the animal's ACTIVE alert. */
+function LostAlertEntry({ animalId }: { animalId: string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const myAlerts = useMyAlerts('ACTIVE');
+  const active = myAlerts.data?.find((alert) => alert.animal.id === animalId);
+
+  if (active) {
+    return (
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={t('alerts.detail.activeBanner')}
+        onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: active.id } })}
+        style={({ pressed }) => [styles.lostEntry, { opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Notice kind="info" text={t('alerts.detail.activeBanner')} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={styles.lostEntry}>
+      <Button
+        label={t('lostFound.lostCta')}
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/alerts/new', params: { animalId } })}
+      />
+    </View>
   );
 }
 
@@ -486,6 +519,7 @@ const styles = StyleSheet.create({
   privateLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   privateText: { fontSize: 12 },
   ownerPanel: { gap: spacing.md },
+  lostEntry: { paddingHorizontal: spacing.md },
   actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
   confirmActions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },

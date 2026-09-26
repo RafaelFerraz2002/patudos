@@ -1,27 +1,213 @@
+import { type Alert } from '@patudos/shared';
+import { type Href, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useSession } from '@/auth/session-store';
+import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
+import { Chip } from '@/components/ui/Chip';
+import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
-import { spacing } from '@/theme';
+import { AlertCard } from '@/features/alerts/AlertCard';
+import { useMyAlerts, useNearbyAlerts } from '@/features/alerts/queries';
+import {
+  RADIUS_OPTIONS_KM,
+  type RadiusKm,
+  roundCoords,
+  useFeedStore,
+} from '@/features/feed/feed-store';
+import { LocationCard } from '@/features/feed/LocationCard';
+import { useApproxLocation } from '@/features/feed/use-location';
+import { usePendingOutboxCount } from '@/offline/use-outbox';
+import { spacing, useTheme } from '@/theme';
+
+const DEFAULT_RADIUS: RadiusKm = 10;
 
 export default function LostFoundScreen() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const status = useSession((s) => s.status);
+  const userId = useSession((s) => s.user?.id);
+  const pending = usePendingOutboxCount(userId);
+  useMe();
+
+  // The nearby position is shared with the feed so switching tabs never re-locates.
+  const coords = useFeedStore((s) => s.coords);
+  const setCoords = useFeedStore((s) => s.setCoords);
+  const [radiusKm, setRadiusKm] = useState<RadiusKm>(DEFAULT_RADIUS);
+  const location = useApproxLocation();
+  const { request } = location;
+
+  // Permission already granted → locate silently; otherwise the card explains first.
+  useEffect(() => {
+    if (!coords) void request({ silent: true });
+  }, [coords, request]);
+  useEffect(() => {
+    if (location.coords) setCoords(roundCoords(location.coords));
+  }, [location.coords, setCoords]);
+
+  const nearby = useNearbyAlerts(coords ? { ...coords, radiusKm } : null);
+  const items = nearby.data?.pages.flatMap((page) => page.items) ?? [];
+  const signedIn = status === 'signedIn';
+  const myAlerts = useMyAlerts('ACTIVE');
+
+  const openAlert = useCallback(
+    (alert: Alert) => router.push({ pathname: '/alerts/[id]', params: { id: alert.id } }),
+    [router],
+  );
+  const loadMore = useCallback(() => {
+    if (nearby.hasNextPage && !nearby.isFetchingNextPage) void nearby.fetchNextPage();
+  }, [nearby]);
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.ctas}>
+        {status === 'signedOut' ? (
+          <Notice kind="info" text={t('lostFound.signInToCreate')} />
+        ) : null}
+        <Button
+          label={t('lostFound.lostCta')}
+          onPress={() => router.push(signedIn ? '/alerts/new' : '/(auth)/login')}
+          disabled={status === 'loading'}
+        />
+        <Button
+          label={t('lostFound.foundCta')}
+          variant="secondary"
+          // Route added with the found-report screens (Task 11).
+          onPress={() => router.push(signedIn ? ('/found/new' as Href) : '/(auth)/login')}
+          disabled={status === 'loading'}
+        />
+        {pending > 0 ? (
+          <Notice kind="info" text={t('common.outboxPending', { count: pending })} />
+        ) : null}
+      </View>
+
+      {signedIn ? (
+        <Section title={t('lostFound.myAlerts')}>
+          {myAlerts.isPending ? (
+            <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} />
+          ) : myAlerts.isError ? (
+            <StateView
+              kind="error"
+              title={t('alerts.list.loadError')}
+              actionLabel={t('common.retry')}
+              onAction={() => void myAlerts.refetch()}
+            />
+          ) : myAlerts.data.length === 0 ? (
+            <Text style={[styles.hint, { color: colors.muted }]}>
+              {t('alerts.list.myEmptyHint')}
+            </Text>
+          ) : (
+            myAlerts.data.map((alert) => (
+              <AlertCard key={alert.id} alert={alert} onPress={() => openAlert(alert)} />
+            ))
+          )}
+        </Section>
+      ) : null}
+
+      {/* TODO(Task 11): "Animais que encontrei" (lostFound.myFound) and nearby found reports go here. */}
+
+      <Section title={t('lostFound.nearby')}>
+        {coords ? (
+          <View
+            style={styles.chips}
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('social.feed.radius')}
+          >
+            {RADIUS_OPTIONS_KM.map((km) => (
+              <Chip
+                key={km}
+                label={t('alerts.list.radius', { km })}
+                selected={km === radiusKm}
+                onPress={() => setRadiusKm(km)}
+                accessibilityLabel={`${t('social.feed.radius')}: ${t('alerts.list.radius', { km })}`}
+              />
+            ))}
+          </View>
+        ) : null}
+      </Section>
+    </View>
+  );
+
+  const empty = !coords ? (
+    <LocationCard location={location} />
+  ) : nearby.isPending ? (
+    <StateView kind="loading" title={t('common.loading')} />
+  ) : nearby.isError ? (
+    <StateView
+      kind="error"
+      title={t('alerts.list.loadError')}
+      actionLabel={t('common.retry')}
+      onAction={() => void nearby.refetch()}
+    />
+  ) : (
+    <StateView
+      kind="empty"
+      icon="navigate-outline"
+      title={t('lostFound.emptyTitle')}
+      body={t('alerts.list.nearbyEmpty')}
+    />
+  );
+
   return (
     <Screen>
-      {/* Emergency actions are always one tap away; wired up in Phase 3. */}
-      <View style={styles.actions}>
-        <Button label={t('lostFound.lostCta')} disabled />
-        <Button label={t('lostFound.foundCta')} variant="secondary" disabled />
-      </View>
-      <StateView
-        kind="empty"
-        title={t('lostFound.emptyTitle')}
-        body={t('lostFound.emptyBody')}
-        icon="alert-circle-outline"
+      <FlatList
+        data={items}
+        keyExtractor={(alert) => alert.id}
+        renderItem={({ item }) => (
+          <View style={styles.item}>
+            <AlertCard alert={item} onPress={() => openAlert(item)} showDistance />
+          </View>
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        contentContainerStyle={styles.content}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl
+            refreshing={nearby.isRefetching && !nearby.isFetchingNextPage}
+            onRefresh={() => {
+              if (coords) void nearby.refetch();
+              if (signedIn) void myAlerts.refetch();
+            }}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+        ListFooterComponent={
+          nearby.isFetchingNextPage ? (
+            <ActivityIndicator color={colors.primary} style={styles.footer} />
+          ) : null
+        }
       />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ actions: { padding: spacing.md, gap: spacing.sm } });
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.section}>
+      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: spacing.xl },
+  header: { gap: spacing.md, paddingBottom: spacing.sm },
+  ctas: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
+  section: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  sectionTitle: { fontSize: 18, fontWeight: '700' },
+  hint: { fontSize: 14 },
+  chips: { flexDirection: 'row', gap: spacing.sm },
+  item: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  footer: { marginVertical: spacing.md },
+});

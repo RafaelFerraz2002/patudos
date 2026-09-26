@@ -1,0 +1,387 @@
+import { type Alert } from '@patudos/shared';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Linking,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { ApiClientError } from '@/api/client';
+import { useSession } from '@/auth/session-store';
+import { ActionSheet } from '@/components/ui/ActionSheet';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Notice } from '@/components/ui/Notice';
+import { Screen } from '@/components/ui/Screen';
+import { StateView } from '@/components/ui/StateView';
+import { TextLink } from '@/components/ui/TextLink';
+import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
+import { formatDateTime } from '@/features/alerts/DateTimeField';
+import { formatEuros } from '@/features/alerts/form-mapping';
+import { useAlert, useAlertSightings } from '@/features/alerts/queries';
+import { SightingRow } from '@/features/alerts/SightingRow';
+import { TrailMap } from '@/features/alerts/TrailMap';
+import { useAlertActions } from '@/features/alerts/use-alert-actions';
+import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
+import { ReportSheet } from '@/features/posts/ReportSheet';
+import { formatRelativeTime } from '@/features/posts/time';
+import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+
+export default function AlertDetailScreen() {
+  const { t } = useTranslation();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const alert = useAlert(id);
+  const notFound =
+    alert.error instanceof ApiClientError &&
+    (alert.error.statusCode === 404 || alert.error.code === 'ALERT_NOT_FOUND');
+
+  return (
+    <>
+      <Stack.Screen options={{ title: alert.data?.animal.name ?? t('alerts.form.title') }} />
+      <Screen>
+        {alert.isPending ? (
+          <StateView kind="loading" title={t('common.loading')} />
+        ) : alert.isError ? (
+          notFound ? (
+            <StateView
+              kind="empty"
+              title={t('errors.ALERT_NOT_FOUND')}
+              icon="help-circle-outline"
+            />
+          ) : (
+            <StateView
+              kind="error"
+              title={t('alerts.detail.loadError')}
+              actionLabel={t('common.retry')}
+              onAction={() => void alert.refetch()}
+            />
+          )
+        ) : (
+          <AlertDetail
+            alert={alert.data}
+            refreshing={alert.isRefetching}
+            onRefresh={() => void alert.refetch()}
+          />
+        )}
+      </Screen>
+    </>
+  );
+}
+
+function openInMaps(lat: number, lng: number, label: string) {
+  const q = encodeURIComponent(`${lat},${lng}(${label})`);
+  const url =
+    Platform.OS === 'ios'
+      ? `maps:?q=${encodeURIComponent(label)}&ll=${lat},${lng}`
+      : `geo:${lat},${lng}?q=${q}`;
+  void Linking.openURL(url).catch(() => undefined);
+}
+
+function AlertDetail({
+  alert,
+  refreshing,
+  onRefresh,
+}: {
+  alert: Alert;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const status = useSession((s) => s.status);
+  const sightings = useAlertSightings(alert.id, 'seenAt');
+  const actions = useAlertActions(alert);
+  const [sheet, setSheet] = useState<'found' | 'cancel' | 'report' | null>(null);
+  const [publishReunion, setPublishReunion] = useState(true);
+
+  const active = alert.status === 'ACTIVE';
+  const isOwner = alert.isMine;
+  const now = new Date();
+  const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
+  const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
+  const trail = sightings.data ?? [];
+  const closeSheet = () => setSheet(null);
+
+  const onReport = () => {
+    if (status !== 'signedIn') router.push('/(auth)/login');
+    else setSheet('report');
+  };
+
+  return (
+    <>
+      {!isOwner ? (
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <IconButton
+                icon="flag-outline"
+                accessibilityLabel={t('alerts.detail.report')}
+                onPress={onReport}
+              />
+            ),
+          }}
+        />
+      ) : null}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              onRefresh();
+              void sightings.refetch();
+            }}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {alert.photos.length > 0 ? (
+          <PhotoCarousel photos={alert.photos} width={width} hiRes />
+        ) : null}
+
+        <View style={styles.block}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
+              {alert.animal.name}
+            </Text>
+            <AlertStatusBadge status={alert.status} />
+          </View>
+          <Text style={[styles.muted, { color: colors.muted }]}>
+            {[
+              t(`animals.species.${alert.animal.species}`),
+              t(`animals.size.${alert.animal.size}`),
+              alert.animal.colors.map((c) => t(`animals.colors.${c}`)).join(', '),
+            ].join(' · ')}
+          </Text>
+          <Text style={[styles.muted, { color: colors.muted }]}>
+            {t('animals.detail.ownerLine', { name: alert.owner.displayName })}
+          </Text>
+          {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
+        </View>
+
+        <View
+          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <View accessible>
+            <Text style={[styles.label, { color: colors.muted }]}>
+              {t('alerts.detail.lastSeen')}
+            </Text>
+            <Text style={[styles.value, { color: colors.text }]}>
+              {lastSeenRelative}
+              {lastSeenAbsolute && lastSeenAbsolute !== lastSeenRelative
+                ? ` · ${lastSeenAbsolute}`
+                : ''}
+            </Text>
+          </View>
+          <TextLink
+            label={t('common.openInMaps')}
+            onPress={() =>
+              openInMaps(alert.lastSeenLocation.lat, alert.lastSeenLocation.lng, alert.animal.name)
+            }
+          />
+          {alert.rewardCents ? (
+            <View accessible>
+              <Text style={[styles.label, { color: colors.muted }]}>
+                {t('alerts.detail.reward')}
+              </Text>
+              <Text style={[styles.value, { color: colors.text }]}>
+                {t('alerts.detail.rewardValue', {
+                  amount: formatEuros(alert.rewardCents, i18n.language),
+                })}
+              </Text>
+            </View>
+          ) : null}
+          {alert.description ? (
+            <View accessible>
+              <Text style={[styles.label, { color: colors.muted }]}>
+                {t('alerts.form.description')}
+              </Text>
+              <Text style={[styles.value, { color: colors.text }]}>{alert.description}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.block}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+            {t('alerts.detail.trail')}
+          </Text>
+          <TrailMap
+            lastSeen={alert.lastSeenLocation}
+            lastSeenAt={alert.lastSeenAt}
+            sightings={trail}
+            showApproximateNote={!isOwner && trail.some((s) => s.approximate)}
+          />
+        </View>
+
+        <View style={styles.block}>
+          {isOwner ? (
+            active ? (
+              <>
+                <Button label={t('alerts.detail.markFound')} onPress={() => setSheet('found')} />
+                <Button
+                  label={t('alerts.detail.matchesCount', { count: alert.matchesCount })}
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({ pathname: '/alerts/[id]/matches', params: { id: alert.id } })
+                  }
+                />
+                <View style={styles.row}>
+                  <Button
+                    label={t('alerts.detail.share')}
+                    variant="secondary"
+                    onPress={() => void actions.share()}
+                    style={styles.flex}
+                  />
+                  <Button
+                    label={t('alerts.detail.poster')}
+                    variant="secondary"
+                    onPress={actions.downloadPoster}
+                    loading={actions.posterPending}
+                    style={styles.flex}
+                  />
+                </View>
+                <Button
+                  label={t('alerts.detail.cancel')}
+                  variant="secondary"
+                  onPress={() => setSheet('cancel')}
+                />
+              </>
+            ) : null
+          ) : active ? (
+            <>
+              <Button
+                label={t('alerts.detail.iSawIt')}
+                onPress={() =>
+                  router.push({ pathname: '/alerts/[id]/sighting', params: { id: alert.id } })
+                }
+              />
+              <Button
+                label={t('alerts.detail.contactOwner')}
+                variant="secondary"
+                onPress={actions.contactOwner}
+                loading={actions.contactPending}
+              />
+              <Button
+                label={t('alerts.detail.share')}
+                variant="secondary"
+                onPress={() => void actions.share()}
+              />
+            </>
+          ) : null}
+        </View>
+
+        <View style={styles.block}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+            {t('alerts.detail.sightings')} ({alert.sightingsCount})
+          </Text>
+          {sightings.isPending ? (
+            <StateView kind="loading" title={t('common.loading')} />
+          ) : sightings.isError ? (
+            <StateView
+              kind="error"
+              title={t('alerts.detail.sightingsError')}
+              actionLabel={t('common.retry')}
+              onAction={() => void sightings.refetch()}
+            />
+          ) : trail.length === 0 ? (
+            <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
+          ) : (
+            // Newest first; the number matches the marker on the trail map (oldest = 1).
+            trail
+              .map((sighting, index) => ({ sighting, step: index + 1 }))
+              .reverse()
+              .map(({ sighting, step }) => (
+                <SightingRow key={sighting.id} sighting={sighting} step={step} />
+              ))
+          )}
+        </View>
+      </ScrollView>
+
+      <ActionSheet
+        visible={sheet === 'found'}
+        onClose={closeSheet}
+        title={t('alerts.detail.foundTitle')}
+        message={t('alerts.detail.foundBody')}
+        cancelLabel={t('common.cancel')}
+        actions={[
+          {
+            key: 'confirm',
+            label: t('alerts.detail.foundConfirm'),
+            icon: 'checkmark-circle-outline',
+            loading: actions.markFoundPending,
+            onPress: () => actions.markFound(publishReunion, closeSheet),
+          },
+        ]}
+      >
+        <View style={styles.switchRow}>
+          <Text style={[styles.flex, styles.value, { color: colors.text }]}>
+            {t('alerts.detail.foundShare')}
+          </Text>
+          <Switch
+            value={publishReunion}
+            onValueChange={setPublishReunion}
+            accessibilityLabel={t('alerts.detail.foundShare')}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor={colors.surface}
+          />
+        </View>
+      </ActionSheet>
+
+      <ActionSheet
+        visible={sheet === 'cancel'}
+        onClose={closeSheet}
+        title={t('alerts.detail.cancelTitle')}
+        message={t('alerts.detail.cancelBody')}
+        cancelLabel={t('common.back')}
+        actions={[
+          {
+            key: 'confirm',
+            label: t('alerts.detail.cancelConfirm'),
+            icon: 'close-circle-outline',
+            destructive: true,
+            loading: actions.cancelPending,
+            onPress: () => actions.cancel(closeSheet),
+          },
+        ]}
+      />
+
+      <ReportSheet
+        visible={sheet === 'report'}
+        onClose={closeSheet}
+        target={{ targetType: 'ALERT', targetId: alert.id }}
+        onResult={actions.setNotice}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: spacing.xl * 2, gap: spacing.md },
+  block: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  name: { fontSize: 26, fontWeight: '800' },
+  muted: { fontSize: 15 },
+  card: {
+    marginHorizontal: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  label: { fontSize: 13 },
+  value: { fontSize: 16, lineHeight: 22 },
+  sectionTitle: { fontSize: 18, fontWeight: '700' },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  flex: { flex: 1 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
+});
