@@ -1,0 +1,57 @@
+/**
+ * pt-PT strings used only by the public web pages (the app never shows them). Everything the
+ * app already translates comes from the shared dictionary via `t()`; fill placeholders here
+ * with `interpolate()`.
+ */
+export const copy = {
+  meta: {
+    titleActive: '{{name}} desapareceu — Patudos',
+    titleFound: '{{name}} foi encontrado — Patudos',
+    descriptionActive:
+      'Visto pela última vez a {{when}}. Se o vires, avisa o dono pela página do alerta.',
+    descriptionFound: 'Já voltou para casa. Obrigado a todos os que ajudaram a procurar.',
+  },
+  alert: {
+    photoAlt: 'Foto {{index}} de {{name}}',
+    mapTitle: 'Onde foi visto',
+    mapLabel: 'Mapa com o último local conhecido e os avistamentos aproximados',
+    mapLoading: 'A carregar o mapa…',
+    legendLastSeen: 'Último local conhecido',
+    legendSightings: 'Avistamentos (local aproximado, raio de 300 m)',
+    alreadyFound: 'Já foi encontrado 🎉',
+    helpTitle: 'Viste-o ou está contigo?',
+    shareTitle: 'Partilha para chegar a mais pessoas',
+  },
+  form: {
+    honeypot: 'Não preenchas este campo',
+    pickerLabel: 'Mapa para marcar o local: clica para pôr o marcador',
+    pickerHint: 'Clica no mapa para marcar o local.',
+    pinSet: 'Local marcado ({{lat}}, {{lng}}).',
+    locating: 'A obter a tua localização…',
+    locationUnavailable: 'Não foi possível obter a tua localização. Marca o local no mapa.',
+    locationPrivacy:
+      'A tua localização só é usada para pôr o marcador no mapa. O dono vê o local que marcares; os outros visitantes veem um local aproximado.',
+    sightingThanks: 'Obrigado! O dono já foi avisado do teu avistamento.',
+    haveItTitle: 'Tenho este animal',
+    haveItIntro:
+      'Está contigo ou sabes onde está? Deixa uma mensagem ao dono. O teu contacto só é mostrado ao dono.',
+    haveItNote: 'Mensagem para o dono',
+    haveItNotePlaceholder: 'Onde está o animal, como está, como te podem contactar…',
+    haveItPhone: 'Telefone (opcional)',
+    haveItPhoneHint: 'Só o dono vê o teu número.',
+    haveItWhere: 'Onde está (opcional)',
+    haveItSubmit: 'Avisar o dono',
+    haveItSubmitting: 'A avisar o dono…',
+    haveItThanks: 'Obrigado! O dono foi avisado e vai entrar em contacto contigo.',
+    noteTooShort: 'Escreve pelo menos 3 caracteres.',
+    phoneInvalid: 'Indica um número de telefone válido (9 a 20 dígitos).',
+    fixErrors: 'Corrige os campos assinalados.',
+  },
+  share: {
+    whatsapp: 'Partilhar no WhatsApp',
+    facebook: 'Partilhar no Facebook',
+    copyLink: 'Copiar ligação',
+    copyFailed: 'Não foi possível copiar. A ligação é: {{url}}',
+    newWindow: '(abre numa nova janela)',
+  },
+} as const;

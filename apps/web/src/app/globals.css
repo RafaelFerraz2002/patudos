@@ -58,3 +58,316 @@ main {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* ---------- shared bits ---------- */
+
+.button {
+  gap: 8px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.button--secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.button:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+.notice:focus-visible,
+fieldset:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 16px 0;
+}
+
+/* ---------- alert page ---------- */
+
+.banner {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  background: #b91c1c; /* white on this red: 6.5:1 */
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.banner--found {
+  background: #15803d; /* white on this green: 5.0:1 */
+}
+
+.alert h1 {
+  margin: 4px 0;
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+
+.alert h2 {
+  margin: 32px 0 8px;
+  font-size: 1.3rem;
+}
+
+.attributes {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.photos {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.photos li {
+  flex: 0 0 85%;
+  scroll-snap-align: start;
+}
+
+.photos li:only-child {
+  flex-basis: 100%;
+}
+
+.photos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.facts {
+  display: grid;
+  gap: 12px;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.description {
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+.map {
+  height: 320px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.map--picker {
+  height: 260px;
+  margin: 8px 0;
+}
+
+.map--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend__pin,
+.legend__circle {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.legend__pin {
+  background: #2a81cb; /* Leaflet's default marker blue */
+}
+
+.legend__circle {
+  border: 2px solid #c2410c;
+  background: rgba(194, 65, 12, 0.2);
+}
+
+.found-line {
+  color: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  .found-line {
+    color: #4ade80;
+  }
+}
+
+/* ---------- forms ---------- */
+
+.disclosure summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.disclosure[open] summary {
+  margin-bottom: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field label,
+.field legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.field [aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.field__error {
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .field__error {
+    color: #fca5a5;
+  }
+}
+
+/* Honeypot: off-screen for people, still filled in by naive bots. */
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.notice {
+  margin: 12px 0 0;
+  min-height: 1.5em;
+}
+
+.notice--ok {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.notice--error {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .notice--ok {
+    color: #4ade80;
+  }
+  .notice--error {
+    color: #fca5a5;
+  }
+}
+
+/* ---------- share ---------- */
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share .notice {
+  flex-basis: 100%;
+}
+
+@media (min-width: 600px) {
+  .alert h1 {
+    font-size: 2.75rem;
+  }
+
+  .photos li {
+    flex-basis: 60%;
+  }
+}
