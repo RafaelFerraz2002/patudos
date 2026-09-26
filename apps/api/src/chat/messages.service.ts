@@ -79,6 +79,8 @@ export class MessagesService {
       });
       await this.notifications.notifyUser(recipientId, 'MESSAGE', {
         conversationId,
+        // Lets account deletion remove these previews from the recipient's inbox.
+        fromUserId: callerId,
         fromName: sender.displayName,
         preview: body.slice(0, PREVIEW_LENGTH),
       });

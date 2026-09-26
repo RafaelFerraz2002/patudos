@@ -117,6 +117,10 @@ export class UsersService {
     });
     await this.prisma.$transaction([
       this.prisma.message.deleteMany({ where: { senderId: userId } }),
+      // Recipients' MESSAGE notifications carry the sender's name and a message preview.
+      this.prisma.$executeRaw`
+        DELETE FROM "Notification"
+        WHERE type = 'MESSAGE' AND payload->>'fromUserId' = ${userId}`,
       this.prisma.user.delete({ where: { id: userId } }),
     ]);
 

@@ -231,6 +231,7 @@ describe('chat (e2e)', () => {
       expect(notes).toHaveLength(2);
       expect(notes[0]!.payload).toEqual({
         conversationId: conv.id,
+        fromUserId: other.user.id,
         fromName: 'Rui Costa',
         preview: 'Acho que vi o teu cão',
       });
@@ -521,7 +522,23 @@ describe('chat (e2e)', () => {
       const conv = await startOnAlert(other, alert.id);
       await send(other, conv.id, 'mensagem do outro');
       await send(owner, conv.id, 'resposta da dona');
+      // Someone else's message to the owner, which must survive.
+      const third = await registerUser(app);
+      const thirdConv = await startOnAlert(third, alert.id);
+      await send(third, thirdConv.id, 'eu também vi');
+      await flushBackgroundJobs();
+      const ownerMessageNotes = () =>
+        prisma.notification.findMany({
+          where: { userId: owner.user.id, type: 'MESSAGE' },
+        });
+      expect(await ownerMessageNotes()).toHaveLength(2);
       await deleteAccount(other);
+
+      // Their name and message previews leave the owner's inbox too.
+      const left = await ownerMessageNotes();
+      expect(left).toHaveLength(1);
+      expect(left[0]!.payload).toMatchObject({ fromUserId: third.user.id });
+      expect(JSON.stringify(left)).not.toContain('mensagem do outro');
 
       const page = await listConversations(owner);
       const row = page.items.find((c) => c.id === conv.id);
