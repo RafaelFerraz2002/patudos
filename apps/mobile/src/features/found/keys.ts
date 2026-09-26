@@ -1,8 +1,10 @@
-import { type LatLng } from '@patudos/shared';
+import { type FoundReportStatus, type LatLng } from '@patudos/shared';
 
 export const foundKeys = {
   all: ['found'] as const,
-  mine: () => ['found', 'mine'] as const,
+  /** Without a status it is the prefix of every "my found reports" list. */
+  mine: (status?: FoundReportStatus) =>
+    status ? (['found', 'mine', status] as const) : (['found', 'mine'] as const),
   nearby: (coords: LatLng, radiusKm: number) =>
     ['found', 'nearby', coords.lat, coords.lng, radiusKm] as const,
   detail: (id: string) => ['found', 'detail', id] as const,

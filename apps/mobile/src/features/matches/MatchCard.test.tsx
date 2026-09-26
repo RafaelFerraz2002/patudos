@@ -53,3 +53,26 @@ describe('MatchCard', () => {
     expect(onPress).toHaveBeenCalled();
   });
 });
+
+describe('MatchCard (alert variant)', () => {
+  it('shows the embedded alert: animal name and species', async () => {
+    const alertMatch = {
+      ...match,
+      foundReport: undefined,
+      alert: {
+        lastSeenAt: '2026-09-26T09:00:00.000Z',
+        photos: [],
+        animal: { name: 'Bolinhas', species: 'CAT' },
+      },
+    } as unknown as Match;
+    await render(
+      <I18nextProvider i18n={i18n}>
+        <MatchCard match={alertMatch} variant="alert" onPress={jest.fn()} onLongPress={jest.fn()} />
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByText('Bolinhas')).toBeTruthy();
+    expect(screen.getByText(/Gato/)).toBeTruthy();
+    expect(screen.getByText('82% de correspondência')).toBeTruthy();
+  });
+});

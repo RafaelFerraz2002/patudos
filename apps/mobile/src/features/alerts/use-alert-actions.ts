@@ -1,6 +1,6 @@
 import { type Alert } from '@patudos/shared';
 import { useMutation } from '@tanstack/react-query';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Share } from 'react-native';
@@ -57,8 +57,8 @@ export function useAlertActions(alert: Alert) {
 
   const contact = useMutation({
     mutationFn: () => chatApi.start({ contextType: 'ALERT', contextId: alert.id }),
-    // Route added with the chat screens (Task 11).
-    onSuccess: (conversation) => router.push(`/chat/${conversation.id}` as Href),
+    onSuccess: (conversation) =>
+      router.push({ pathname: '/chat/[id]', params: { id: conversation.id } }),
     onError: fail,
   });
 

@@ -2,13 +2,18 @@ import type { AuthTokens, PrivateUser } from '@patudos/shared';
 import { apiFetch } from '@/api/client';
 import { useSession } from './session-store';
 import { tokenStorage } from './token-storage';
+import { userStorage } from './user-storage';
 
 jest.mock('./token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));
+jest.mock('./user-storage', () => ({
+  userStorage: { get: jest.fn(), set: jest.fn(async () => {}), clear: jest.fn(async () => {}) },
+}));
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn() }));
 
 const storage = tokenStorage as jest.Mocked<typeof tokenStorage>;
+const users = userStorage as jest.Mocked<typeof userStorage>;
 const apiFetchMock = apiFetch as jest.MockedFunction<typeof apiFetch>;
 
 const tokens: AuthTokens = { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) };
@@ -29,22 +34,42 @@ beforeEach(() => {
 });
 
 describe('session store', () => {
-  it('hydrates to signedIn when tokens are stored', async () => {
+  it('hydrates to signedIn with the stored user when tokens are stored', async () => {
     storage.get.mockResolvedValue(tokens);
+    users.get.mockResolvedValue(user);
     await useSession.getState().hydrate();
-    expect(useSession.getState()).toMatchObject({ status: 'signedIn', tokens });
+    expect(useSession.getState()).toMatchObject({ status: 'signedIn', tokens, user });
   });
 
-  it('hydrates to signedOut when nothing is stored', async () => {
+  it('hydrates without a user when only the tokens survived', async () => {
+    storage.get.mockResolvedValue(tokens);
+    users.get.mockResolvedValue(null);
+    await useSession.getState().hydrate();
+    expect(useSession.getState()).toMatchObject({ status: 'signedIn', tokens, user: null });
+  });
+
+  it('hydrates to signedOut when nothing is stored and ignores a stale user', async () => {
     storage.get.mockResolvedValue(null);
+    users.get.mockResolvedValue(user);
     await useSession.getState().hydrate();
-    expect(useSession.getState().status).toBe('signedOut');
+    expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
   });
 
-  it('signIn persists tokens and keeps the user', async () => {
+  it('signIn persists tokens and the user', async () => {
     await useSession.getState().signIn({ user, tokens });
     expect(storage.set).toHaveBeenCalledWith(tokens);
+    expect(users.set).toHaveBeenCalledWith(user);
     expect(useSession.getState()).toMatchObject({ status: 'signedIn', user, tokens });
+  });
+
+  it('setUser persists the fresh profile, and clears it when set to null', async () => {
+    const renamed = { ...user, displayName: 'Ana Silva' };
+    useSession.getState().setUser(renamed);
+    expect(useSession.getState().user).toEqual(renamed);
+    expect(users.set).toHaveBeenCalledWith(renamed);
+
+    useSession.getState().setUser(null);
+    expect(users.clear).toHaveBeenCalled();
   });
 
   it('signOut clears local state first and revokes the refresh token best-effort', async () => {
@@ -52,6 +77,7 @@ describe('session store', () => {
     await useSession.getState().signIn({ user, tokens });
     await useSession.getState().signOut();
     expect(storage.clear).toHaveBeenCalled();
+    expect(users.clear).toHaveBeenCalled();
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null, tokens: null });
     expect(apiFetchMock).toHaveBeenCalledWith(
       '/v1/auth/logout',

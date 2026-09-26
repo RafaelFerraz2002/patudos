@@ -2,6 +2,13 @@ import { useSession } from '@/auth/session-store';
 import { ApiClientError } from './client';
 import { prepareImage, UPLOAD_ERROR_CODES, uploadPhoto } from './uploads';
 
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

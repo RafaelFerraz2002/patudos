@@ -1,5 +1,5 @@
 import { type Match } from '@patudos/shared';
-import { type Href, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
@@ -60,8 +60,9 @@ export default function AlertMatchesScreen() {
         renderItem={({ item }) => (
           <MatchCard
             match={item}
-            // Route added with the found-report screens (Task 11).
-            onPress={() => router.push(`/found/${item.foundReportId}` as Href)}
+            onPress={() =>
+              router.push({ pathname: '/found/[id]', params: { id: item.foundReportId } })
+            }
             onLongPress={() => setSelected(item)}
           />
         )}
@@ -108,7 +109,9 @@ export default function AlertMatchesScreen() {
             onPress: () => {
               const target = selected;
               setSelected(null);
-              if (target) router.push(`/found/${target.foundReportId}` as Href);
+              if (target) {
+                router.push({ pathname: '/found/[id]', params: { id: target.foundReportId } });
+              }
             },
           },
           {

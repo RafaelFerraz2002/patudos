@@ -6,6 +6,13 @@ import { useSession } from '@/auth/session-store';
 import { animalKeys, useCreateAnimal, useDeleteAnimal, useMyAnimals } from './queries';
 
 jest.mock('@/api/authed-fetch', () => ({ authedFetch: jest.fn() }));
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

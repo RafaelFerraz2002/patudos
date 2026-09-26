@@ -12,6 +12,13 @@ jest.mock('./client', () => ({
   getApiBaseUrl: () => 'http://api.test',
   ApiClientError: class extends Error {},
 }));
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

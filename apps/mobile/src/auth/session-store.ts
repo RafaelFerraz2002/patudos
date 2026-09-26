@@ -2,13 +2,17 @@ import { type AuthTokens, type PrivateUser } from '@patudos/shared';
 import { create } from 'zustand';
 import { apiFetch } from '@/api/client';
 import { tokenStorage } from './token-storage';
+import { userStorage } from './user-storage';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
 interface SessionState {
   status: SessionStatus;
   tokens: AuthTokens | null;
-  /** Loaded lazily (useMe) after hydration; set eagerly on login/register. */
+  /**
+   * Last known profile: read from storage on hydration (so an offline cold start knows who is
+   * signed in), refreshed by useMe, set eagerly on login/register.
+   */
   user: PrivateUser | null;
   /** Reads stored tokens on app start. */
   hydrate: () => Promise<void>;
@@ -19,6 +23,16 @@ interface SessionState {
   signOut: () => Promise<void>;
 }
 
+/** Best-effort: a keychain failure must never break sign-in or sign-out. */
+async function persistUser(user: PrivateUser | null): Promise<void> {
+  try {
+    if (user) await userStorage.set(user);
+    else await userStorage.clear();
+  } catch {
+    // The profile is refetched by useMe; losing the cached copy only affects offline starts.
+  }
+}
+
 export const useSession = create<SessionState>((set, get) => ({
   status: 'loading',
   tokens: null,
@@ -26,13 +40,16 @@ export const useSession = create<SessionState>((set, get) => ({
 
   hydrate: async () => {
     const tokens = await tokenStorage.get();
-    set(
-      tokens ? { tokens, status: 'signedIn' } : { tokens: null, user: null, status: 'signedOut' },
-    );
+    if (!tokens) {
+      set({ tokens: null, user: null, status: 'signedOut' });
+      return;
+    }
+    const user = await userStorage.get();
+    set({ tokens, user, status: 'signedIn' });
   },
 
   signIn: async ({ user, tokens }) => {
-    await tokenStorage.set(tokens);
+    await Promise.all([tokenStorage.set(tokens), persistUser(user)]);
     set({ user, tokens, status: 'signedIn' });
   },
 
@@ -41,11 +58,14 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ tokens });
   },
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    set({ user });
+    void persistUser(user);
+  },
 
   signOut: async () => {
     const { tokens } = get();
-    await tokenStorage.clear();
+    await Promise.all([tokenStorage.clear(), persistUser(null)]);
     set({ user: null, tokens: null, status: 'signedOut' });
     if (tokens) {
       apiFetch('/v1/auth/logout', {

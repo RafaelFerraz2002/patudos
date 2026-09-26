@@ -15,25 +15,24 @@ export function routeForNotification(
 ): Href | null {
   if (!data) return null;
   const type = data.type as NotificationType | undefined;
-  // Casts: the lost & found screens (Tasks 10–12) are not in the typed-routes manifest yet.
   switch (type) {
     case 'ALERT_NEARBY':
     case 'SIGHTING':
     case 'HAVE_IT': {
       const alertId = id(data, 'alertId');
-      return alertId ? (`/alerts/${alertId}` as Href) : null;
+      return alertId ? `/alerts/${alertId}` : null;
     }
     case 'FOUND_NEARBY': {
       const foundReportId = id(data, 'foundReportId');
-      return foundReportId ? (`/found/${foundReportId}` as Href) : null;
+      return foundReportId ? `/found/${foundReportId}` : null;
     }
     case 'MATCH': {
       const alertId = id(data, 'alertId');
-      return alertId ? (`/alerts/${alertId}/matches` as Href) : null;
+      return alertId ? `/alerts/${alertId}/matches` : null;
     }
     case 'MESSAGE': {
       const conversationId = id(data, 'conversationId');
-      return conversationId ? (`/chat/${conversationId}` as Href) : null;
+      return conversationId ? `/chat/${conversationId}` : null;
     }
     default:
       return null;

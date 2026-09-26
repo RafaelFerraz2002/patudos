@@ -8,6 +8,13 @@ import { flushOutbox, type OutboxDeps } from './outbox-runner';
 import { type NewOutboxItem, useOutbox } from './outbox-store';
 
 jest.mock('./outbox-photos', () => ({ dropPhotos: jest.fn(), stashPhotos: jest.fn() }));
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

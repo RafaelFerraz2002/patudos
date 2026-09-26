@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type Match } from '@patudos/shared';
+import { type Match, type Photo } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +11,11 @@ const THUMB = 80;
 
 interface Props {
   match: Match;
+  /**
+   * Which side of the match is embedded: `found` (an alert's matches embed the found report)
+   * or `alert` (a found report's matches embed the alert).
+   */
+  variant?: 'found' | 'alert';
   onPress: () => void;
   onLongPress: () => void;
 }
@@ -29,23 +34,50 @@ export function matchReasonLabels(
   });
 }
 
-/** A found report that may be my missing animal: score, why, photo, when and custody. */
-export function MatchCard({ match, onPress, onLongPress }: Props) {
+/**
+ * One match with its score and why. `found`: a found report that may be my missing animal
+ * (photo, species, when, custody). `alert`: a missing-animal alert that may be the animal I
+ * found (photo, name, species, last seen).
+ */
+export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const report = match.foundReport;
-  const photo = report?.photos[0];
+  const now = new Date();
   const score = t('matches.score', { score: match.score });
   const reasons = matchReasonLabels(match, t, i18n.language);
-  const when = report ? formatRelativeTime(report.foundAt, new Date(), i18n.language, t) : null;
-  const custody = report ? t(`found.form.custody${report.custody}`) : null;
-  const species = report ? t(`animals.species.${report.species}`) : null;
+
+  let photo: Photo | undefined;
+  let title: string | null = null;
+  let meta: string[] = [];
+  if (variant === 'alert') {
+    const alert = match.alert;
+    photo = alert?.photos[0];
+    title = alert?.animal.name ?? null;
+    meta = alert
+      ? [
+          t(`animals.species.${alert.animal.species}`),
+          formatRelativeTime(alert.lastSeenAt, now, i18n.language, t),
+        ]
+      : [];
+  } else {
+    const report = match.foundReport;
+    photo = report?.photos[0];
+    title = report ? t(`animals.species.${report.species}`) : null;
+    meta = report
+      ? [
+          formatRelativeTime(report.foundAt, now, i18n.language, t),
+          t(`found.form.custody${report.custody}`),
+        ]
+      : [];
+  }
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[score, species, when, custody, ...reasons].filter(Boolean).join(', ')}
-      accessibilityHint={t('matches.actionsHint')}
+      accessibilityLabel={[score, title, ...meta, ...reasons].filter(Boolean).join(', ')}
+      accessibilityHint={t(
+        variant === 'alert' ? 'matches.actionsHintAlert' : 'matches.actionsHint',
+      )}
       accessibilityActions={[{ name: 'dismiss', label: t('matches.dismiss') }]}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === 'dismiss') onLongPress();
@@ -78,11 +110,9 @@ export function MatchCard({ match, onPress, onLongPress }: Props) {
           <View style={[styles.score, { backgroundColor: colors.primary }]}>
             <Text style={[styles.scoreText, { color: colors.onPrimary }]}>{score}</Text>
           </View>
-          {species ? <Text style={[styles.title, { color: colors.text }]}>{species}</Text> : null}
-          {when || custody ? (
-            <Text style={[styles.meta, { color: colors.muted }]}>
-              {[when, custody].filter(Boolean).join(' · ')}
-            </Text>
+          {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
+          {meta.length > 0 ? (
+            <Text style={[styles.meta, { color: colors.muted }]}>{meta.join(' · ')}</Text>
           ) : null}
         </View>
       </View>

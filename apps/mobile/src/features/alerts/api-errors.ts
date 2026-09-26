@@ -7,7 +7,7 @@ import {
   sightingIssuesToErrors,
 } from './form-mapping';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+export type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 export interface DescribedError<E> {
   fieldErrors: E;
@@ -15,7 +15,8 @@ export interface DescribedError<E> {
   message: string | null;
 }
 
-const fieldDetails = (details: unknown) =>
+/** `details: [{ field, constraints }]` of a 422, keeping only well-formed entries. */
+export const fieldDetails = (details: unknown) =>
   Array.isArray(details)
     ? details.filter(
         (d): d is { field: string } =>
@@ -26,7 +27,7 @@ const fieldDetails = (details: unknown) =>
     : [];
 
 /** `<scope>.errors.<CODE>`, then the shared `errors.<CODE>`, then the form's generic message. */
-function codeMessage(err: ApiClientError, scope: string, t: Translate): string {
+export function codeMessage(err: ApiClientError, scope: string, t: Translate): string {
   const generic = t(`${scope}.errors.generic`);
   return t(`${scope}.errors.${err.code}`, {
     defaultValue: t(`errors.${err.code}`, { defaultValue: generic }),

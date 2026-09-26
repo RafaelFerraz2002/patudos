@@ -3,6 +3,13 @@ import { useSession } from '@/auth/session-store';
 import { authedFetch } from './authed-fetch';
 import { ApiClientError } from './client';
 
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

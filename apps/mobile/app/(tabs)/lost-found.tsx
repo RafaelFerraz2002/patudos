@@ -1,5 +1,5 @@
-import { type Alert } from '@patudos/shared';
-import { type Href, useRouter } from 'expo-router';
+import { type Alert, type FoundReport } from '@patudos/shared';
+import { useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StateView } from '@/components/ui/StateView';
 import { AlertCard } from '@/features/alerts/AlertCard';
 import { useMyAlerts, useNearbyAlerts } from '@/features/alerts/queries';
@@ -20,10 +21,15 @@ import {
 } from '@/features/feed/feed-store';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { useApproxLocation } from '@/features/feed/use-location';
+import { FoundCard } from '@/features/found/FoundCard';
+import { useMyFoundReports, useNearbyFoundReports } from '@/features/found/queries';
 import { usePendingOutboxCount } from '@/offline/use-outbox';
 import { spacing, useTheme } from '@/theme';
 
 const DEFAULT_RADIUS: RadiusKm = 10;
+
+type NearbyKind = 'alerts' | 'found';
+type NearbyRow = { kind: 'alert'; alert: Alert } | { kind: 'found'; report: FoundReport };
 
 export default function LostFoundScreen() {
   const { t } = useTranslation();
@@ -49,13 +55,32 @@ export default function LostFoundScreen() {
     if (location.coords) setCoords(roundCoords(location.coords));
   }, [location.coords, setCoords]);
 
-  const nearby = useNearbyAlerts(coords ? { ...coords, radiusKm } : null);
-  const items = nearby.data?.pages.flatMap((page) => page.items) ?? [];
+  const [nearbyKind, setNearbyKind] = useState<NearbyKind>('alerts');
+  const params = coords ? { ...coords, radiusKm } : null;
+  // Only the visible list is enabled; the other one keeps its cache for a quick switch back.
+  const nearbyAlerts = useNearbyAlerts(nearbyKind === 'alerts' ? params : null);
+  const nearbyFound = useNearbyFoundReports(nearbyKind === 'found' ? params : null);
+  const nearby = nearbyKind === 'alerts' ? nearbyAlerts : nearbyFound;
+  const items: NearbyRow[] =
+    nearbyKind === 'alerts'
+      ? (nearbyAlerts.data?.pages.flatMap((page) => page.items) ?? []).map((alert) => ({
+          kind: 'alert' as const,
+          alert,
+        }))
+      : (nearbyFound.data?.pages.flatMap((page) => page.items) ?? []).map((report) => ({
+          kind: 'found' as const,
+          report,
+        }));
   const signedIn = status === 'signedIn';
   const myAlerts = useMyAlerts('ACTIVE');
+  const myFound = useMyFoundReports();
 
   const openAlert = useCallback(
     (alert: Alert) => router.push({ pathname: '/alerts/[id]', params: { id: alert.id } }),
+    [router],
+  );
+  const openFound = useCallback(
+    (report: FoundReport) => router.push({ pathname: '/found/[id]', params: { id: report.id } }),
     [router],
   );
   const loadMore = useCallback(() => {
@@ -76,8 +101,7 @@ export default function LostFoundScreen() {
         <Button
           label={t('lostFound.foundCta')}
           variant="secondary"
-          // Route added with the found-report screens (Task 11).
-          onPress={() => router.push(signedIn ? ('/found/new' as Href) : '/(auth)/login')}
+          onPress={() => router.push(signedIn ? '/found/new' : '/(auth)/login')}
           disabled={status === 'loading'}
         />
         {pending > 0 ? (
@@ -108,9 +132,39 @@ export default function LostFoundScreen() {
         </Section>
       ) : null}
 
-      {/* TODO(Task 11): "Animais que encontrei" (lostFound.myFound) and nearby found reports go here. */}
+      {signedIn ? (
+        <Section title={t('lostFound.myFound')}>
+          {myFound.isPending ? (
+            <ActivityIndicator color={colors.primary} accessibilityLabel={t('common.loading')} />
+          ) : myFound.isError ? (
+            <StateView
+              kind="error"
+              title={t('found.list.loadError')}
+              actionLabel={t('common.retry')}
+              onAction={() => void myFound.refetch()}
+            />
+          ) : myFound.data.length === 0 ? (
+            <Text style={[styles.hint, { color: colors.muted }]}>
+              {t('found.list.myEmptyHint')}
+            </Text>
+          ) : (
+            myFound.data.map((report) => (
+              <FoundCard key={report.id} report={report} onPress={() => openFound(report)} />
+            ))
+          )}
+        </Section>
+      ) : null}
 
       <Section title={t('lostFound.nearby')}>
+        <SegmentedControl
+          segments={[
+            { key: 'alerts', label: t('lostFound.nearbyAlerts') },
+            { key: 'found', label: t('lostFound.nearbyFound') },
+          ]}
+          value={nearbyKind}
+          onChange={setNearbyKind}
+          accessibilityLabel={t('lostFound.nearbyKind')}
+        />
         {coords ? (
           <View
             style={styles.chips}
@@ -139,27 +193,33 @@ export default function LostFoundScreen() {
   ) : nearby.isError ? (
     <StateView
       kind="error"
-      title={t('alerts.list.loadError')}
+      title={t(nearbyKind === 'alerts' ? 'alerts.list.loadError' : 'found.list.loadError')}
       actionLabel={t('common.retry')}
       onAction={() => void nearby.refetch()}
     />
-  ) : (
+  ) : nearbyKind === 'alerts' ? (
     <StateView
       kind="empty"
       icon="navigate-outline"
       title={t('lostFound.emptyTitle')}
       body={t('alerts.list.nearbyEmpty')}
     />
+  ) : (
+    <StateView kind="empty" icon="navigate-outline" title={t('found.list.nearbyEmpty')} />
   );
 
   return (
     <Screen>
       <FlatList
         data={items}
-        keyExtractor={(alert) => alert.id}
+        keyExtractor={(row) => (row.kind === 'alert' ? row.alert.id : row.report.id)}
         renderItem={({ item }) => (
           <View style={styles.item}>
-            <AlertCard alert={item} onPress={() => openAlert(item)} showDistance />
+            {item.kind === 'alert' ? (
+              <AlertCard alert={item.alert} onPress={() => openAlert(item.alert)} showDistance />
+            ) : (
+              <FoundCard report={item.report} onPress={() => openFound(item.report)} showDistance />
+            )}
           </View>
         )}
         ListHeaderComponent={header}
@@ -172,7 +232,10 @@ export default function LostFoundScreen() {
             refreshing={nearby.isRefetching && !nearby.isFetchingNextPage}
             onRefresh={() => {
               if (coords) void nearby.refetch();
-              if (signedIn) void myAlerts.refetch();
+              if (signedIn) {
+                void myAlerts.refetch();
+                void myFound.refetch();
+              }
             }}
             tintColor={colors.primary}
             colors={[colors.primary]}

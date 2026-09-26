@@ -14,6 +14,13 @@ import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
 jest.mock('@/api/auth', () => ({
   meApi: { get: jest.fn(), update: jest.fn(), delete: jest.fn(), export: jest.fn() },
 }));
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: {
+    get: jest.fn(async () => null),
+    set: jest.fn(async () => {}),
+    clear: jest.fn(async () => {}),
+  },
+}));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));

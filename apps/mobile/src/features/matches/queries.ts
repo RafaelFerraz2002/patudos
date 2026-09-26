@@ -8,6 +8,7 @@ import {
 import { alertsApi } from '@/api/alerts';
 import { matchesApi } from '@/api/matches';
 import { alertKeys } from '@/features/alerts/keys';
+import { foundKeys } from '@/features/found/keys';
 
 type MatchPage = Awaited<ReturnType<typeof alertsApi.matches>>;
 export type MatchPages = InfiniteData<MatchPage>;
@@ -35,6 +36,21 @@ export function useDismissMatch(alertId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: alertKeys.matches(alertId) });
       void queryClient.invalidateQueries({ queryKey: alertKeys.detail(alertId), exact: true });
+    },
+  });
+}
+
+/** "Não é este" from the reporter's side: refreshes the report's matches and its count. */
+export function useDismissFoundMatch(foundReportId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (matchId: string) => matchesApi.dismiss(matchId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: foundKeys.matches(foundReportId) });
+      void queryClient.invalidateQueries({
+        queryKey: foundKeys.detail(foundReportId),
+        exact: true,
+      });
     },
   });
 }
