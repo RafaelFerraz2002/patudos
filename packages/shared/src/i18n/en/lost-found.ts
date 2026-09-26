@@ -73,6 +73,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       reward: 'Reward',
       rewardValue: '€{{amount}} reward',
       sightings: 'Sightings',
+      sightingsTitle: 'Sightings ({{count}})',
       noSightings: 'No one has seen it yet. Share the alert to reach more people.',
       markFound: "I've found it",
       cancel: 'Cancel alert',
@@ -112,6 +113,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       empty: "You haven't created any alerts yet.",
       nearbyEmpty: 'No missing animals near you.',
       radius: '{{km}} km',
+      radiusLabel: 'Search radius: {{km}} km',
       loadError: "Couldn't load the alerts.",
       myEmptyHint: 'You have no active alerts.',
     },
@@ -143,6 +145,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       anonymous: 'Anonymous',
       approximate: 'Approximate location',
       call: 'Call',
+      callNumber: 'Call · {{phone}}',
     },
   },
   found: {

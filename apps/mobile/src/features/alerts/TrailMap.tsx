@@ -1,5 +1,5 @@
 import { type LatLng, type Sighting } from '@patudos/shared';
-import { useCallback, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
@@ -28,20 +28,34 @@ export function trailPoints(lastSeen: LatLng, lastSeenAt: string, sightings: Sig
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/**
+ * Whether the map should (re-)fit the trail: once it is ready and the trail has more points
+ * than when it last fitted (first load of the sightings, or a sighting added later).
+ * `fittedLength` is 0 before the first fit.
+ */
+export function shouldFit(ready: boolean, fittedLength: number, pathLength: number): boolean {
+  return ready && pathLength > 1 && pathLength > fittedLength;
+}
+
 /** Last-seen pin + numbered sighting markers joined by a line in `seenAt` order. */
 export function TrailMap({ lastSeen, lastSeenAt, sightings, showApproximateNote }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const mapRef = useRef<MapView>(null);
   const now = new Date();
-  const path = trailPoints(lastSeen, lastSeenAt, sightings).map((p) => toMap(p.location));
+  const path = useMemo(
+    () => trailPoints(lastSeen, lastSeenAt, sightings).map((p) => toMap(p.location)),
+    [lastSeen, lastSeenAt, sightings],
+  );
+  const [ready, setReady] = useState(false);
+  // Refreshes that do not add points never re-fit, so they don't fight the user's panning.
+  const fittedLength = useRef(0);
 
-  const fit = useCallback(() => {
-    if (path.length > 1)
-      mapRef.current?.fitToCoordinates(path, { edgePadding: EDGE, animated: false });
-    // Only on mount: later refreshes must not fight the user's panning.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => {
+    if (!shouldFit(ready, fittedLength.current, path.length)) return;
+    fittedLength.current = path.length;
+    mapRef.current?.fitToCoordinates(path, { edgePadding: EDGE, animated: true });
+  }, [ready, path]);
 
   return (
     <View style={styles.container}>
@@ -51,7 +65,7 @@ export function TrailMap({ lastSeen, lastSeenAt, sightings, showApproximateNote 
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           initialRegion={{ ...toMap(lastSeen), latitudeDelta: 0.03, longitudeDelta: 0.03 }}
-          onMapReady={fit}
+          onMapReady={() => setReady(true)}
           accessibilityLabel={t('alerts.detail.trail')}
           toolbarEnabled={false}
         >

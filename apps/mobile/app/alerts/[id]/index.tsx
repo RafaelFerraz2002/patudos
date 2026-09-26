@@ -282,7 +282,7 @@ function AlertDetail({
 
         <View style={styles.block}>
           <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-            {t('alerts.detail.sightings')} ({alert.sightingsCount})
+            {t('alerts.detail.sightingsTitle', { count: alert.sightingsCount })}
           </Text>
           {sightings.isPending ? (
             <StateView kind="loading" title={t('common.loading')} />

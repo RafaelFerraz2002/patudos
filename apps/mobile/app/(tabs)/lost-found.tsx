@@ -123,7 +123,7 @@ export default function LostFoundScreen() {
                 label={t('alerts.list.radius', { km })}
                 selected={km === radiusKm}
                 onPress={() => setRadiusKm(km)}
-                accessibilityLabel={`${t('social.feed.radius')}: ${t('alerts.list.radius', { km })}`}
+                accessibilityLabel={t('alerts.list.radiusLabel', { km })}
               />
             ))}
           </View>

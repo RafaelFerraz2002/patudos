@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/Button';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
 import { PhotoGrid } from '@/components/ui/PhotoGrid';
+import { Section } from '@/components/ui/Section';
 import { TextArea } from '@/components/ui/TextArea';
 import { usePhotoUploads } from '@/features/animals/use-photo-uploads';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { radius, spacing, useTheme } from '@/theme';
-import { Section } from './AlertForm';
 import { describeSightingError } from './api-errors';
 import { DateTimeField } from './DateTimeField';
 import {

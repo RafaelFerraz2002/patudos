@@ -57,7 +57,7 @@ export function SightingRow({ sighting, step }: Props) {
       ) : null}
       {phone ? (
         <Button
-          label={`${t('sightings.item.call')} · ${phone}`}
+          label={t('sightings.item.callNumber', { phone })}
           variant="secondary"
           onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`)}
         />

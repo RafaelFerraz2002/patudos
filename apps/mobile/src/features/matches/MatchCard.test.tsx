@@ -45,7 +45,7 @@ describe('MatchCard', () => {
 
     expect(screen.getByText('82% de correspondência')).toBeTruthy();
     expect(screen.getByText('mesma espécie')).toBeTruthy();
-    expect(screen.getByText('a 1.2 km')).toBeTruthy();
+    expect(screen.getByText('a 1,2 km')).toBeTruthy();
     expect(screen.getByText('2 dias depois')).toBeTruthy();
     expect(screen.getByText(/Está comigo/)).toBeTruthy();
 

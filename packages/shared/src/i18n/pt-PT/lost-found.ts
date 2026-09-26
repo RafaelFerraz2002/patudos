@@ -71,6 +71,7 @@ const alerts = {
     reward: 'Recompensa',
     rewardValue: '{{amount}} € de recompensa',
     sightings: 'Avistamentos',
+    sightingsTitle: 'Avistamentos ({{count}})',
     noSightings: 'Ainda ninguém o viu. Partilha o alerta para chegar a mais pessoas.',
     markFound: 'Já o encontrei',
     cancel: 'Cancelar alerta',
@@ -110,6 +111,7 @@ const alerts = {
     empty: 'Ainda não criaste nenhum alerta.',
     nearbyEmpty: 'Não há animais desaparecidos perto de ti.',
     radius: '{{km}} km',
+    radiusLabel: 'Raio de pesquisa: {{km}} km',
     loadError: 'Não foi possível carregar os alertas.',
     myEmptyHint: 'Não tens alertas ativos.',
   },
@@ -142,6 +144,7 @@ const sightings = {
     anonymous: 'Anónimo',
     approximate: 'Local aproximado',
     call: 'Ligar',
+    callNumber: 'Ligar · {{phone}}',
   },
 };
 

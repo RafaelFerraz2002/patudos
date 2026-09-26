@@ -3,6 +3,7 @@ import { type Match } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatKm } from '@/features/alerts/AlertCard';
 import { formatRelativeTime } from '@/features/posts/time';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
@@ -14,12 +15,18 @@ interface Props {
   onLongPress: () => void;
 }
 
-/** Translated reason chips (`matches.reasons.<code>` with the API params). */
+/** Translated reason chips (`matches.reasons.<code>` with the API params; km localised). */
 export function matchReasonLabels(
   match: Pick<Match, 'reasons'>,
   t: (key: string, options?: Record<string, unknown>) => string,
+  locale: string,
 ): string[] {
-  return match.reasons.map((reason) => t(`matches.reasons.${reason.code}`, reason.params ?? {}));
+  return match.reasons.map((reason) => {
+    const params: Record<string, unknown> = { ...reason.params };
+    const km = typeof params.km === 'string' ? Number(params.km) : params.km;
+    if (typeof km === 'number' && Number.isFinite(km)) params.km = formatKm(km, locale);
+    return t(`matches.reasons.${reason.code}`, params);
+  });
 }
 
 /** A found report that may be my missing animal: score, why, photo, when and custody. */
@@ -29,7 +36,7 @@ export function MatchCard({ match, onPress, onLongPress }: Props) {
   const report = match.foundReport;
   const photo = report?.photos[0];
   const score = t('matches.score', { score: match.score });
-  const reasons = matchReasonLabels(match, t);
+  const reasons = matchReasonLabels(match, t, i18n.language);
   const when = report ? formatRelativeTime(report.foundAt, new Date(), i18n.language, t) : null;
   const custody = report ? t(`found.form.custody${report.custody}`) : null;
   const species = report ? t(`animals.species.${report.species}`) : null;

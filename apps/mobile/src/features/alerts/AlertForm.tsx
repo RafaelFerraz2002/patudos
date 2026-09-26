@@ -1,17 +1,18 @@
 import { ALERT_DESCRIPTION_MAX } from '@patudos/shared';
 import { useRouter } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { type Animal } from '@/api/animals';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
+import { Section } from '@/components/ui/Section';
 import { TextArea } from '@/components/ui/TextArea';
 import { TextField } from '@/components/ui/TextField';
 import { LocationCard } from '@/features/feed/LocationCard';
-import { spacing, useTheme } from '@/theme';
+import { spacing } from '@/theme';
 import { describeAlertError } from './api-errors';
 import { DateTimeField } from './DateTimeField';
 import {
@@ -209,38 +210,6 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
   );
 }
 
-export function Section({
-  title,
-  hint,
-  error,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: colors.danger }]}>
-          {error}
-        </Text>
-      ) : hint ? (
-        <Text style={[styles.hint, { color: colors.muted }]}>{hint}</Text>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 15, fontWeight: '600' },
-  hint: { fontSize: 13, lineHeight: 18 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
