@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AnimalsModule } from './animals/animals.module.js';
@@ -13,6 +14,7 @@ import { HealthModule } from './health/health.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MediaModule } from './media/media.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { BlocksModule } from './social/blocks.module.js';
@@ -52,6 +54,7 @@ import { UsersModule } from './users/users.module.js';
         ],
       }),
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     StorageModule,
     MailModule,
@@ -59,6 +62,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     MediaModule,
     BlocksModule,
+    NotificationsModule,
     AnimalsModule,
     PostsModule,
     ModerationModule,

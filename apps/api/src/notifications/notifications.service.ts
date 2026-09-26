@@ -1,0 +1,222 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { type NotificationType } from '@patudos/shared';
+import { type LatLng, metresToKm1 } from '../common/geo.js';
+import {
+  type CursorQueryDto,
+  cursorOrderBy,
+  cursorWhere,
+  decodeCursor,
+  toPage,
+} from '../common/pagination/cursor.js';
+import { type Env } from '../config/env.js';
+import { type Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { BlocksService } from '../social/blocks.service.js';
+import { AlertZoneGeoRepository } from './alert-zone.geo.repository.js';
+import {
+  type NotificationDto,
+  type NotificationPageDto,
+  type RegisterDeviceDto,
+  type UnreadCountDto,
+} from './dto/notifications.dto.js';
+import { pushCopy, toPushLocale } from './notification-copy.js';
+import { type PushMessage, PushService } from './push.service.js';
+
+const PROXIMITY_TYPES = ['ALERT_NEARBY', 'FOUND_NEARBY'] as const;
+type ProximityType = (typeof PROXIMITY_TYPES)[number];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface NewNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  payload: Record<string, unknown>;
+}
+
+/**
+ * In-app inbox + push. Every notification is stored first; push is best effort
+ * (`pushedAt` is stamped only when at least one device was targeted).
+ */
+@Injectable()
+export class NotificationsService {
+  private readonly dailyMax: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+    private readonly blocks: BlocksService,
+    private readonly zones: AlertZoneGeoRepository,
+    config: ConfigService<Env, true>,
+  ) {
+    this.dailyMax = config.get('PROXIMITY_PUSH_DAILY_MAX', { infer: true });
+  }
+
+  /** Upsert by token: a token registered by someone else (shared phone) moves to `userId`. */
+  async registerDevice(userId: string, dto: RegisterDeviceDto): Promise<void> {
+    await this.prisma.device.upsert({
+      where: { expoPushToken: dto.expoPushToken },
+      create: {
+        userId,
+        expoPushToken: dto.expoPushToken,
+        platform: dto.platform,
+      },
+      update: { userId, platform: dto.platform, lastSeenAt: new Date() },
+    });
+  }
+
+  /** Deletes the caller's device with this token; someone else's token is left alone. */
+  async removeDevice(userId: string, expoPushToken: string): Promise<void> {
+    await this.prisma.device.deleteMany({ where: { userId, expoPushToken } });
+  }
+
+  /** Stores a notification for `userId` and pushes it to all their devices (no daily cap). */
+  async notifyUser(
+    userId: string,
+    type: NotificationType,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const row = await this.prisma.notification.create({
+      data: { userId, type, payload: payload as Prisma.InputJsonObject },
+      select: { id: true },
+    });
+    await this.deliver([{ id: row.id, userId, type, payload }]);
+  }
+
+  /**
+   * Fan-out to everyone whose enabled alert zone covers `point`, except the author, anyone
+   * blocked either way with the author, and users who already got `PROXIMITY_PUSH_DAILY_MAX`
+   * proximity notifications in the last 24 h.
+   */
+  async notifyNearby(input: {
+    type: ProximityType;
+    point: LatLng;
+    excludeUserId: string;
+    payload: (distanceKm: number) => Record<string, unknown>;
+  }): Promise<{ notified: number }> {
+    const hidden = await this.blocks.hiddenUserIds(input.excludeUserId);
+    const hits = await this.zones.usersCovering(input.point, [
+      input.excludeUserId,
+      ...hidden,
+    ]);
+    if (hits.length === 0) return { notified: 0 };
+
+    const counts = await this.prisma.notification.groupBy({
+      by: ['userId'],
+      where: {
+        userId: { in: hits.map((h) => h.userId) },
+        type: { in: [...PROXIMITY_TYPES] },
+        createdAt: { gt: new Date(Date.now() - DAY_MS) },
+      },
+      _count: { _all: true },
+    });
+    const sent = new Map(counts.map((c) => [c.userId, c._count._all]));
+    const eligible = hits.filter(
+      (h) => (sent.get(h.userId) ?? 0) < this.dailyMax,
+    );
+    if (eligible.length === 0) return { notified: 0 };
+
+    const rows = await this.prisma.notification.createManyAndReturn({
+      data: eligible.map((h) => ({
+        userId: h.userId,
+        type: input.type,
+        payload: input.payload(
+          metresToKm1(h.distanceM),
+        ) as Prisma.InputJsonObject,
+      })),
+      select: { id: true, userId: true, payload: true },
+    });
+    await this.deliver(
+      rows.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        type: input.type,
+        payload: r.payload as Record<string, unknown>,
+      })),
+    );
+    return { notified: rows.length };
+  }
+
+  async list(
+    userId: string,
+    query: CursorQueryDto,
+  ): Promise<NotificationPageDto> {
+    const [rows, unreadCount] = await Promise.all([
+      this.prisma.notification.findMany({
+        where: { userId, ...cursorWhere(decodeCursor(query.cursor)) },
+        orderBy: [...cursorOrderBy],
+        take: query.limit + 1,
+        select: {
+          id: true,
+          type: true,
+          payload: true,
+          readAt: true,
+          createdAt: true,
+        },
+      }),
+      this.countUnread(userId),
+    ]);
+    const page = toPage(rows, query.limit, (r): NotificationDto => ({
+      id: r.id,
+      type: r.type,
+      payload: r.payload as Record<string, unknown>,
+      readAt: r.readAt?.toISOString() ?? null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+    return { ...page, unreadCount };
+  }
+
+  /** Marks `ids` (only the caller's) as read, or everything when `ids` is omitted. */
+  async markRead(userId: string, ids?: string[]): Promise<UnreadCountDto> {
+    await this.prisma.notification.updateMany({
+      where: { userId, readAt: null, ...(ids ? { id: { in: ids } } : {}) },
+      data: { readAt: new Date() },
+    });
+    return { unreadCount: await this.countUnread(userId) };
+  }
+
+  async unreadCount(userId: string): Promise<UnreadCountDto> {
+    return { unreadCount: await this.countUnread(userId) };
+  }
+
+  private countUnread(userId: string): Promise<number> {
+    return this.prisma.notification.count({ where: { userId, readAt: null } });
+  }
+
+  /** Pushes stored notifications to their recipients' devices, in each user's language. */
+  private async deliver(notifications: NewNotification[]): Promise<void> {
+    if (!this.push.enabled || notifications.length === 0) return;
+    const userIds = [...new Set(notifications.map((n) => n.userId))];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: {
+        id: true,
+        locale: true,
+        devices: { select: { expoPushToken: true } },
+      },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+
+    const messages: PushMessage[] = [];
+    const pushedIds: string[] = [];
+    for (const n of notifications) {
+      const user = byId.get(n.userId);
+      if (!user || user.devices.length === 0) continue;
+      const copy = pushCopy(n.type, n.payload, toPushLocale(user.locale));
+      for (const device of user.devices) {
+        messages.push({
+          to: device.expoPushToken,
+          ...copy,
+          data: { ...n.payload, notificationId: n.id, type: n.type },
+        });
+      }
+      pushedIds.push(n.id);
+    }
+    if (messages.length === 0) return;
+    await this.push.send(messages);
+    await this.prisma.notification.updateMany({
+      where: { id: { in: pushedIds } },
+      data: { pushedAt: new Date() },
+    });
+  }
+}
