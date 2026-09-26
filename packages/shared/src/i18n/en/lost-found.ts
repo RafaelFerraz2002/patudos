@@ -181,9 +181,11 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       note: 'Note',
       photos: 'Photos',
       photosHint: 'Up to {{max}} photos. They help the owner recognise it.',
-      notePlaceholder: 'Collar, temperament, whether it is hurt, where it can be picked up…',
+      notePlaceholder: 'Collar, temperament, whether it is hurt, the area where you found it…',
+      notePublicHint:
+        "The note is public: don't include addresses or phone numbers. You'll talk to the owner through the chat.",
       locationNote:
-        'Others only see an approximate location. The exact spot is for you and, if there is a match, the owner.',
+        'Others see the map pin within an approximate area. The note, however, is public.',
       submit: 'Submit',
       submitting: 'Submitting…',
       queued: 'Offline: the report is saved and will be sent as soon as you are back online.',

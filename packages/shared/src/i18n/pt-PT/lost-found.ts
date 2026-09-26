@@ -181,9 +181,11 @@ const found = {
     note: 'Nota',
     photos: 'Fotos',
     photosHint: 'Até {{max}} fotos. Ajudam o dono a reconhecê-lo.',
-    notePlaceholder: 'Coleira, feitio, se está ferido, onde o podem vir buscar…',
+    notePlaceholder: 'Coleira, feitio, se está ferido, zona onde o encontraste…',
+    notePublicHint:
+      'A nota é pública: não escrevas moradas nem números de telefone. O contacto com o dono é feito pelo chat.',
     locationNote:
-      'Os outros só veem uma localização aproximada. O local exato fica para ti e para o dono, se houver correspondência.',
+      'O ponto no mapa aparece aos outros numa zona aproximada. A nota, essa, é pública.',
     submit: 'Registar',
     submitting: 'A registar…',
     queued: 'Sem rede: o registo fica guardado e é enviado assim que houver ligação.',

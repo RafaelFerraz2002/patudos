@@ -279,6 +279,7 @@ export function FoundForm() {
         value={values.note}
         onChangeText={(text) => set('note', text)}
         placeholder={t('found.form.notePlaceholder')}
+        helper={t('found.form.notePublicHint')}
         maxLength={FOUND_NOTE_MAX}
         counter={t('social.composer.counter', { count: values.note.length, max: FOUND_NOTE_MAX })}
         error={message(errors.note)}
