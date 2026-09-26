@@ -435,10 +435,13 @@ describe('found reports & matching (e2e)', () => {
         score: match.score,
         animalName: 'Bolinhas',
       };
-      for (const userId of [owner.user.id, finder.user.id]) {
+      for (const [userId, side] of [
+        [owner.user.id, 'ALERT'],
+        [finder.user.id, 'FOUND'],
+      ] as const) {
         const notes = await matchNotes(userId);
         expect(notes).toHaveLength(1);
-        expect(notes[0]!.payload).toEqual(expected);
+        expect(notes[0]!.payload).toEqual({ ...expected, side });
       }
 
       // Running the matching again neither duplicates the row nor notifies again.

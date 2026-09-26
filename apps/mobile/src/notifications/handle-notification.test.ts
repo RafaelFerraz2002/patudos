@@ -7,6 +7,16 @@ describe('routeForNotification', () => {
     ['HAVE_IT', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1'],
     ['FOUND_NEARBY', { foundReportId: 'f1' }, '/found/f1'],
     ['MATCH', { matchId: 'm1', alertId: 'a1', foundReportId: 'f1' }, '/alerts/a1/matches'],
+    [
+      'MATCH',
+      { matchId: 'm1', alertId: 'a1', foundReportId: 'f1', side: 'ALERT' },
+      '/alerts/a1/matches',
+    ],
+    [
+      'MATCH',
+      { matchId: 'm1', alertId: 'a1', foundReportId: 'f1', side: 'FOUND' },
+      '/found/f1/matches',
+    ],
     ['MESSAGE', { conversationId: 'c1', fromName: 'Rui' }, '/chat/c1'],
   ])('routes %s', (type, payload, expected) => {
     expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);

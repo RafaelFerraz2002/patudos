@@ -47,7 +47,9 @@ export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
  * - `FOUND_NEARBY` `{ foundReportId, species, distanceKm }`
  * - `SIGHTING` `{ alertId, sightingId, animalName }`
  * - `HAVE_IT` `{ alertId, sightingId, animalName }`
- * - `MATCH` `{ matchId, alertId, foundReportId, score, animalName }`
+ * - `MATCH` `{ matchId, alertId, foundReportId, score, animalName, side }` — `side` is the
+ *   recipient's side of the match: `'ALERT'` for the alert owner, `'FOUND'` for the finder
+ *   (rows written before it existed have no `side`; treat them as `'ALERT'`)
  * - `MESSAGE` `{ conversationId, fromName, preview }`
  */
 export const NOTIFICATION_TYPES = [

@@ -164,9 +164,16 @@ export class MatchingService implements MatchingHook {
               score: pair.result.score,
               animalName: pair.animalName,
             };
+            // Each side gets its own `side` so the tap opens a screen it may see.
             return [
-              this.notifications.notifyUser(pair.ownerId, 'MATCH', payload),
-              this.notifications.notifyUser(pair.reporterId, 'MATCH', payload),
+              this.notifications.notifyUser(pair.ownerId, 'MATCH', {
+                ...payload,
+                side: 'ALERT',
+              }),
+              this.notifications.notifyUser(pair.reporterId, 'MATCH', {
+                ...payload,
+                side: 'FOUND',
+              }),
             ];
           }),
         ),

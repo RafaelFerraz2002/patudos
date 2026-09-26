@@ -27,6 +27,12 @@ export function routeForNotification(
       return foundReportId ? `/found/${foundReportId}` : null;
     }
     case 'MATCH': {
+      // The finder may not open the alert's matches (owner-only); rows without `side`
+      // predate it and were only ever useful to the alert owner.
+      if (data.side === 'FOUND') {
+        const foundReportId = id(data, 'foundReportId');
+        return foundReportId ? `/found/${foundReportId}/matches` : null;
+      }
       const alertId = id(data, 'alertId');
       return alertId ? `/alerts/${alertId}/matches` : null;
     }
