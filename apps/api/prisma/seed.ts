@@ -484,26 +484,28 @@ async function main() {
       select: { id: true },
     });
     const miguelFoundId = foundIdOf.get('miguel.santos@patudos.dev');
-    const topUps: { type: NotificationType; payload: Record<string, unknown> }[] =
-      [
-        {
-          type: 'SIGHTING',
-          payload: {
-            alertId: bolinhasAlertId,
-            sightingId: bolinhasSighting?.id ?? null,
-            animalName: 'Bolinhas',
-          },
+    const topUps: {
+      type: NotificationType;
+      payload: Record<string, unknown>;
+    }[] = [
+      {
+        type: 'SIGHTING',
+        payload: {
+          alertId: bolinhasAlertId,
+          sightingId: bolinhasSighting?.id ?? null,
+          animalName: 'Bolinhas',
         },
-        {
-          type: 'MATCH',
-          payload: {
-            alertId: bolinhasAlertId,
-            foundReportId: miguelFoundId,
-            score: 90,
-            animalName: 'Bolinhas',
-          },
+      },
+      {
+        type: 'MATCH',
+        payload: {
+          alertId: bolinhasAlertId,
+          foundReportId: miguelFoundId,
+          score: 90,
+          animalName: 'Bolinhas',
         },
-      ];
+      },
+    ];
     for (const t of topUps) {
       if (anaNotifications >= 2) break;
       await notificationsService.notifyUser(anaId, t.type, t.payload);

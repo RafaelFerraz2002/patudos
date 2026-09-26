@@ -1,4 +1,10 @@
-import { type Color, type Custody, type Sex, type Size, type Species } from '@patudos/shared';
+import {
+  type Color,
+  type Custody,
+  type Sex,
+  type Size,
+  type Species,
+} from '@patudos/shared';
 import { SEED_USERS } from './seed-users.js';
 
 /**

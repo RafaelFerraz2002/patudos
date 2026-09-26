@@ -43,12 +43,14 @@
 ## File Structure (what gets created / modified)
 
 **packages/shared**
+
 - Create `src/api/alerts.ts` (alert + sighting schemas, error codes), `src/api/found-reports.ts`, `src/api/matches.ts`, `src/api/chat.ts`, `src/api/notifications.ts` (alert zone, devices, notifications), `src/api/map.ts`.
 - Create `src/matching/rules-v1.ts`, `src/matching/rules-v1.test.ts`, `src/matching/index.ts`; export from `src/index.ts`.
 - Modify `src/enums.ts` (new enums), `src/api/moderation.ts` (report target types), `src/index.ts`.
 - i18n: create `src/i18n/{pt-PT,en}/lost-found.ts`, `chat.ts`, `notifications.ts`; move `lostFound` and `map` keys out of `common.ts` into `lost-found.ts`; register in both `index.ts`.
 
 **apps/api**
+
 - `prisma/schema.prisma` + migration `20260926180000_phase3_lost_found`.
 - `src/common/geo.ts` (moved from `posts/geo.ts`, which re-exports), `src/common/idempotency.ts`, `src/common/throttle.ts` (new helpers), `src/common/client-ip.ts`.
 - Modules: `src/notifications/*`, `src/alerts/*`, `src/found/*`, `src/matching/*`, `src/chat/*`, `src/map/*`, `src/public/*`, `src/pdf/*`.
@@ -56,10 +58,12 @@
 - Tests: `src/**/*.spec.ts` for pure logic; `test/alerts.e2e-spec.ts`, `test/found-matching.e2e-spec.ts`, `test/notifications.e2e-spec.ts`, `test/chat.e2e-spec.ts`, `test/map-public.e2e-spec.ts`, `test/privacy.e2e-spec.ts`; extend `test/helpers.ts`.
 
 **apps/mobile**
+
 - `src/api/{alerts,found,matches,chat,notifications,map}.ts`; `src/offline/{outbox-store,outbox-runner,outbox-photos}.ts`; `src/notifications/{push,use-push-registration,handle-notification}.ts`; `src/features/{alerts,found,chat,map,zone,notifications}/*`.
 - Routes: `app/alerts/new.tsx`, `app/alerts/[id]/index.tsx`, `app/alerts/[id]/sighting.tsx`, `app/alerts/[id]/matches.tsx`, `app/found/new.tsx`, `app/found/[id]/index.tsx`, `app/found/[id]/matches.tsx`, `app/chat/index.tsx`, `app/chat/[id].tsx`, `app/profile/alert-zone.tsx`, `app/notifications.tsx`; rewrite `app/(tabs)/lost-found.tsx`, `app/(tabs)/map.tsx`; modify `app/_layout.tsx` (outbox + push bootstrap), `app/(tabs)/index.tsx` (bell), `app/(tabs)/profile.tsx` (rows), `app.config.ts`, `package.json` (jest transformIgnorePatterns).
 
 **apps/web**
+
 - `src/app/a/[slug]/page.tsx`, `opengraph-image.tsx`, `poster.pdf/route.ts`, `src/app/api/alerts/[slug]/{sightings,have-it}/route.ts`, `src/components/{AlertMap,SightingForm,HaveItForm,ShareButtons,PhotoStrip}.tsx`, `src/lib/{api.ts (+apiPost), i18n.ts}`, `public/.gitkeep`, `next.config.ts` (images), `package.json` (leaflet, react-leaflet, vitest).
 
 ---
@@ -67,6 +71,7 @@
 ### Task 1: Shared contracts, matching rules and i18n
 
 **Files:**
+
 - Modify: `packages/shared/src/enums.ts`, `packages/shared/src/index.ts`, `packages/shared/src/api/moderation.ts`
 - Create: `packages/shared/src/api/alerts.ts`, `found-reports.ts`, `matches.ts`, `chat.ts`, `notifications.ts`, `map.ts`
 - Create: `packages/shared/src/matching/rules-v1.ts`, `rules-v1.test.ts`, `index.ts`
@@ -74,6 +79,7 @@
 - Test: `packages/shared/src/matching/rules-v1.test.ts`, existing `src/i18n/i18n.test.ts`
 
 **Interfaces:**
+
 - Consumes: `latLngSchema`, `photoSchema`, `photoVariantSchema`, `publicUserSchema`, `animalSummarySchema`, `cursorPageSchema`, `phoneSchema`, existing enums.
 - Produces (used by every later task): everything below, exported from `@patudos/shared`.
 
@@ -90,7 +96,14 @@ export const SIGHTING_KIND = ['SEEN', 'HAVE_IT'] as const;
 export type SightingKind = (typeof SIGHTING_KIND)[number];
 export const CONVERSATION_CONTEXT = ['ALERT', 'FOUND_REPORT', 'QR_SCAN'] as const;
 export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
-export const NOTIFICATION_TYPES = ['ALERT_NEARBY', 'FOUND_NEARBY', 'SIGHTING', 'HAVE_IT', 'MATCH', 'MESSAGE'] as const;
+export const NOTIFICATION_TYPES = [
+  'ALERT_NEARBY',
+  'FOUND_NEARBY',
+  'SIGHTING',
+  'HAVE_IT',
+  'MATCH',
+  'MESSAGE',
+] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const MAP_ITEM_TYPES = ['ALERT', 'FOUND', 'SIGHTING'] as const;
 export type MapItemType = (typeof MAP_ITEM_TYPES)[number];
@@ -169,7 +182,10 @@ export const markAlertFoundBodySchema = z.object({
   createPost: z.boolean().default(false),
   caption: z.string().trim().max(2000).optional(),
 });
-export const markAlertFoundResponseSchema = z.object({ alert: alertSchema, reunionPostId: z.uuid().nullable() });
+export const markAlertFoundResponseSchema = z.object({
+  alert: alertSchema,
+  reunionPostId: z.uuid().nullable(),
+});
 
 export const nearbyQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -223,46 +239,88 @@ export const ALERT_ERROR_CODES = {
 export const FOUND_MAX_PHOTOS = 5;
 export const FOUND_NOTE_MAX = 1000;
 export const foundReportSchema = z.object({
-  id: z.uuid(), status: z.enum(FOUND_REPORT_STATUS),
-  species: z.enum(SPECIES), size: z.enum(SIZE), colors: z.array(z.enum(COLORS)), sex: z.enum(SEX),
-  custody: z.enum(CUSTODY), note: z.string().nullable(),
+  id: z.uuid(),
+  status: z.enum(FOUND_REPORT_STATUS),
+  species: z.enum(SPECIES),
+  size: z.enum(SIZE),
+  colors: z.array(z.enum(COLORS)),
+  sex: z.enum(SEX),
+  custody: z.enum(CUSTODY),
+  note: z.string().nullable(),
   /** Exact for the reporter and for owners of an alert matched to this report; else fuzzed. */
-  location: latLngSchema, approximate: z.boolean(),
-  foundAt: z.iso.datetime(), photos: z.array(photoSchema), reporter: publicUserSchema,
-  isMine: z.boolean(), matchesCount: z.number().int(), resolvedAt: z.iso.datetime().nullable(),
-  createdAt: z.iso.datetime(), distanceKm: z.number().optional(),
+  location: latLngSchema,
+  approximate: z.boolean(),
+  foundAt: z.iso.datetime(),
+  photos: z.array(photoSchema),
+  reporter: publicUserSchema,
+  isMine: z.boolean(),
+  matchesCount: z.number().int(),
+  resolvedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  distanceKm: z.number().optional(),
 });
 export type FoundReport = z.infer<typeof foundReportSchema>;
 export const foundReportPageSchema = cursorPageSchema(foundReportSchema);
 export const createFoundReportBodySchema = z.object({
-  species: z.enum(SPECIES), size: z.enum(SIZE), colors: z.array(z.enum(COLORS)).min(1).max(4), sex: z.enum(SEX),
-  custody: z.enum(CUSTODY), note: z.string().trim().max(FOUND_NOTE_MAX).nullable().optional(),
-  location: latLngSchema, foundAt: z.iso.datetime(), photoIds: z.array(z.uuid()).max(FOUND_MAX_PHOTOS).default([]),
+  species: z.enum(SPECIES),
+  size: z.enum(SIZE),
+  colors: z.array(z.enum(COLORS)).min(1).max(4),
+  sex: z.enum(SEX),
+  custody: z.enum(CUSTODY),
+  note: z.string().trim().max(FOUND_NOTE_MAX).nullable().optional(),
+  location: latLngSchema,
+  foundAt: z.iso.datetime(),
+  photoIds: z.array(z.uuid()).max(FOUND_MAX_PHOTOS).default([]),
 });
 export type CreateFoundReportBody = z.input<typeof createFoundReportBodySchema>;
 export const updateFoundReportBodySchema = z.object({
   status: z.enum(['REUNITED', 'CLOSED']).optional(),
   note: z.string().trim().max(FOUND_NOTE_MAX).nullable().optional(),
 });
-export const FOUND_ERROR_CODES = { FOUND_REPORT_NOT_FOUND: 'FOUND_REPORT_NOT_FOUND', FOUND_REPORT_NOT_OPEN: 'FOUND_REPORT_NOT_OPEN', FOUND_AT_IN_FUTURE: 'FOUND_AT_IN_FUTURE' } as const;
+export const FOUND_ERROR_CODES = {
+  FOUND_REPORT_NOT_FOUND: 'FOUND_REPORT_NOT_FOUND',
+  FOUND_REPORT_NOT_OPEN: 'FOUND_REPORT_NOT_OPEN',
+  FOUND_AT_IN_FUTURE: 'FOUND_AT_IN_FUTURE',
+} as const;
 ```
 
 - [ ] **Step 4: `src/api/matches.ts`**
 
 ```ts
-export const MATCH_REASON_CODES = ['SAME_SPECIES','DISTANCE','TIME','SAME_SIZE','SIMILAR_SIZE','COLORS_MATCH','COLORS_PARTIAL','SAME_SEX'] as const;
-export const matchReasonSchema = z.object({ code: z.enum(MATCH_REASON_CODES), params: z.record(z.string(), z.union([z.string(), z.number()])).optional() });
+export const MATCH_REASON_CODES = [
+  'SAME_SPECIES',
+  'DISTANCE',
+  'TIME',
+  'SAME_SIZE',
+  'SIMILAR_SIZE',
+  'COLORS_MATCH',
+  'COLORS_PARTIAL',
+  'SAME_SEX',
+] as const;
+export const matchReasonSchema = z.object({
+  code: z.enum(MATCH_REASON_CODES),
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+});
 export const matchSchema = z.object({
-  id: z.uuid(), alertId: z.uuid(), foundReportId: z.uuid(), strategy: z.string(),
-  score: z.number().int().min(0).max(100), reasons: z.array(matchReasonSchema),
-  dismissedAt: z.iso.datetime().nullable(), createdAt: z.iso.datetime(),
+  id: z.uuid(),
+  alertId: z.uuid(),
+  foundReportId: z.uuid(),
+  strategy: z.string(),
+  score: z.number().int().min(0).max(100),
+  reasons: z.array(matchReasonSchema),
+  dismissedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
   /** Embedded counterpart: the alert's matches embed the found report and vice-versa. */
-  alert: alertSchema.optional(), foundReport: foundReportSchema.optional(),
+  alert: alertSchema.optional(),
+  foundReport: foundReportSchema.optional(),
 });
 export type Match = z.infer<typeof matchSchema>;
 export const matchPageSchema = cursorPageSchema(matchSchema);
 /** Response of POST /found-reports: the report plus the matches computed synchronously. */
-export const createFoundReportResponseSchema = z.object({ report: foundReportSchema, matches: z.array(matchSchema) });
+export const createFoundReportResponseSchema = z.object({
+  report: foundReportSchema,
+  matches: z.array(matchSchema),
+});
 export const MATCH_ERROR_CODES = { MATCH_NOT_FOUND: 'MATCH_NOT_FOUND' } as const;
 ```
 
@@ -270,42 +328,87 @@ export const MATCH_ERROR_CODES = { MATCH_NOT_FOUND: 'MATCH_NOT_FOUND' } as const
 
 ```ts
 export const MESSAGE_MAX = 2000;
-export const messageSchema = z.object({ id: z.uuid(), conversationId: z.uuid(), senderId: z.uuid(), body: z.string(), createdAt: z.iso.datetime(), readAt: z.iso.datetime().nullable() });
+export const messageSchema = z.object({
+  id: z.uuid(),
+  conversationId: z.uuid(),
+  senderId: z.uuid(),
+  body: z.string(),
+  createdAt: z.iso.datetime(),
+  readAt: z.iso.datetime().nullable(),
+});
 export const conversationSchema = z.object({
-  id: z.uuid(), contextType: z.enum(CONVERSATION_CONTEXT), contextId: z.uuid(),
+  id: z.uuid(),
+  contextType: z.enum(CONVERSATION_CONTEXT),
+  contextId: z.uuid(),
   /** Animal name (alert) or species label key (found report) for the list row. */
-  contextTitle: z.string(), contextThumb: photoVariantSchema.nullable(),
+  contextTitle: z.string(),
+  contextThumb: photoVariantSchema.nullable(),
   /** The counterpart; null when that account was deleted. */
   other: publicUserSchema.nullable(),
   /** Counterpart contacts, present only when they opted in for this conversation. */
   otherContacts: z.object({ phone: z.string().nullable(), email: z.string().nullable() }),
   mySharing: z.object({ phone: z.boolean(), email: z.boolean() }),
-  lastMessage: messageSchema.nullable(), unreadCount: z.number().int(),
-  lastMessageAt: z.iso.datetime().nullable(), createdAt: z.iso.datetime(),
+  lastMessage: messageSchema.nullable(),
+  unreadCount: z.number().int(),
+  lastMessageAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
 });
 export type Conversation = z.infer<typeof conversationSchema>;
 export const conversationPageSchema = cursorPageSchema(conversationSchema);
 export const messagePageSchema = cursorPageSchema(messageSchema);
-export const createConversationBodySchema = z.object({ contextType: z.enum(['ALERT', 'FOUND_REPORT']), contextId: z.uuid() });
+export const createConversationBodySchema = z.object({
+  contextType: z.enum(['ALERT', 'FOUND_REPORT']),
+  contextId: z.uuid(),
+});
 export const sendMessageBodySchema = z.object({ body: z.string().trim().min(1).max(MESSAGE_MAX) });
-export const updateSharingBodySchema = z.object({ phone: z.boolean().optional(), email: z.boolean().optional() });
-export const CHAT_ERROR_CODES = { CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND', CANNOT_CHAT_WITH_SELF: 'CANNOT_CHAT_WITH_SELF', CONTEXT_NOT_FOUND: 'CONTEXT_NOT_FOUND' } as const;
+export const updateSharingBodySchema = z.object({
+  phone: z.boolean().optional(),
+  email: z.boolean().optional(),
+});
+export const CHAT_ERROR_CODES = {
+  CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
+  CANNOT_CHAT_WITH_SELF: 'CANNOT_CHAT_WITH_SELF',
+  CONTEXT_NOT_FOUND: 'CONTEXT_NOT_FOUND',
+} as const;
 ```
 
 - [ ] **Step 6: `src/api/notifications.ts`**
 
 ```ts
 export const ALERT_ZONE_RADIUS_M = { min: 1000, max: 20000, default: 5000 } as const;
-export const alertZoneSchema = z.object({ location: latLngSchema, radiusM: z.number().int(), enabled: z.boolean(), updatedAt: z.iso.datetime() });
+export const alertZoneSchema = z.object({
+  location: latLngSchema,
+  radiusM: z.number().int(),
+  enabled: z.boolean(),
+  updatedAt: z.iso.datetime(),
+});
 export const alertZoneResponseSchema = z.object({ zone: alertZoneSchema.nullable() });
-export const putAlertZoneBodySchema = z.object({ location: latLngSchema, radiusM: z.number().int().min(ALERT_ZONE_RADIUS_M.min).max(ALERT_ZONE_RADIUS_M.max), enabled: z.boolean().default(true) });
-export const registerDeviceBodySchema = z.object({ expoPushToken: z.string().min(10).max(200), platform: z.enum(DEVICE_PLATFORMS) });
-export const notificationSchema = z.object({ id: z.uuid(), type: z.enum(NOTIFICATION_TYPES), payload: z.record(z.string(), z.unknown()), readAt: z.iso.datetime().nullable(), createdAt: z.iso.datetime() });
+export const putAlertZoneBodySchema = z.object({
+  location: latLngSchema,
+  radiusM: z.number().int().min(ALERT_ZONE_RADIUS_M.min).max(ALERT_ZONE_RADIUS_M.max),
+  enabled: z.boolean().default(true),
+});
+export const registerDeviceBodySchema = z.object({
+  expoPushToken: z.string().min(10).max(200),
+  platform: z.enum(DEVICE_PLATFORMS),
+});
+export const notificationSchema = z.object({
+  id: z.uuid(),
+  type: z.enum(NOTIFICATION_TYPES),
+  payload: z.record(z.string(), z.unknown()),
+  readAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
 export type Notification = z.infer<typeof notificationSchema>;
-export const notificationPageSchema = cursorPageSchema(notificationSchema).extend({ unreadCount: z.number().int() });
-export const markNotificationsReadBodySchema = z.object({ ids: z.array(z.uuid()).max(100).optional() });
+export const notificationPageSchema = cursorPageSchema(notificationSchema).extend({
+  unreadCount: z.number().int(),
+});
+export const markNotificationsReadBodySchema = z.object({
+  ids: z.array(z.uuid()).max(100).optional(),
+});
 export const unreadCountSchema = z.object({ unreadCount: z.number().int() });
 ```
+
 Notification payloads (documented as JSDoc on `NOTIFICATION_TYPES`): `ALERT_NEARBY {alertId, animalName, species, distanceKm}`, `FOUND_NEARBY {foundReportId, species, distanceKm}`, `SIGHTING {alertId, sightingId, animalName}`, `HAVE_IT {alertId, sightingId, animalName}`, `MATCH {matchId, alertId, foundReportId, score, animalName}`, `MESSAGE {conversationId, fromName, preview}`.
 
 - [ ] **Step 7: `src/api/map.ts`**
@@ -320,11 +423,20 @@ export const mapQuerySchema = z.object({
   since: z.iso.datetime().optional(),
 });
 export const mapItemSchema = z.object({
-  type: z.enum(MAP_ITEM_TYPES), id: z.uuid(), lat: z.number(), lng: z.number(),
-  species: z.enum(SPECIES), title: z.string(), thumb: photoVariantSchema.nullable(),
-  at: z.iso.datetime(), /** The alert a sighting belongs to (ALERT and SIGHTING items). */ alertId: z.uuid().nullable(),
+  type: z.enum(MAP_ITEM_TYPES),
+  id: z.uuid(),
+  lat: z.number(),
+  lng: z.number(),
+  species: z.enum(SPECIES),
+  title: z.string(),
+  thumb: photoVariantSchema.nullable(),
+  at: z.iso.datetime(),
+  /** The alert a sighting belongs to (ALERT and SIGHTING items). */ alertId: z.uuid().nullable(),
 });
-export const mapResponseSchema = z.object({ items: z.array(mapItemSchema), truncated: z.boolean() });
+export const mapResponseSchema = z.object({
+  items: z.array(mapItemSchema),
+  truncated: z.boolean(),
+});
 ```
 
 - [ ] **Step 8: Matching (`src/matching/rules-v1.ts`)** — pure, no I/O:
@@ -335,17 +447,39 @@ export const MATCH_THRESHOLD = 40;
 export const MATCH_MAX_DISTANCE_KM = 30;
 export const MATCH_WINDOW_BEFORE_MS = 1 * 86_400_000;
 export const MATCH_WINDOW_AFTER_MS = 60 * 86_400_000;
-export interface MatchLostInput { species: Species; size: Size; colors: readonly Color[]; sex: Sex; lastSeenAt: Date; lastSeenLocation: LatLng }
-export interface MatchFoundInput { species: Species; size: Size; colors: readonly Color[]; sex: Sex; foundAt: Date; location: LatLng }
-export interface MatchReason { code: MatchReasonCode; params?: Record<string, string | number> }
-export interface MatchResult { score: number; reasons: MatchReason[] }
-export function haversineKm(a: LatLng, b: LatLng): number  // copy of api geo helper, km
-export function jaccard(a: readonly string[], b: readonly string[]): number // 0 when both empty
-export function sizeDistance(a: Size, b: Size): number // index distance in SIZE
+export interface MatchLostInput {
+  species: Species;
+  size: Size;
+  colors: readonly Color[];
+  sex: Sex;
+  lastSeenAt: Date;
+  lastSeenLocation: LatLng;
+}
+export interface MatchFoundInput {
+  species: Species;
+  size: Size;
+  colors: readonly Color[];
+  sex: Sex;
+  foundAt: Date;
+  location: LatLng;
+}
+export interface MatchReason {
+  code: MatchReasonCode;
+  params?: Record<string, string | number>;
+}
+export interface MatchResult {
+  score: number;
+  reasons: MatchReason[];
+}
+export function haversineKm(a: LatLng, b: LatLng): number; // copy of api geo helper, km
+export function jaccard(a: readonly string[], b: readonly string[]): number; // 0 when both empty
+export function sizeDistance(a: Size, b: Size): number; // index distance in SIZE
 /** Returns null when a hard filter fails or the score is under MATCH_THRESHOLD. */
-export function scoreMatch(lost: MatchLostInput, found: MatchFoundInput): MatchResult | null
+export function scoreMatch(lost: MatchLostInput, found: MatchFoundInput): MatchResult | null;
 ```
+
 Scoring (all points rounded at the end, `Math.round`):
+
 - species differ → null. `found.foundAt < lost.lastSeenAt − 1 day` or `> lastSeenAt + 60 days` → null. distance > 30 km → null. sex differ (both known) → null.
 - distance: `35 * (1 − km/30)`; reason `DISTANCE {km: round1}`.
 - time: `elapsedDays = max(0, (foundAt − lastSeenAt)/86400000)`; `20 * (1 − elapsedDays/60)`; reason `TIME {days: Math.round(elapsedDays)}`.
@@ -380,11 +514,13 @@ Tests (`rules-v1.test.ts`, Vitest, ≥ 20 cases): identical animal at same spot/
 ### Task 2: API schema, migration, dependencies and configuration
 
 **Files:**
+
 - Modify: `apps/api/prisma/schema.prisma`, `apps/api/src/config/env.ts`, `apps/api/.env.example`, `apps/api/test/e2e-env.ts`, `docker-compose.yml` (api env), `apps/api/package.json`, `apps/api/src/app.setup.ts`
 - Create: `apps/api/prisma/migrations/20260926180000_phase3_lost_found/migration.sql`, `apps/api/src/common/geo.ts` (move), `apps/api/src/common/idempotency.ts`, `apps/api/src/common/client-ip.ts`, `apps/api/src/common/throttle.ts` (extend)
 - Test: `apps/api/src/common/idempotency.spec.ts`, `apps/api/src/common/client-ip.spec.ts`, `apps/api/src/config/env.spec.ts` (extend)
 
 **Interfaces:**
+
 - Produces: Prisma models below; `IdempotencyKey()` param decorator returning `string | null` (validated UUID, 422 otherwise); `clientIp(req): string`, `hashIp(ip, secret): string`; throttle helpers `AlertsThrottle()` (per hour), `FoundThrottle()` (per hour), `SightingsThrottle()`, `MessagesThrottle()`, `PublicThrottle()` (per hour per IP), `DevicesThrottle()`.
 
 - [ ] **Step 1: Install deps** (root: `pnpm --filter api add pdfkit qrcode expo-server-sdk @nestjs/schedule` and `pnpm --filter api add -D @types/pdfkit @types/qrcode`). Confirm `pnpm-lock.yaml` updated.
@@ -445,6 +581,7 @@ model AlertZone { userId String @id @db.Uuid (Cascade), location geography?, rad
 model Device { id, userId (Cascade), expoPushToken String @unique, platform DevicePlatform, lastSeenAt DateTime @default(now()), createdAt; @@index([userId]) }
 model Notification { id, userId (Cascade), type NotificationType, payload Json, readAt DateTime?, pushedAt DateTime?, createdAt; @@index([userId, createdAt(sort: Desc), id(sort: Desc)]) @@index([userId, type, createdAt]) }
 ```
+
 Also: `Post.alertId String? @db.Uuid` (relation to LostAlert, SetNull) and `Photo` relations `alertPhotos AlertPhoto[]`, `foundReportPhotos FoundReportPhoto[]`, `sightings Sighting[]`; `User` relations for the new tables; `Animal.alerts LostAlert[]`.
 Write the migration by hand in the Prisma style (see phase 2 migration): CreateEnum, AlterType for `ReportTargetType` (`ALTER TYPE "ReportTargetType" ADD VALUE 'ALERT'; ...` — each ADD VALUE in its own statement), CreateTable, CreateIndex, AddForeignKey, then GiST indexes: `LostAlert_lastSeenLocation_idx`, `Sighting_publicLocation_idx`, `Sighting_location_idx`, `FoundReport_location_idx`, `FoundReport_publicLocation_idx`, `AlertZone_location_idx`. Run `pnpm --filter api prisma:generate` and `pnpm db:deploy` against the dev DB (and check `prisma migrate diff --from-migrations ... --to-schema-datamodel` reports no drift; if `db:migrate` is easier for you, use it with `--name phase3_lost_found` and then rename the folder to the timestamp above).
 
@@ -467,11 +604,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 3: API notifications module — devices, alert zone, inbox, push, proximity fan-out
 
 **Files:**
+
 - Create: `apps/api/src/notifications/notifications.module.ts` (`@Global()`), `notifications.service.ts`, `push.service.ts`, `push-receipts.cron.ts`, `alert-zone.service.ts`, `alert-zone.geo.repository.ts`, `devices.controller.ts`, `alert-zone.controller.ts`, `notifications.controller.ts`, `dto/notifications.dto.ts`, `notification-copy.ts`
 - Modify: `apps/api/src/app.module.ts` (import `NotificationsModule`, `ScheduleModule.forRoot()`)
 - Test: `src/notifications/notification-copy.spec.ts`, `src/notifications/push.service.spec.ts` (chunking + token validation with a stubbed Expo client), `test/notifications.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `fuzzDeterministic`, `BlocksService.hiddenUserIds`, `PrismaService`, env.
 - Produces:
   - `NotificationsService.notifyUser(userId: string, type: NotificationType, payload: Record<string, unknown>): Promise<void>` — inserts a `Notification` and pushes to all the user's devices (no daily cap).
@@ -492,12 +631,14 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 4: API alerts module — lost alerts, sightings, poster PDF
 
 **Files:**
+
 - Create: `apps/api/src/alerts/alerts.module.ts`, `alerts.service.ts`, `alerts.geo.repository.ts`, `alert.mapper.ts`, `alert-ids.ts` (slug = `${slugify(animalName)}-${randomBase36(6)}` reusing `animals/animal-ids.ts` helpers), `alerts.controller.ts`, `my-alerts.controller.ts`, `sightings.service.ts`, `sightings.controller.ts`, `dto/alert.dto.ts`, `dto/sighting.dto.ts`
 - Create: `apps/api/src/pdf/pdf.module.ts`, `poster.service.ts` (pdfkit + qrcode + sharp WebP→JPEG), `poster.spec.ts` (renders a buffer starting with `%PDF`, contains the slug URL text via `pdf-parse`-free check: assert `buffer.length > 5_000` and the QR was generated by spying on `qrcode.toBuffer`)
 - Modify: `apps/api/src/posts/posts.service.ts` (add `createReunionPost(authorId, { alertId, animalId, photoIds, caption }): Promise<string>` — type `REUNION`, visibility PUBLIC, no fuzzing needed, bumps `postsCount`), `apps/api/src/app.module.ts`, `test/helpers.ts` (`createTestAlert(app, auth, animalId, overrides)`, `createTestSighting`), `apps/api/src/moderation/reports.service.ts` (targets ALERT → owner, SIGHTING → reporter (anonymous → cannot report, 422 `VALIDATION_ERROR`), loadTargets excerpts)
 - Test: `test/alerts.e2e-spec.ts`, `src/alerts/alert.mapper.spec.ts` (snapshot builder), `src/pdf/poster.spec.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 schemas, Task 2 helpers, `NotificationsService`, `PostsService`, `UsersService.publicSelect/toPublicDto`, `toPhotoDto`, `BlocksService`.
 - Produces:
   - `AlertsService`: `create(ownerId, dto, idemKey)`, `get(id, viewerId)`, `getBySlug(slug, viewerId)` (used by public), `listMine(ownerId, query)`, `listNearby(query, viewerId)` (ACTIVE only, `distanceKm`), `update(ownerId, id, dto)`, `markFound(ownerId, id, dto) → {alert, reunionPostId}`, `cancel(ownerId, id)`, `assertActiveVisible(id, viewerId)`, `toDto(row, viewerId, distanceKm?)`, `include` (animal+breed, photos, owner, `_count: {sightings, matches where dismissedAt null}`), `alertNotFound()`.
@@ -518,17 +659,26 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 5: API found reports and matching
 
 **Files:**
+
 - Create: `apps/api/src/found/found.module.ts`, `found.service.ts`, `found.geo.repository.ts`, `found.mapper.ts`, `found.controller.ts`, `my-found.controller.ts`, `dto/found.dto.ts`; `apps/api/src/matching/matching.module.ts`, `match-strategy.ts`, `rules-v1.strategy.ts`, `matching.service.ts`, `matches.controller.ts`, `match.mapper.ts`, `dto/match.dto.ts`
 - Modify: `apps/api/src/alerts/*` (replace the no-op `MATCHING_HOOK` with `MatchingService`), `app.module.ts`, `test/helpers.ts` (`createTestFoundReport`), `moderation/reports.service.ts` (FOUND_REPORT target → reporter)
 - Test: `src/matching/rules-v1.strategy.spec.ts` (adapter maps rows → shared inputs and filters nulls), `test/found-matching.e2e-spec.ts`
 
 **Interfaces:**
+
 - Consumes: `scoreMatch`, `MATCH_STRATEGY_RULES_V1`, `AlertsGeoRepository.candidatesForFound`, `AlertsService`, `NotificationsService`, `fuzzLatLng`.
 - Produces:
   - `match-strategy.ts`:
     ```ts
-    export interface LostCandidate extends MatchLostInput { alertId: string; ownerId: string; animalName: string }
-    export interface FoundCandidate extends MatchFoundInput { foundReportId: string; reporterId: string }
+    export interface LostCandidate extends MatchLostInput {
+      alertId: string;
+      ownerId: string;
+      animalName: string;
+    }
+    export interface FoundCandidate extends MatchFoundInput {
+      foundReportId: string;
+      reporterId: string;
+    }
     export interface MatchStrategy {
       readonly id: string;
       candidatesForAlert(alert: LostCandidate): Promise<FoundCandidate[]>;
@@ -537,12 +687,12 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
     }
     export const MATCH_STRATEGIES = Symbol('MATCH_STRATEGIES'); // multi-provider array
     ```
-  - `MatchingService.runForAlert(alertId): Promise<Match[]>` and `runForFound(foundReportId): Promise<Match[]>`: for every registered strategy, load candidates, score, `upsert` `Match` on `(alertId, foundReportId, strategy)` (keep `dismissedAt`), then `notifyUser` alert owner (`MATCH`) and found reporter (`MATCH`) for *new* matches only. `runForFound` is awaited inside the `POST /found-reports` handler (synchronous result per PLAN §4); `runForAlert` runs after response.
+  - `MatchingService.runForAlert(alertId): Promise<Match[]>` and `runForFound(foundReportId): Promise<Match[]>`: for every registered strategy, load candidates, score, `upsert` `Match` on `(alertId, foundReportId, strategy)` (keep `dismissedAt`), then `notifyUser` alert owner (`MATCH`) and found reporter (`MATCH`) for _new_ matches only. `runForFound` is awaited inside the `POST /found-reports` handler (synchronous result per PLAN §4); `runForAlert` runs after response.
   - `FoundGeoRepository`: `setLocations(tx, id, exact, fuzzed)`, `readLocations(ids) → Map<id,{exact,public}>`, `nearby(...)` on `publicLocation`, `candidatesForAlert(alert: {species, point, lastSeenAt})` (OPEN, same species, 30 km, `foundAt BETWEEN lastSeenAt − 1 d AND lastSeenAt + 60 d`).
   - `FoundService`: `create(reporterId, dto, idemKey) → { report, matches }`, `get(id, viewerId)` (exact location when viewer is reporter or owns an alert with a non-dismissed Match to this report — one `match.findFirst` query), `listMine`, `listNearby`, `update(reporterId, id, dto)` (status → REUNITED/CLOSED sets `resolvedAt`), `matchesFor(id, viewerId, query)`, `toDto(row, viewerId, opts)`.
   - Routes: `POST /found-reports` (201, `FoundThrottle`, `Idempotency-Key`, validates photos READY+owned, `FOUND_AT_IN_FUTURE`; stores `location` exact + `publicLocation = fuzzLatLng(location)`; response `{ report, matches }`; after response `notifyNearby(FOUND_NEARBY)`), `GET /found-reports/nearby` (`@Public`), `GET /found-reports/:id` (`@Public`: OPEN for everyone; other statuses only for reporter), `PATCH /found-reports/:id` (reporter), `GET /me/found-reports`, `GET /found-reports/:id/matches` (reporter only; embeds `alert`), `GET /alerts/:id/matches` (owner only; embeds `foundReport` with exact location since a match exists), `POST /matches/:id/dismiss` (alert owner or found reporter; sets `dismissedAt`; 204), `POST /matches/:id/restore` (204).
 
-- [ ] **Step 1: Write `test/found-matching.e2e-spec.ts`**: create found report (201, `report.approximate:false` for reporter, photos, matches `[]` when no alert); create an ACTIVE alert (DOG, MEDIUM, BLACK+WHITE, MALE, Porto, lastSeen now − 2 h) then a found report DOG MEDIUM BLACK+WHITE MALE 1 km away now → response `matches[0].score ≥ 90` with reasons containing `SAME_SPECIES`, `DISTANCE`; `Match` row unique; owner sees `GET /alerts/:id/matches` with `foundReport.approximate:false` (exact location equal to what reporter sent); other user `GET /found-reports/:id` → `approximate:true` and 95–305 m away; reporter sees `GET /found-reports/:id/matches` with `alert` embedded; a CAT found report → no match; a found report in Lisboa → no match; a found report 70 days later → no match; alert created *after* a found report → `runForAlert` via `flushBackgroundJobs()` creates the match and a `MATCH` notification for both users; dismiss → `matchesCount` decrements and match hidden by default (`?includeDismissed=true` shows it), restore; foreign dismiss → 404; idempotent replay; PATCH status REUNITED by reporter, by other → 404; validation 422; nearby list + cursor; report FOUND_REPORT target.
+- [ ] **Step 1: Write `test/found-matching.e2e-spec.ts`**: create found report (201, `report.approximate:false` for reporter, photos, matches `[]` when no alert); create an ACTIVE alert (DOG, MEDIUM, BLACK+WHITE, MALE, Porto, lastSeen now − 2 h) then a found report DOG MEDIUM BLACK+WHITE MALE 1 km away now → response `matches[0].score ≥ 90` with reasons containing `SAME_SPECIES`, `DISTANCE`; `Match` row unique; owner sees `GET /alerts/:id/matches` with `foundReport.approximate:false` (exact location equal to what reporter sent); other user `GET /found-reports/:id` → `approximate:true` and 95–305 m away; reporter sees `GET /found-reports/:id/matches` with `alert` embedded; a CAT found report → no match; a found report in Lisboa → no match; a found report 70 days later → no match; alert created _after_ a found report → `runForAlert` via `flushBackgroundJobs()` creates the match and a `MATCH` notification for both users; dismiss → `matchesCount` decrements and match hidden by default (`?includeDismissed=true` shows it), restore; foreign dismiss → 404; idempotent replay; PATCH status REUNITED by reporter, by other → 404; validation 422; nearby list + cursor; report FOUND_REPORT target.
 - [ ] **Step 2: Run — fails.** **Step 3: Implement.** **Step 4: All green.**
 - [ ] **Step 5: Commit** — `feat(api): found reports and rules-v1 matching`.
 
@@ -551,11 +701,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 6: API chat module
 
 **Files:**
+
 - Create: `apps/api/src/chat/chat.module.ts`, `conversations.service.ts`, `messages.service.ts`, `chat.controller.ts`, `conversation.mapper.ts`, `dto/chat.dto.ts`
 - Modify: `app.module.ts`, `users/users.service.ts` (`exportData` adds alerts, foundReports, sightings, conversations+messages, notifications, alertZone, devices — Task 6 owns this because chat is the last personal-data table), `test/helpers.ts`
 - Test: `test/chat.e2e-spec.ts`, `src/chat/conversation.mapper.spec.ts` (contact visibility matrix)
 
 **Interfaces:**
+
 - Consumes: `AlertsService.get`/`FoundService.get` for context lookup + title/thumb, `BlocksService.isBlockedEitherWay`, `NotificationsService.notifyUser`, `UsersService`.
 - Produces routes: `POST /conversations` `{contextType, contextId}` (201; caller must not be the context owner → 422 `CANNOT_CHAT_WITH_SELF`; context must exist and be visible → 404 `CONTEXT_NOT_FOUND`; blocked either way → 404 `CONTEXT_NOT_FOUND`; idempotent: returns the existing conversation for `(contextType, contextId, otherUserId)`), `GET /conversations?cursor&limit` (mine as owner or other; ordered by `lastMessageAt DESC NULLS LAST, id DESC` — hand-written keyset, cursor encodes `lastMessageAt ?? createdAt`), `GET /conversations/:id` , `GET /conversations/:id/messages?cursor&limit` (newest first; marks the counterpart's unread messages as read), `POST /conversations/:id/messages` (201, `MessagesThrottle`; 404 when the counterpart account is gone (`otherUserId null` or owner deleted); after response `notifyUser(recipient, 'MESSAGE', {conversationId, fromName, preview: body.slice(0,80)})`), `PATCH /conversations/:id/sharing` `{phone?, email?}` (sets the caller's side flags; returns conversation).
 - Contact visibility: `otherContacts.phone` = counterpart's `User.phone` only when their side's `SharesPhone` is true (same for email). Blocking after creation: both `GET` and `POST` answer 404.
@@ -569,11 +721,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 7: API map, public endpoints and privacy sweep
 
 **Files:**
+
 - Create: `apps/api/src/map/map.module.ts`, `map.geo.repository.ts`, `map.service.ts`, `map.controller.ts`, `dto/map.dto.ts`; `apps/api/src/public/public.module.ts`, `public-alerts.controller.ts`, `public.service.ts`, `dto/public.dto.ts`
 - Modify: `app.module.ts`, `test/helpers.ts`
 - Test: `test/map-public.e2e-spec.ts`, `test/privacy.e2e-spec.ts`, `src/map/map.service.spec.ts` (bbox/types parsing)
 
 **Interfaces:**
+
 - `GET /map?bbox&species&types&since` (`@Public`, `OptionalUser` for `hiddenUserIds`): union query in `map.geo.repository.ts` over ACTIVE alerts (`lastSeenLocation`, `at = lastSeenAt`, title = animal name, thumb = first alert photo), OPEN found reports (`publicLocation`, `at = foundAt`, title = species key e.g. `'DOG'` — client translates, thumb first photo), sightings of ACTIVE alerts (`publicLocation`, `at = seenAt`, title = animal name, `alertId`); `since` default now − 30 days; `ST_Intersects(col, ST_MakeEnvelope(minLng,minLat,maxLng,maxLat,4326)::geography)`; bbox larger than 2°×2° → 422 `VALIDATION_ERROR` (field `bbox`); ordered by `at DESC`, `LIMIT 501` → `truncated`.
 - Public (all `@Public()`, `PublicThrottle()` on the POSTs, `TRUST_PROXY` for IP): `GET /public/alerts/:slug` → `alertSchema` (viewerId null; 404 unless ACTIVE or FOUND — FOUND pages show the happy ending; CANCELLED → 404) plus `sightings: sightingSchema[]` (last 20, approximate) as `publicAlertSchema = alertSchema.extend({ sightings })` (add to shared `alerts.ts` in this task), `POST /public/alerts/:slug/sightings` body `{ seenAt, location, note?, website?: string }` — `website` is the honeypot: non-empty → 204 and nothing stored; otherwise creates an anonymous SEEN sighting (`reporterId null`, `ipHash`), 201 returns `{ id }`; `POST /public/alerts/:slug/have-it` `{ note (min 3), contactPhone? (phoneSchema), location?, website? }` → HAVE_IT sighting (when `location` is absent, store the alert's `lastSeenLocation` as both `location` and `publicLocation`) + `notifyUser(owner,'HAVE_IT')`; `GET /public/alerts/:slug/poster.pdf` (ACTIVE only).
 - Privacy e2e (`test/privacy.e2e-spec.ts`): build a world (owner with phone + microchipped animal, alert, sightings with contactPhone, found report, match, conversation) then fetch every public/other-user endpoint (`/public/alerts/:slug`, `/alerts/:id` as other, `/alerts/nearby`, `/alerts/:id/sightings` as other, `/found-reports/:id` as other, `/found-reports/nearby`, `/map`, `/posts/:id` for the reunion post, `/animals/:id` as other) and assert `JSON.stringify(body)` contains none of: the microchip, the owner's email, phone, `contactPhone`, `"ipHash"`, `"clientRequestId"`, and that every non-owner `location` for found/sightings is ≥ 95 m from the exact one.
@@ -587,6 +741,7 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 8: Seed data for phase 3
 
 **Files:**
+
 - Create: `apps/api/prisma/data/seed-lost-found.ts`; Modify: `apps/api/prisma/seed.ts`
 
 - [ ] **Step 1:** Add `SEED_ZONES` (every seed user: their city coordinates, 5 km, enabled), `SEED_ALERTS` (Ana's "Bolinhas" ACTIVE in Porto, lastSeen 6 h ago, description, reward 50 €; Joana's "Nina" FOUND 3 days ago with a REUNION post; Carla's "Faísca" ACTIVE in Amarante), `SEED_SIGHTINGS` (3 on Bolinhas by Rui + one anonymous, spread over 6 h and ~1 km trail), `SEED_FOUND` (Miguel found a DOG MEDIUM BLACK/WHITE MALE in Porto 1 h ago → should match Bolinhas; Pedro found a CAT in Amarante), `SEED_CONVERSATIONS` (Rui ↔ Ana about Bolinhas, 3 messages), run matching through `MatchingService` for the seeded alerts, and 2 notifications for Ana. Idempotent by natural keys (owner+animal+status for alerts; reporter+foundAt for found).
@@ -598,11 +753,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 9: Mobile foundation — deps, API layer, outbox, push registration
 
 **Files:**
+
 - Modify: `apps/mobile/package.json` (deps + jest `transformIgnorePatterns` add `supercluster|kdbush|react-native-maps|@react-native-async-storage|@react-native-community`), `apps/mobile/app.config.ts` (plugins: `expo-notifications` with icon/colour, `react-native-maps` needs no plugin; keep `android.config.googleMaps`), `apps/mobile/app/_layout.tsx` (mount `OutboxBootstrap` + `PushBootstrap` components inside the providers), `apps/mobile/src/features/profile/use-profile-mutations.ts` (`useEndSession` also `useOutbox.getState().clear()` and unregisters the device token best-effort)
 - Create: `src/api/alerts.ts`, `src/api/found.ts`, `src/api/matches.ts`, `src/api/chat.ts`, `src/api/notifications.ts`, `src/api/map.ts`; `src/offline/outbox-store.ts`, `src/offline/outbox-runner.ts`, `src/offline/outbox-photos.ts`, `src/offline/OutboxBootstrap.tsx`, `src/offline/use-outbox.ts`; `src/notifications/push.ts`, `src/notifications/PushBootstrap.tsx`, `src/notifications/handle-notification.ts`; `src/lib/uuid.ts` (`expo-crypto` `randomUUID`)
 - Test: `src/api/alerts.test.ts` (URL building), `src/offline/outbox-store.test.ts`, `src/offline/outbox-runner.test.ts`, `src/notifications/handle-notification.test.ts`
 
 **Interfaces:**
+
 - Install with `pnpm --filter mobile exec expo install react-native-maps expo-notifications expo-device expo-crypto @react-native-community/netinfo @react-native-async-storage/async-storage @react-native-community/datetimepicker` and `pnpm --filter mobile add supercluster` + `-D @types/supercluster`.
 - API objects (all paths `/v1/...`, schemas from shared): `alertsApi { create(body, idemKey) → authedFetch('/v1/alerts', {method:'POST', body, headers:{'Idempotency-Key': idemKey}, schema: alertSchema}), get(id) (fetchMaybeAuthed), nearby({lat,lng,radiusKm,cursor}), mine({status?,cursor}), update, markFound(id, body), cancel(id), sightings(id, {cursor, order}), addSighting(id, body, idemKey), matches(id, cursor), posterUrl(id) }`, `foundApi { create(body, idemKey) → createFoundReportResponseSchema, get, nearby, mine, update, matches }`, `matchesApi { dismiss(id), restore(id) }`, `chatApi { start(body), list(cursor), get(id), messages(id, cursor), send(id, body), setSharing(id, body) }`, `notificationsApi { list(cursor), markRead(ids?), unreadCount(), registerDevice(body), unregisterDevice(token), getZone(), putZone(body) }`, `mapApi { items({bbox, species?, types?, since?}) }`.
 - Outbox (`outbox-store.ts`, zustand + `persist` with AsyncStorage `createJSONStorage`):
@@ -631,11 +788,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 10: Mobile — lost alert flow and alert detail
 
 **Files:**
+
 - Rewrite: `app/(tabs)/lost-found.tsx`
 - Create: `app/alerts/new.tsx`, `app/alerts/[id]/index.tsx`, `app/alerts/[id]/sighting.tsx`, `app/alerts/[id]/matches.tsx`, `src/features/alerts/{keys.ts,queries.ts,AlertCard.tsx,AlertForm.tsx,AlertStatusBadge.tsx,SightingRow.tsx,SightingForm.tsx,TrailMap.tsx,LocationPicker.tsx,DateTimeField.tsx,use-alert-actions.ts,share.ts,form-mapping.ts,form-mapping.test.ts,queries.test.tsx}`, `src/features/matches/{MatchCard.tsx,queries.ts}`
 - Modify: `app/animals/[id]/index.tsx` (owner sees a "Desapareceu?" button → `/alerts/new?animalId=`; an ACTIVE alert banner links to it), `src/features/profile/*` no.
 
 **Screens (all copy through `t()`):**
+
 - **Lost & Found tab**: two big CTAs (`lostFound.lostCta` → `/alerts/new`, `lostFound.foundCta` → `/found/new`; signed-out users see `lostFound.signInToCreate` and go to login); pending outbox banner (`common.outboxPending`); section "Os meus alertas" (`useMyAlerts({status:'ACTIVE'})`, `AlertCard`); section "Perto de ti" (`useApproxLocation` + `LocationCard` pattern from the feed, radius chips 5/10/25 km, `useNearbyAlerts` infinite list) with empty/loading/error states.
 - **`/alerts/new?animalId=`** ("≤ 30 s" flow): animal chips from `useMyAnimals` (preselected from param; if the user has no animals → `StateView` with "Adicionar animal"); `LocationPicker` (MapView with a draggable marker; initial region = current approximate location via `useApproxLocation` or Porto fallback; `pinHint` + `homeWarning` notice always visible); `DateTimeField`: preset chips (`now`, `oneHourAgo`, `thisMorning`, `yesterday`) + `customTime` opening `@react-native-community/datetimepicker` (date then time); description `TextArea` (optional, prefilled with the animal's `distinctiveMarks`); reward `TextField` (numeric, euros → cents); submit → `useCreateAlert` (`submitOrQueue`) → on success `router.replace('/alerts/[id]')`; queued → `Notice` `alerts.form.queued` and back to the tab. Errors via `describeSaveError`-style mapping (`alerts.form.errors.*`).
 - **`/alerts/[id]`**: header title = animal name; `PhotoCarousel`; `AlertStatusBadge`; last seen (relative time + `openInMaps` link `geo:lat,lng?q=`), reward, description; **TrailMap** (MapView: last-seen marker + numbered sighting markers in `seenAt` order + `Polyline` through them — owner sees exact points, others approximate with a note `alerts.detail.approximateLocation`); owner actions (`useAlertActions`): "Marcar como encontrado" → `ActionSheet` confirm with a `Switch` "Publicar reencontro" (`createPost`) → on success show `Notice` and, if a post was created, `router.push('/posts/[id]')`; "Cancelar alerta" confirm; "Partilhar" (`Share.share({ message: t('alerts.detail.shareText', {...}) })`, `share.ts` builds the text); "Cartaz PDF" (download via `expo-file-system` `File.downloadFileAsync(alertsApi.posterUrl(id), Paths.cache, { headers: authorization })` then `expo-sharing` `shareAsync`); "Correspondências ({{count}})" → `/alerts/[id]/matches`. Non-owner actions: "Vi este animal" → `/alerts/[id]/sighting`; "Contactar dono" → `chatApi.start({contextType:'ALERT', contextId})` then `/chat/[id]`; report via `ReportSheet` (targetType ALERT). Sightings list (`SightingRow`: relative time, note, photo thumb, anonymous label, approximate label, `call` button for HAVE_IT with `contactPhone` → `Linking.openURL('tel:')`).
@@ -652,10 +811,12 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 11: Mobile — found report flow, matches and chat
 
 **Files:**
+
 - Create: `app/found/new.tsx`, `app/found/[id]/index.tsx`, `app/found/[id]/matches.tsx`, `app/chat/index.tsx`, `app/chat/[id].tsx`, `src/features/found/{keys.ts,queries.ts,FoundForm.tsx,FoundCard.tsx,form-mapping.ts,form-mapping.test.ts,ImmediateMatches.tsx}`, `src/features/chat/{keys.ts,queries.ts,ConversationRow.tsx,MessageBubble.tsx,ScamNotice.tsx,SharingSheet.tsx,queries.test.tsx,group-messages.ts,group-messages.test.ts}`
 - Modify: `app/(tabs)/lost-found.tsx` (section "Os meus encontrados" + nearby found reports segment), `app/(tabs)/profile.tsx` (`ActionRow` → `/chat`, `/profile/alert-zone`, `/notifications`)
 
 **Screens:**
+
 - **`/found/new`**: species chips, size chips, colours (max 4), sex chips, custody segmented (`WITH_ME` / `SEEN_ON_STREET`), photos (`usePhotoUploads([], FOUND_MAX_PHOTOS)`), `LocationPicker` (reuse from Task 10; default current location), `DateTimeField` (default now), note; submit via `useCreateFoundReport` (`submitOrQueue`, kind `found`); on success navigate to `/found/[id]` with `ImmediateMatches` shown on top (`matches.immediateTitle` with count, cards → `/alerts/[id]`; when none → `matches.immediateNone`). Queued → notice + back.
 - **`/found/[id]`**: photos, status badge, attributes, custody, found time, map (single marker; `approximateLocation` note for non-reporters), reporter actions: "Correspondências" → `/found/[id]/matches`, "Marcar como reunido", "Fechar"; non-reporter: "Contactar quem encontrou" → `chatApi.start({contextType:'FOUND_REPORT'})`; report (targetType FOUND_REPORT).
 - **`/chat`**: infinite conversation list (`ConversationRow`: counterpart avatar/name or `chat.deletedUser`, context title + thumb, last message preview, unread badge, relative time). `refetchInterval: 8_000` while focused (`useIsFocused` from `@react-navigation/native`).
@@ -671,10 +832,12 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 12: Mobile — map tab with clustering, alert zone, notifications inbox
 
 **Files:**
+
 - Rewrite: `app/(tabs)/map.tsx`; Create: `app/profile/alert-zone.tsx`, `app/notifications.tsx`, `src/features/map/{queries.ts,clusters.ts,clusters.test.ts,MapFilters.tsx,MapMarker.tsx,ClusterMarker.tsx,map-store.ts,bbox.ts,bbox.test.ts}`, `src/features/zone/{queries.ts,ZoneMap.tsx,RadiusChips.tsx,queries.test.tsx}`, `src/features/notifications/{keys.ts,queries.ts,NotificationRow.tsx,notification-text.ts,notification-text.test.ts,UnreadBell.tsx}`
 - Modify: `app/(tabs)/index.tsx` (header right: `UnreadBell` → `/notifications`; polls `unreadCount` every 60 s when signed in), `app/(tabs)/_layout.tsx` (nothing), `src/features/feed/use-location.ts` (no change; reuse)
 
 **Screens:**
+
 - **Map tab**: full-screen `MapView` (initial region: last known location via `useApproxLocation({silent:true})` else Portugal centre 39.5,−8.0 zoomed out); `MapFilters` overlay chips: types (ALERT/FOUND/SIGHTING toggles, default all) and species (all/DOG/CAT/OTHER); `useMapItems({bbox, species, types})` keyed by the rounded bbox of the current region (`bbox.ts`: `regionToBbox(region) → string` rounded to 3 decimals, debounced 400 ms on `onRegionChangeComplete`; disabled when the region spans > 2° → show `Notice` "aproxima o mapa"); clustering in `clusters.ts` with `supercluster` (`radius: 60, maxZoom: 16`): `buildIndex(items)`, `clustersFor(index, bbox, zoom)`; `ClusterMarker` (count pill, tap → animate zoom in), `MapMarker` (colour by type: alert = primary, found = success, sighting = muted; small thumb when available; `accessibilityLabel` = title + type) → tap opens a bottom card with title/time/type and a button to `/alerts/[id]` or `/found/[id]`; legend; `truncated` → `Notice`. Persist filters in `map-store.ts` (zustand, session only).
 - **`/profile/alert-zone`**: explanation (`zone.body`, `zone.privacyNote`), current zone or `zone.notSet`; `ZoneMap` (MapView with `Circle` of `radiusM`, draggable centre marker; "usar a minha localização" via `useApproxLocation` + `LocationCard` explanation); `RadiusChips` 1/2/5/10/20 km; enable `Switch`; save → `usePutZone` (invalidates `['zone']`); push section: state from `Notifications.getPermissionsAsync` → button `zone.pushAllow` with explanation `zone.pushExplain` before `requestPushPermission()` → then `registerForPush()`; `blocked` → `openSettings`.
 - **`/notifications`**: infinite list of `NotificationRow` (text via `notification-text.ts`: `notificationText(n, t)` maps `notifications.types.<type>` with payload interpolation; unread dot; relative time); tap → mark read (`useMarkRead([id])`) and `router.push(routeForNotification(n.payload & type))`; header action "Marcar tudo como lido". Pull to refresh.
@@ -688,11 +851,13 @@ Write the migration by hand in the Prisma style (see phase 2 migration): CreateE
 ### Task 13: Web — public alert page `/a/[slug]`
 
 **Files:**
+
 - Create: `apps/web/src/app/a/[slug]/page.tsx`, `apps/web/src/app/a/[slug]/opengraph-image.tsx`, `apps/web/src/app/a/[slug]/poster.pdf/route.ts`, `apps/web/src/app/api/alerts/[slug]/sightings/route.ts`, `apps/web/src/app/api/alerts/[slug]/have-it/route.ts`, `apps/web/src/components/{AlertMap.tsx,AlertMapClient.tsx,SightingForm.tsx,HaveItForm.tsx,ShareButtons.tsx,PhotoStrip.tsx,StatusBadge.tsx}`, `apps/web/src/lib/i18n.ts` (`t(key, vars)` over `ptPT` from `@patudos/shared/i18n`), `apps/web/src/lib/format.ts` (dates pt-PT Europe/Lisbon, euros), `apps/web/src/lib/api.ts` (+ `apiPost(path, body, { ip })` forwarding `X-Forwarded-For`), `apps/web/public/.gitkeep`, `apps/web/vitest.config.ts`, `apps/web/src/lib/format.test.ts`, `apps/web/src/lib/i18n.test.ts`
 - Modify: `apps/web/package.json` (`leaflet`, `react-leaflet`, `-D @types/leaflet vitest`, `test` script), `apps/web/next.config.ts` (`images.remotePatterns` for `S3_PUBLIC_HOSTS` env or `unoptimized: true` — pick `unoptimized` plain `<img>` to keep MinIO simple, document why), `apps/web/.env.example` (`IP_FORWARD_ENABLED`, optional `NEXT_PUBLIC_OSM_TILES` default `https://tile.openstreetmap.org/{z}/{x}/{y}.png`), `apps/web/src/app/globals.css` (page styles, Leaflet CSS import via `import 'leaflet/dist/leaflet.css'` in the client component)
 - Do **not** edit `packages/shared` in this task (parallel-safe); missing copy goes in `apps/web/src/lib/copy.ts`.
 
 **Behaviour:**
+
 - `page.tsx` (server component, `dynamic = 'force-dynamic'`): `apiGet('/v1/public/alerts/<slug>', publicAlertSchema)`; 404 → `notFound()`. Layout: status banner ("DESAPARECIDO" red / "ENCONTRADO" green when FOUND), animal name + species/breed/size/colours/sex, `PhotoStrip` (large variant `<img>`s with alt), last seen date (`format.ts`), description, reward, `AlertMap` (dynamic import `ssr:false` of `AlertMapClient`: Leaflet map with OSM tiles + attribution, last-seen marker, approximate sighting circles (300 m) with tooltips), two collapsible forms `SightingForm` ("Vi este animal": date-time input default now, map click to set pin or "usar a minha localização" (browser geolocation), note, hidden honeypot `website` input with `tabindex=-1 autocomplete=off` and CSS `position:absolute; left:-10000px`; POSTs to `/api/alerts/[slug]/sightings`; success/rate-limited/error messages) and `HaveItForm` ("Tenho este animal": note required, optional phone, optional location; POST `/api/alerts/[slug]/have-it`), `ShareButtons` (WhatsApp `https://wa.me/?text=<encoded text + url>`, Facebook `https://www.facebook.com/sharer/sharer.php?u=`, copy link, poster link `/a/<slug>/poster.pdf`). Hidden forms for FOUND alerts (show "Já foi encontrado 🎉").
 - Route handlers: parse JSON, validate with shared zod (`createSightingBodySchema.extend({ website: z.string().optional() })` / have-it schema defined in `lib/api.ts`), forward to the API with `X-Forwarded-For: <request ip>` (`request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip')`; when absent, omit the header), map API status codes through (201/204/422/429), never expose `API_URL`.
 - `poster.pdf/route.ts`: streams `GET /v1/public/alerts/:slug/poster.pdf` with the same headers.
