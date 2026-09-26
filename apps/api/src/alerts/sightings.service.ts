@@ -7,6 +7,7 @@ import {
 } from '@patudos/shared';
 import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { fuzzLatLng } from '../common/geo.js';
 import {
   cursorOrderBy,
@@ -32,6 +33,9 @@ import {
   type SightingRow,
   toSightingDto,
 } from './sighting.mapper.js';
+
+/** Most sightings `order=seenAt` (the trail, unpaginated) returns: the oldest ones. */
+export const SIGHTING_TRAIL_MAX = 500;
 
 export interface CreateSightingOptions {
   kind: SightingKind;
@@ -69,6 +73,13 @@ export class SightingsService {
     dto: CreateSightingDto,
     opts: CreateSightingOptions,
   ): Promise<{ sighting: SightingDto; created: boolean }> {
+    // Replays first: an outbox retry after the alert was resolved still gets its sighting.
+    const idemKey = opts.idemKey ?? null;
+    if (idemKey) {
+      const existing = await this.findByRequestId(alertId, reporterId, idemKey);
+      if (existing) return { sighting: existing, created: false };
+    }
+
     const alert = await this.alerts.assertActiveVisible(alertId, reporterId);
     if (reporterId && alert.ownerId === reporterId) {
       throw new AppError(
@@ -76,12 +87,6 @@ export class SightingsService {
         HttpStatus.UNPROCESSABLE_ENTITY,
         'You cannot report a sighting on your own alert',
       );
-    }
-
-    const idemKey = opts.idemKey ?? null;
-    if (idemKey) {
-      const existing = await this.findByRequestId(alertId, reporterId, idemKey);
-      if (existing) return { sighting: existing, created: false };
     }
     if (dto.photoId) await this.checkPhoto(reporterId, dto.photoId);
 
@@ -109,7 +114,7 @@ export class SightingsService {
         return row.id;
       });
     } catch (err) {
-      if (idemKey && isUniqueViolation(err)) {
+      if (idemKey && uniqueViolation(err)?.includes('clientRequestId')) {
         const existing = await this.findByRequestId(
           alertId,
           reporterId,
@@ -137,7 +142,8 @@ export class SightingsService {
 
   /**
    * Sightings of an alert the viewer may see. `order=createdAt`: newest first, cursor
-   * paginated. `order=seenAt`: every sighting oldest first (the owner's trail), one page.
+   * paginated. `order=seenAt`: oldest first (the owner's trail), one page of at most
+   * SIGHTING_TRAIL_MAX.
    * Only the alert owner gets exact points and contact phones.
    */
   async list(
@@ -159,6 +165,7 @@ export class SightingsService {
       const rows = await this.prisma.sighting.findMany({
         where,
         orderBy: [{ seenAt: 'asc' }, { id: 'asc' }],
+        take: SIGHTING_TRAIL_MAX,
         include: this.include,
       });
       return { items: await this.toDtos(rows, isOwner), nextCursor: null };
@@ -203,13 +210,20 @@ export class SightingsService {
     });
   }
 
+  /**
+   * The sighting a key already created. Signed-in reporters: keyed like the unique index
+   * (reporterId, clientRequestId), whatever alert is in the URL. Anonymous ones have no
+   * unique index (NULL reporter), so the lookup stays scoped to the alert.
+   */
   private async findByRequestId(
     alertId: string,
     reporterId: string | null,
     clientRequestId: string,
   ): Promise<SightingDto | null> {
     const row = await this.prisma.sighting.findFirst({
-      where: { alertId, reporterId, clientRequestId },
+      where: reporterId
+        ? { reporterId, clientRequestId }
+        : { alertId, reporterId: null, clientRequestId },
       include: this.include,
     });
     if (!row) return null;
@@ -237,10 +251,4 @@ export class SightingsService {
       );
     }
   }
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
-  );
 }

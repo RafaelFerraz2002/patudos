@@ -443,6 +443,9 @@ enum DevicePlatform {
   ios
 }
 
+/// Partial unique index "LostAlert_one_active_per_animal" (animalId) WHERE status = 'ACTIVE'
+/// lives only in migration SQL (20260926190000_phase3_active_alert_unique): Prisma cannot model
+/// partial indexes. AlertsService maps its P2002 to 422 ALERT_ALREADY_ACTIVE.
 model LostAlert {
   id               String                                @id @default(uuid()) @db.Uuid
   animalId         String                                @db.Uuid

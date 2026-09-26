@@ -10,6 +10,7 @@ import {
 import { isUUID } from 'class-validator';
 import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { metresToKm1 } from '../common/geo.js';
 import {
   cursorOrderBy,
@@ -91,10 +92,27 @@ function parseLastSeenAt(iso: string): Date {
   return date;
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+function alreadyActive(alertId?: string): AppError {
+  return new AppError(
+    ALERT_ERROR_CODES.ALERT_ALREADY_ACTIVE,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'This animal already has an active alert',
+    alertId ? { alertId } : undefined,
   );
+}
+
+/** Which unique index of LostAlert a P2002 hit (null: not a unique violation / another one). */
+function alertUniqueTarget(
+  err: unknown,
+): 'slug' | 'activePerAnimal' | 'clientRequestId' | null {
+  const constraint = uniqueViolation(err);
+  if (!constraint) return null;
+  // Partial index added in migration 20260926190000_phase3_active_alert_unique.
+  if (constraint.includes('LostAlert_one_active_per_animal'))
+    return 'activePerAnimal';
+  if (constraint.includes('publicSlug')) return 'slug';
+  if (constraint.includes('clientRequestId')) return 'clientRequestId';
+  return null;
 }
 
 @Injectable()
@@ -307,14 +325,8 @@ export class AlertsService {
             where: { animalId: animal.id, status: 'ACTIVE' },
             select: { id: true },
           });
-          if (active) {
-            throw new AppError(
-              ALERT_ERROR_CODES.ALERT_ALREADY_ACTIVE,
-              HttpStatus.UNPROCESSABLE_ENTITY,
-              'This animal already has an active alert',
-              { alertId: active.id },
-            );
-          }
+          // Friendly pre-check; the partial unique index settles concurrent requests.
+          if (active) throw alreadyActive(active.id);
           const row = await tx.lostAlert.create({
             data: {
               animalId: animal.id,
@@ -342,7 +354,7 @@ export class AlertsService {
       );
     } catch (err) {
       // Two concurrent requests with the same key: the loser returns the winner's alert.
-      if (idemKey && isUniqueViolation(err)) {
+      if (idemKey && alertUniqueTarget(err) === 'clientRequestId') {
         const existing = await this.findByRequestId(ownerId, idemKey);
         if (existing) return { alert: existing, created: false };
       }
@@ -500,7 +512,11 @@ export class AlertsService {
     if (count === 0) throw alertNotActive();
   }
 
-  /** Retries once with a fresh slug when the generated one collides (P2002). */
+  /**
+   * Runs `insert` with a fresh slug, retrying once when the slug collides. A concurrent
+   * ACTIVE alert for the same animal (partial unique index) becomes 422 ALERT_ALREADY_ACTIVE;
+   * any other error (e.g. a clientRequestId collision) is rethrown for the caller.
+   */
   private async insertWithSlugRetry(
     animalName: string,
     insert: (slug: string) => Promise<string>,
@@ -509,7 +525,9 @@ export class AlertsService {
       try {
         return await insert(makeAlertSlug(animalName));
       } catch (err) {
-        if (attempt < SLUG_ATTEMPTS && isUniqueViolation(err)) continue;
+        const target = alertUniqueTarget(err);
+        if (target === 'slug' && attempt < SLUG_ATTEMPTS) continue;
+        if (target === 'activePerAnimal') throw alreadyActive();
         throw err;
       }
     }

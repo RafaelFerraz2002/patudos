@@ -13,6 +13,7 @@ import request from 'supertest';
 import { flushBackgroundJobs } from '../src/common/after-response.js';
 import { haversineM, type LatLng } from '../src/common/geo.js';
 import { AlertsGeoRepository } from '../src/alerts/alerts.geo.repository.js';
+import { SIGHTING_TRAIL_MAX } from '../src/alerts/sightings.service.js';
 import {
   MATCHING_HOOK,
   type MatchingHook,
@@ -193,6 +194,52 @@ describe('alerts & sightings (e2e)', () => {
         })
         .expect(422);
       expect(res.body.code).toBe('ALERT_ALREADY_ACTIVE');
+    });
+
+    it('two concurrent POSTs for the same animal without keys: one 201, one 422, one ACTIVE row', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const post = () =>
+        http().post('/v1/alerts').set(owner.auth).send({
+          animalId: animal.id,
+          lastSeenAt: minutesAgo(),
+          lastSeenLocation: PORTO,
+        });
+      const results = await Promise.all([post(), post()]);
+      const statuses = results.map((r) => r.status).sort();
+      expect(statuses).toEqual([201, 422]);
+      expect(results.find((r) => r.status === 422)!.body.code).toBe(
+        'ALERT_ALREADY_ACTIVE',
+      );
+      expect(
+        await prisma.lostAlert.count({
+          where: { animalId: animal.id, status: 'ACTIVE' },
+        }),
+      ).toBe(1);
+    });
+
+    it('the database itself refuses a second ACTIVE alert for an animal (partial unique index)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const row = {
+        animalId: animal.id,
+        ownerId: owner.user.id,
+        lastSeenAt: new Date(),
+        snapshot: {},
+      };
+      await expect(
+        prisma.lostAlert.create({
+          data: { ...row, publicSlug: `dup-${randomUUID()}` },
+        }),
+      ).rejects.toMatchObject({ code: 'P2002' });
+      // Resolved alerts do not count.
+      await http()
+        .post(`/v1/alerts/${alert.id}/cancel`)
+        .set(owner.auth)
+        .expect(200);
+      await prisma.lostAlert.create({
+        data: { ...row, publicSlug: `ok-${randomUUID()}`, status: 'FOUND' },
+      });
+      await createTestAlert(app, owner.auth, animal.id);
     });
 
     it('answers 404 ANIMAL_NOT_FOUND for someone else’s animal', async () => {
@@ -830,6 +877,62 @@ describe('alerts & sightings (e2e)', () => {
       ).toBe(1);
     });
 
+    it('a key reused on another alert returns the original sighting (200), not a 500', async () => {
+      const a = await ownerWithAnimal();
+      const alertA = await createTestAlert(app, a.owner.auth, a.animal.id);
+      const b = await ownerWithAnimal();
+      const alertB = await createTestAlert(app, b.owner.auth, b.animal.id);
+      const witness = await registerUser(app);
+      const key = randomUUID();
+      const body = { seenAt: minutesAgo(5), location: PORTO };
+      const first = await http()
+        .post(`/v1/alerts/${alertA.id}/sightings`)
+        .set(witness.auth)
+        .set('Idempotency-Key', key)
+        .send(body)
+        .expect(201);
+      const reused = await http()
+        .post(`/v1/alerts/${alertB.id}/sightings`)
+        .set(witness.auth)
+        .set('Idempotency-Key', key)
+        .send(body)
+        .expect(200);
+      expect(reused.body).toMatchObject({
+        id: first.body.id,
+        alertId: alertA.id,
+      });
+      expect(
+        await prisma.sighting.count({ where: { alertId: alertB.id } }),
+      ).toBe(0);
+    });
+
+    it('an outbox replay after the alert was resolved still returns the original sighting (200)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const witness = await registerUser(app);
+      const key = randomUUID();
+      const send = () =>
+        http()
+          .post(`/v1/alerts/${alert.id}/sightings`)
+          .set(witness.auth)
+          .set('Idempotency-Key', key)
+          .send({ seenAt: minutesAgo(5), location: PORTO });
+      const first = await send().expect(201);
+      await http()
+        .post(`/v1/alerts/${alert.id}/found`)
+        .set(owner.auth)
+        .send({})
+        .expect(200);
+      const replay = await send().expect(200);
+      expect(replay.body.id).toBe(first.body.id);
+      // Without the key the resolved alert still refuses new sightings.
+      await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(witness.auth)
+        .send({ seenAt: minutesAgo(5), location: PORTO })
+        .expect(422);
+    });
+
     it('404 when blocked either way, 422 on a resolved alert, 404 on an unknown alert', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);
@@ -930,6 +1033,34 @@ describe('alerts & sightings (e2e)', () => {
       await http()
         .get(`/v1/alerts/${alert.id}/sightings?order=distance`)
         .expect(422);
+    });
+    it('order=seenAt returns at most SIGHTING_TRAIL_MAX sightings, the oldest ones', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const total = SIGHTING_TRAIL_MAX + 1;
+      // Bulk fixture straight in SQL (points included); i minutes ago → i = total is the oldest.
+      await prisma.$executeRaw`
+        INSERT INTO "Sighting" (id, "alertId", kind, "seenAt", location, "publicLocation")
+        SELECT gen_random_uuid(), ${alert.id}::uuid, 'SEEN',
+               (now() AT TIME ZONE 'UTC') - make_interval(mins => i),
+               ST_SetSRID(ST_MakePoint(-8.6291, 41.1579), 4326)::geography,
+               ST_SetSRID(ST_MakePoint(-8.6300, 41.1590), 4326)::geography
+        FROM generate_series(1, ${total}::int) AS i`;
+      const trail = sightingPageSchema.parse(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/sightings?order=seenAt`)
+            .set(owner.auth)
+            .expect(200)
+        ).body,
+      );
+      expect(trail.items).toHaveLength(SIGHTING_TRAIL_MAX);
+      expect(trail.nextCursor).toBeNull();
+      const times = trail.items.map((i) => Date.parse(i.seenAt));
+      expect(times).toEqual([...times].sort((x, y) => x - y));
+      // The newest one (1 minute ago) is the one left out.
+      const newest = Math.max(...times);
+      expect(Date.now() - newest).toBeGreaterThan(90_000);
     });
   });
 

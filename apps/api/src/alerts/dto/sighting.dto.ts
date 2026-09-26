@@ -104,7 +104,7 @@ export class SightingsQueryDto extends CursorQueryDto {
     enum: SIGHTING_ORDERS,
     default: 'createdAt',
     description:
-      'createdAt: newest first, paginated. seenAt: every sighting oldest first (trail), nextCursor always null',
+      'createdAt: newest first, paginated. seenAt: oldest first (trail), at most 500, nextCursor always null',
   })
   @IsOptional()
   @IsIn(SIGHTING_ORDERS)
