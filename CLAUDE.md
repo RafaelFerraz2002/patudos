@@ -61,12 +61,13 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - Erros: lançar `AppError(code, status, message, details?)`; o filtro global devolve `{ statusCode, code, message, details? }`. Validação → 422 `VALIDATION_ERROR` com `details: [{ field, constraints }]`.
   - Todas as listas com paginação por cursor `(createdAt DESC, id DESC)` — usar `common/pagination/cursor.ts` (`CursorQueryDto`, `cursorWhere`, `toPage`); tabelas com chave composta (Follow, Block) escrevem o keyset à mão com a segunda coluna.
   - Regras de visibilidade de publicações só em `posts/post-visibility.ts`; utilizadores bloqueados via `BlocksService.hiddenUserIds(viewerId)`.
-  - Rate limits por rota: helpers `AuthThrottle()`, `PostsThrottle()`, … leem `THROTTLE_*_LIMIT` do ambiente na definição da classe; nos e2e estão a 100000 (`test/e2e-env.ts`).
+  - Rate limits por rota: helpers `AuthThrottle()`, `PostsThrottle()`, … leem `THROTTLE_*_LIMIT` do ambiente na definição da classe; nos e2e estão a 100000 (`test/e2e-env.ts`). O `AppThrottlerGuard` (`common/app-throttler.guard.ts`, registado depois do `JwtAuthGuard`) conta por utilizador (autenticado) ou por IP (anónimo).
   - Módulos da Fase 3: `notifications` (dispositivos, zona de alerta, inbox, push por proximidade; `@Global`), `alerts` (alertas + avistamentos), `found`, `matching`, `chat`, `map`, `public` (endpoints anónimos da web), `pdf` (cartaz).
   - Criações dos fluxos de emergência aceitam `Idempotency-Key`: `@IdempotencyKey()` + `@ApiIdempotencyKey()` (`common/idempotency.ts`) → `clientRequestId`; um replay devolve o recurso original (200).
   - Trabalho depois da resposta (push, correspondências): `afterResponse(label, fn)` (`common/after-response.ts`, `setImmediate` + log de erros). Nos e2e, `await flushBackgroundJobs()` antes de verificar os efeitos.
   - Pontos públicos: `fuzzDeterministic` para a zona de alerta, `fuzzLatLng` na escrita de avistamentos/encontrados (`location` + `publicLocation`); nunca aplicar desvio na leitura.
-  - IP do cliente: `clientIp(req)` + `hashIp` (`common/client-ip.ts`). `TRUST_PROXY=true` só atrás de um proxy que reescreva `X-Forwarded-For` (o compose liga-o porque a web reencaminha o IP); senão o cabeçalho é falsificável.
+  - IP do cliente: `clientIp(req, secret)` / `resolveClientIp` (`common/proxy-ip.ts`) + `hashIp`. O `X-Forwarded-For` só é aceite quando o pedido traz `X-Patudos-Proxy-Secret` igual a `PROXY_SHARED_SECRET` (a web); sem isso conta o endereço do socket, por isso o cabeçalho não é falsificável por quem chega diretamente à porta da API.
+  - Segredos obrigatórios com `NODE_ENV=production`: `GEO_FUZZ_SECRET` e `IP_HASH_SECRET` (fora de produção caem para `JWT_ACCESS_SECRET`); o compose passa defaults de dev.
   - Prefixo global `/v1` (exceto `/health` e `/docs`). Testes e2e arrancam a app com `configureApp()` (`src/app.setup.ts`), igual ao `main.ts`.
 - **Mobile**
   - Server state só em TanStack Query; Zustand só para sessão, outbox offline e preferências.
@@ -76,10 +77,10 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - Localização pedida só quando é precisa, com explicação em pt-PT antes do pedido do sistema.
   - Dependências Expo adicionam-se com `pnpm --filter mobile exec expo install <pkg>` (versões alinhadas com o SDK).
   - Outbox offline (`src/offline`): criações de emergência passam por `submitOrQueue` — sem rede a entrada vai para a fila (Zustand persistido em AsyncStorage, fotos copiadas para `Paths.document/outbox`) e o `OutboxBootstrap` envia-a quando volta a rede ou a app, com o id da entrada como `Idempotency-Key`. Ao terminar sessão usar `clearOutbox()` (apaga também as fotos).
-  - Push em `src/notifications` (`PushBootstrap`, `routeForNotification` para os toques); nunca pedir a permissão sem explicação prévia (ecrã da zona de alerta).
+  - Push em `src/notifications` (`PushBootstrap`, `routeForNotification` para os toques — o `MATCH` usa `side` para abrir as correspondências do alerta ou do encontrado); nunca pedir a permissão sem explicação prévia (ecrã da zona de alerta). O token registado vive em `push-token.ts` e o `signOut` da sessão envia-o no `POST /auth/logout` (também na saída forçada quando o refresh é rejeitado).
   - `focusManager` do TanStack Query ligado ao `AppState` (`src/api/focus-manager.ts`): os `refetchInterval` (chat 4 s/8 s, inbox 60 s) param em segundo plano.
 - **Web**
-  - O browser nunca fala com a API: server components + route handlers com `API_URL`. Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`) validam com zod e reencaminham para `/v1/public/*` com o IP em `X-Forwarded-For` (`IP_FORWARD_ENABLED=false` desliga-o quando não há proxy à frente).
+  - O browser nunca fala com a API: server components + route handlers com `API_URL`. Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`) validam com zod e reencaminham para `/v1/public/*`. Todas as chamadas à API (página, metadados, imagem OG, cartaz, formulários) levam o IP do visitante em `X-Forwarded-For` + `X-Patudos-Proxy-Secret` (`apiGet`/`apiPost`/`proxyHeaders` em `src/lib/api.ts`), com `PROXY_SHARED_SECRET` igual ao da API; `IP_FORWARD_ENABLED=false` deixa de ler o IP dos cabeçalhos de entrada quando não há proxy à frente da web.
   - Textos só da web em `src/lib/copy.ts` (pt-PT); o resto vem do i18n partilhado (`t('errors.X')`, não `common.errors.X` — o dicionário espalha `common`).
   - `agentRules: false` no `next.config.ts` impede o `next dev` de escrever `AGENTS.md`/`CLAUDE.md` em `apps/web`.
 - **Imagens**: nunca servir originais. Upload para bucket privado `incoming` → sharp remove EXIF/GPS e gera variantes WebP no bucket `public` → original apagado.
@@ -90,7 +91,7 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - Monólito modular, sem filas/microserviços; push e correspondências correm em-processo depois da resposta.
 - Refresh tokens opacos rotativos com deteção de reutilização (revoga a família).
 - Zona de alerta com desvio determinístico ~200 m + grelha (um desvio aleatório por gravação pode ser anulado pela média).
-- Local do “encontrei” aproximado em público; exato só para o dono com correspondência.
+- Local do “encontrei” aproximado em público; exato só para o dono de um alerta ATIVO com correspondência, depois de quem encontrou responder no chat.
 - Chat por REST + polling + push (sem WebSockets no MVP).
 - Recuperação de password com código de 6 dígitos por email (Mailpit em local).
 - PDFs (cartaz, chapa QR) com pdfkit + qrcode na API, sem browser headless.
@@ -105,5 +106,5 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - i18n dividido por domínio (`packages/shared/src/i18n/<locale>/{common,auth,animals,social,moderation,lost-found,chat,notifications}.ts`); um teste garante que `en` tem exatamente as chaves de `pt-PT`.
 - Mobile: `expo-file-system`/`expo-image-manipulator` usam a API nova do SDK 57 (`File`, `ImageManipulator.manipulate`); RNTL 14 tem `render`/`renderHook` assíncronos.
 - Feeds no mobile: `useInfiniteQuery` com `nextCursor`; todas as listas de posts vivem sob a chave `['feed', …]` para os updates otimistas (`features/feed/like-cache.ts`) chegarem a todas as páginas.
-- Fase 3 (detalhe em PLAN.md §8, 20–30): zona de alerta com desvio determinístico + grelha 100 m; avistamentos e encontrados guardam o par exato/público (desvio na escrita); `Idempotency-Key` → `clientRequestId` único por utilizador, replay devolve o original; correspondência com vários fornecedores (`MATCH_STRATEGIES`), `runForFound` síncrono e `runForAlert` depois da resposta; “Tenho este animal” (`HAVE_IT`) privado ao dono do alerta; partilha de contactos no chat simétrica e por conversa; mapa limitado a 2°×2° e 500 itens; um só alerta ativo por animal (índice único parcial).
+- Fase 3 (detalhe em PLAN.md §8, 20–33): zona de alerta com desvio determinístico + grelha 100 m; avistamentos e encontrados guardam o par exato/público (desvio na escrita); `Idempotency-Key` → `clientRequestId` único por utilizador, replay devolve o original; correspondência com vários fornecedores (`MATCH_STRATEGIES`), `runForFound` síncrono e `runForAlert` depois da resposta; “Tenho este animal” (`HAVE_IT`) privado ao dono do alerta; partilha de contactos no chat simétrica e por conversa; mapa limitado a 2°×2° e 500 itens (alertas ATIVOS sempre, `since` só para encontrados e avistamentos); um só alerta ativo por animal (índice único parcial); `X-Forwarded-For` só com `PROXY_SHARED_SECRET` (decisão 31).
 - Língua da app: o `locale` guardado no servidor manda; é persistido em SecureStore e lido de forma síncrona no `initI18n` para o primeiro render já sair certo. Mudanças em runtime (`i18n.changeLanguage`) só acontecem no efeito do `app/_layout.tsx`, adiadas com `InteractionManager` — chamá-lo a meio de uma navegação provoca um aviso de state update no `ContextNavigator` do expo-router.
