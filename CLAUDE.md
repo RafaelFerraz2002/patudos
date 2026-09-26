@@ -8,7 +8,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 - Monorepo pnpm 10 workspaces (`node-linker=hoisted`, por causa do Metro) + Turborepo
 - `apps/api` NestJS 12 (ESM) + Prisma 7 (`@prisma/adapter-pg`) + PostgreSQL 16 (PostGIS + pgvector), class-validator, Swagger em `/docs`
 - `apps/mobile` Expo SDK 57 (dev build com FCM, não Expo Go) + Expo Router, TanStack Query, Zustand, react-native-maps
-- `apps/web` Next.js 16 (App Router, `output: standalone`), só páginas públicas `/a/[slug]`, `/p/[slug]`, `/q/[token]`
+- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]`, `/p/[slug]`, `/q/[token]`
 - `packages/shared` schemas zod, enums, i18n (pt-PT/en), lógica pura de correspondência — compilado para `dist/` (turbo trata da ordem)
 - `packages/config` eslint flat config (ESLint 9), tsconfig base
 - TypeScript 6.0 em todo o repositório
@@ -23,6 +23,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 | `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)         |
 | `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                           |
 | `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)  |
+| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`)               |
 | `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                           |
 | `pnpm format` · `pnpm format:check`    | Prettier                                                                          |
 | `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                            |
@@ -37,6 +38,11 @@ Contas de seed: `ana.silva@patudos.dev` (ADMIN), `rui.costa@`, `joana.pereira@`,
 Notas do emulador: nunca arrancar o Metro com `CI=1` (desliga o watch mode e as alterações não chegam à app); no AVD Pixel 9 Pro XL o Gboard mostra um cartão "Try out your stylus" que intercepta o `adb shell input text` — fechá-lo e correr `adb shell settings put secure stylus_handwriting_enabled 0`; a imagem de produção do AVD não permite mudar o locale do sistema por adb — muda-se a língua em "Editar perfil"; o fornecedor de localização da Google no emulador ignora `adb emu geo fix` e devolve Mountain View — para testar "Perto de ti" define a localização em Extended Controls → Location (Porto: 41.1579, -8.6291). O aviso "Can't perform a React state update on a component that hasn't mounted yet" no `ContextNavigator` só aparece quando a app é aberta pelo deep link do dev client (`useLinking.native.js`); abrir a partir da lista do dev launcher não o dispara.
 
 **e2e**: `pnpm test:e2e` recria o schema da BD de teste; para correr um só ficheiro sem apagar a BD: `cd apps/api && E2E_KEEP_DB=1 pnpm exec vitest run --config vitest.e2e.config.ts test/<ficheiro>.e2e-spec.ts`.
+
+**Dev build depois da Fase 3**: é obrigatório recompilar a app nativa (`pnpm --filter mobile android`) — entraram módulos nativos novos (react-native-maps, expo-notifications, netinfo, async-storage, datetimepicker, expo-device, expo-crypto); um dev build anterior não tem esses módulos e falha ao abrir os ecrãs que os usam.
+**Push**: precisa de `EXPO_PROJECT_ID` em `apps/mobile/.env` e de `apps/mobile/google-services.json` (fora do git); sem eles a push fica desligada em silêncio (um `console.warn`) e as notificações continuam a aparecer no inbox. Na API, `PUSH_ENABLED=false` guarda as notificações sem chamar a Expo.
+**Rotas tipadas** (`typedRoutes`): o `pnpm --filter mobile typecheck` depende de `apps/mobile/.expo/types/router.d.ts` (gerado, fora do git); arrancar o Metro (`pnpm --filter mobile dev`) regenera-o — depois de criar ecrãs novos, arrancá-lo uma vez antes do typecheck.
+**Web local**: com `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` (emulador) as fotos da página `/a/[slug]` e a imagem OG ficam partidas no browser do desktop — para testar a web usar `localhost:9000`. As pré-visualizações OG no WhatsApp/Facebook precisam de um túnel (ngrok/cloudflared).
 
 URLs locais: API `http://localhost:3000` (emulador Android: `http://10.0.2.2:3000`), Swagger `/docs`,
 web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / patudos-dev), Mailpit `http://localhost:8025`.
@@ -56,7 +62,11 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - Todas as listas com paginação por cursor `(createdAt DESC, id DESC)` — usar `common/pagination/cursor.ts` (`CursorQueryDto`, `cursorWhere`, `toPage`); tabelas com chave composta (Follow, Block) escrevem o keyset à mão com a segunda coluna.
   - Regras de visibilidade de publicações só em `posts/post-visibility.ts`; utilizadores bloqueados via `BlocksService.hiddenUserIds(viewerId)`.
   - Rate limits por rota: helpers `AuthThrottle()`, `PostsThrottle()`, … leem `THROTTLE_*_LIMIT` do ambiente na definição da classe; nos e2e estão a 100000 (`test/e2e-env.ts`).
-  - Criações dos fluxos de emergência aceitam `Idempotency-Key`.
+  - Módulos da Fase 3: `notifications` (dispositivos, zona de alerta, inbox, push por proximidade; `@Global`), `alerts` (alertas + avistamentos), `found`, `matching`, `chat`, `map`, `public` (endpoints anónimos da web), `pdf` (cartaz).
+  - Criações dos fluxos de emergência aceitam `Idempotency-Key`: `@IdempotencyKey()` + `@ApiIdempotencyKey()` (`common/idempotency.ts`) → `clientRequestId`; um replay devolve o recurso original (200).
+  - Trabalho depois da resposta (push, correspondências): `afterResponse(label, fn)` (`common/after-response.ts`, `setImmediate` + log de erros). Nos e2e, `await flushBackgroundJobs()` antes de verificar os efeitos.
+  - Pontos públicos: `fuzzDeterministic` para a zona de alerta, `fuzzLatLng` na escrita de avistamentos/encontrados (`location` + `publicLocation`); nunca aplicar desvio na leitura.
+  - IP do cliente: `clientIp(req)` + `hashIp` (`common/client-ip.ts`). `TRUST_PROXY=true` só atrás de um proxy que reescreva `X-Forwarded-For` (o compose liga-o porque a web reencaminha o IP); senão o cabeçalho é falsificável.
   - Prefixo global `/v1` (exceto `/health` e `/docs`). Testes e2e arrancam a app com `configureApp()` (`src/app.setup.ts`), igual ao `main.ts`.
 - **Mobile**
   - Server state só em TanStack Query; Zustand só para sessão, outbox offline e preferências.
@@ -65,6 +75,13 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - Todos os ecrãs com estados vazio, de carregamento e de erro (`StateView`).
   - Localização pedida só quando é precisa, com explicação em pt-PT antes do pedido do sistema.
   - Dependências Expo adicionam-se com `pnpm --filter mobile exec expo install <pkg>` (versões alinhadas com o SDK).
+  - Outbox offline (`src/offline`): criações de emergência passam por `submitOrQueue` — sem rede a entrada vai para a fila (Zustand persistido em AsyncStorage, fotos copiadas para `Paths.document/outbox`) e o `OutboxBootstrap` envia-a quando volta a rede ou a app, com o id da entrada como `Idempotency-Key`. Ao terminar sessão usar `clearOutbox()` (apaga também as fotos).
+  - Push em `src/notifications` (`PushBootstrap`, `routeForNotification` para os toques); nunca pedir a permissão sem explicação prévia (ecrã da zona de alerta).
+  - `focusManager` do TanStack Query ligado ao `AppState` (`src/api/focus-manager.ts`): os `refetchInterval` (chat 4 s/8 s, inbox 60 s) param em segundo plano.
+- **Web**
+  - O browser nunca fala com a API: server components + route handlers com `API_URL`. Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`) validam com zod e reencaminham para `/v1/public/*` com o IP em `X-Forwarded-For` (`IP_FORWARD_ENABLED=false` desliga-o quando não há proxy à frente).
+  - Textos só da web em `src/lib/copy.ts` (pt-PT); o resto vem do i18n partilhado (`t('errors.X')`, não `common.errors.X` — o dicionário espalha `common`).
+  - `agentRules: false` no `next.config.ts` impede o `next dev` de escrever `AGENTS.md`/`CLAUDE.md` em `apps/web`.
 - **Imagens**: nunca servir originais. Upload para bucket privado `incoming` → sharp remove EXIF/GPS e gera variantes WebP no bucket `public` → original apagado.
 - **Segredos**: nunca no repositório. Cada app tem `.env.example` com placeholders e um comentário por variável. `google-services.json` e chaves Google Maps ficam fora do git.
 
@@ -85,7 +102,8 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - BD de teste: `DROP SCHEMA` + `migrate deploy` no `globalSetup` do Vitest (o `prisma migrate reset` recusa correr a partir de agentes de IA).
 - Seed compilado com `tsc` (não `tsx`): o esbuild não emite metadados de decorators, o Nest DI falha.
 - Fotos: `Photo.variants` guarda chaves relativas ao bucket público; os URLs são construídos com `S3_PUBLIC_ENDPOINT` no momento da resposta (`media/photo.mapper.ts`).
-- i18n dividido por domínio (`packages/shared/src/i18n/<locale>/{common,auth,animals}.ts`); um teste garante que `en` tem exatamente as chaves de `pt-PT`.
+- i18n dividido por domínio (`packages/shared/src/i18n/<locale>/{common,auth,animals,social,moderation,lost-found,chat,notifications}.ts`); um teste garante que `en` tem exatamente as chaves de `pt-PT`.
 - Mobile: `expo-file-system`/`expo-image-manipulator` usam a API nova do SDK 57 (`File`, `ImageManipulator.manipulate`); RNTL 14 tem `render`/`renderHook` assíncronos.
 - Feeds no mobile: `useInfiniteQuery` com `nextCursor`; todas as listas de posts vivem sob a chave `['feed', …]` para os updates otimistas (`features/feed/like-cache.ts`) chegarem a todas as páginas.
+- Fase 3 (detalhe em PLAN.md §8, 20–30): zona de alerta com desvio determinístico + grelha 100 m; avistamentos e encontrados guardam o par exato/público (desvio na escrita); `Idempotency-Key` → `clientRequestId` único por utilizador, replay devolve o original; correspondência com vários fornecedores (`MATCH_STRATEGIES`), `runForFound` síncrono e `runForAlert` depois da resposta; “Tenho este animal” (`HAVE_IT`) privado ao dono do alerta; partilha de contactos no chat simétrica e por conversa; mapa limitado a 2°×2° e 500 itens; um só alerta ativo por animal (índice único parcial).
 - Língua da app: o `locale` guardado no servidor manda; é persistido em SecureStore e lido de forma síncrona no `initI18n` para o primeiro render já sair certo. Mudanças em runtime (`i18n.changeLanguage`) só acontecem no efeito do `app/_layout.tsx`, adiadas com `InteractionManager` — chamá-lo a meio de uma navegação provoca um aviso de state update no `ContextNavigator` do expo-router.

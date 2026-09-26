@@ -19,7 +19,7 @@ patudos/
 ```
 
 - **API = monólito modular NestJS**: módulos `auth`, `users`, `media`, `animals`, `social`, `moderation`,
-  `alerts`, `found`, `matching`, `map`, `chat`, `notifications`, `public`, `qr`. Uma instância, um processo.
+  `alerts`, `found`, `matching`, `map`, `chat`, `notifications`, `public`, `pdf`, `qr` (Fase 4). Uma instância, um processo.
 - **Sem filas.** Tarefas “depois da resposta” (push, cálculo de correspondências) correm em-processo
   (`setImmediate` + try/catch + log). Aceita-se perder uma push se o processo cair nesse instante; fica
   registado como risco e é o primeiro sítio onde entra uma fila (pg-boss) se for preciso.
@@ -35,8 +35,11 @@ patudos/
 - **Auth**: argon2id; access JWT 15 min; refresh token opaco (32 bytes, guardado com hash) rotativo com
   `familyId` → reutilização de um refresh já usado revoga a família toda. Mobile guarda em `expo-secure-store`.
   Google/Apple: tabela `AuthIdentity(provider, subject)` já criada, endpoints não implementados.
-- **Rate limiting**: `@nestjs/throttler` (memória, chega para 1 instância) com perfis: auth (5/min/IP),
-  criação de alertas/encontrados (10/h/utilizador), chat (30/min/utilizador), públicos anónimos (5/h/IP).
+- **Rate limiting**: `@nestjs/throttler` (memória, chega para 1 instância) com perfis por rota
+  (`common/throttle.ts`, limites em `THROTTLE_*_LIMIT`): auth (10/min/IP), posts (20/min), comentários (30/min),
+  denúncias (10/min), alertas (`AlertsThrottle`, 10/h/utilizador), encontrados (`FoundThrottle`, 10/h),
+  avistamentos (`SightingsThrottle`, 20/h), mensagens de chat (`MessagesThrottle`, 30/min), registo de
+  dispositivos (`DevicesThrottle`, 10/min) e públicos anónimos da web (`PublicThrottle`, 5/h/IP).
 - **Chat**: REST + polling (TanStack Query `refetchInterval` 4 s com o ecrã aberto) + push para mensagens
   novas. Sem WebSockets no MVP.
 - **Offline (fluxos de emergência)**: “outbox” em Zustand persistido (AsyncStorage); fotos copiadas para
@@ -56,9 +59,10 @@ patudos/
 | Última vez visto (alerta) | exato                                                                                                      | exato (pedido explícito) + aviso no formulário “se foi em casa, marca a rua próxima”                        |
 | Local de “encontrei”      | exato                                                                                                      | **aproximado ~300 m** no mapa/listas; exato só para o dono de um alerta com correspondência, dentro do chat |
 | Avistamento               | exato                                                                                                      | exato só para o dono do alerta; público aproximado                                                          |
+| “Tenho este animal”       | exato + telefone de contacto                                                                               | nunca (só o dono do alerta vê o registo, a nota e o telefone)                                               |
 | “Perto de ti” (posts)     | ponto aproximado da zona do autor                                                                          | só a distância arredondada (“~2 km”)                                                                        |
 | Microchip                 | coluna própria                                                                                             | nunca serializado fora de `GET /animals/:id` do dono e do export                                            |
-| Telefone/email            | `User`                                                                                                     | só no chat e só se o dono ativar partilha nessa conversa                                                    |
+| Telefone/email            | `User`                                                                                                     | só no chat e só se o próprio ativar a partilha nessa conversa                                               |
 
 Serialização por DTO de saída explícito (nunca devolver entidades Prisma diretamente) + teste e2e que
 procura `microchip`, `email`, `phone` nas respostas públicas.
@@ -91,20 +95,20 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 - `Animal` id, ownerId, name, species(DOG|CAT|OTHER), breedId?, sex(MALE|FEMALE|UNKNOWN), birthDateApprox(date) + birthPrecision(YEAR|MONTH), size(SMALL|MEDIUM|LARGE), colors Color[], distinctiveMarks, neutered?, microchip?, publicSlug(unique), qrToken(unique, regenerável), followersCount, postsCount, createdAt
 - `AnimalPhoto` animalId, photoId, position (máx. 10)
 - `Follow` userId, animalId (PK composta)
-- `Post` id, authorId, type(REGULAR|REUNION), caption, visibility(PUBLIC|FOLLOWERS), approxLocation?, alertId?, likesCount, commentsCount, hiddenAt?, createdAt
+- `Post` id, authorId, type(REGULAR|REUNION), caption, visibility(PUBLIC|FOLLOWERS), approxLocation?, alertId? (publicação de reencontro → alerta, SetNull), likesCount, commentsCount, hiddenAt?, createdAt
 - `PostAnimal`, `PostPhoto`(position, 1–10), `Like`(userId, postId), `Comment` id, postId, authorId, body, hiddenAt?, createdAt
 - `Block` blockerId, blockedId
 - `Report` id, reporterId, targetType(POST|COMMENT|USER|ALERT|SIGHTING|FOUND_REPORT), targetId, reason, details, status(OPEN|ACTIONED|DISMISSED), reviewedById?, reviewedAt?
 
 **Perdidos & Achados**
 
-- `LostAlert` id, animalId, ownerId, publicSlug, status(ACTIVE|FOUND|CANCELLED), lastSeenAt, lastSeenLocation (exato), description, rewardCents?, snapshot (species, size, colors, sex, name — congelado para correspondência), clientRequestId(unique), resolvedAt?, createdAt
+- `LostAlert` id, animalId, ownerId, publicSlug, status(ACTIVE|FOUND|CANCELLED), lastSeenAt, lastSeenLocation (exato), description, rewardCents?, snapshot (species, size, colors, sex, name — congelado para correspondência), clientRequestId? (unique com ownerId), resolvedAt?, createdAt — índice único parcial `LostAlert_one_active_per_animal` (`animalId WHERE status = 'ACTIVE'`, migração SQL: um só alerta ativo por animal)
 - `AlertPhoto` alertId, photoId, position (copiadas do animal na criação)
-- `Sighting` id, alertId, reporterId? (null = anónimo via web), seenAt, location, note, photoId?, createdAt
-- `FoundReport` id, reporterId, species, size, colors[], sex, note, custody(WITH_ME|SEEN_ON_STREET), location (exato), publicLocation (fuzzed), foundAt, status(OPEN|REUNITED|CLOSED), clientRequestId, createdAt + `FoundReportPhoto`
+- `Sighting` id, alertId, reporterId? (null = anónimo via web), kind(SEEN|HAVE_IT), seenAt, location (exato), publicLocation (fuzzed), note, photoId?, contactPhone? (só HAVE_IT, só para o dono), ipHash? (anónimos), clientRequestId? (unique com reporterId), createdAt
+- `FoundReport` id, reporterId, species, size, colors[], sex, note, custody(WITH_ME|SEEN_ON_STREET), location (exato), publicLocation (fuzzed), foundAt, status(OPEN|REUNITED|CLOSED), clientRequestId? (unique com reporterId), resolvedAt?, createdAt + `FoundReportPhoto`
 - `Match` id, alertId, foundReportId, strategy ('rules-v1' | futuro 'image-v2'), score (0–100), reasons jsonb [{code, params}], dismissedAt?, createdAt — unique(alertId, foundReportId, strategy)
-- `Conversation` id, ownerId, otherUserId?, contextType(ALERT|FOUND_REPORT|QR_SCAN), contextId, ownerSharesPhone, ownerSharesEmail, lastMessageAt
-- `Message` id, conversationId, senderId, body, createdAt, readAt?
+- `Conversation` id, ownerId, otherUserId?, contextType(ALERT|FOUND_REPORT|QR_SCAN), contextId, ownerSharesPhone, ownerSharesEmail, otherSharesPhone, otherSharesEmail, lastMessageAt? — unique(contextType, contextId, otherUserId)
+- `Message` id, conversationId, senderId? (as mensagens de quem apaga a conta são apagadas), body, createdAt, readAt?
 - `QrScan` id, animalId, location?, message?, contactPhone? (se a pessoa quiser deixar), ipHash, createdAt
 
 Índices: GiST em todas as colunas geography; `(status, species)` em LostAlert/FoundReport; cursor `(createdAt DESC, id DESC)` em listas.
@@ -139,16 +143,17 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 ## 6. Endpoints (prefixo `/v1`, cursor = `?cursor=&limit=`)
 
 - **Auth**: `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
-- **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts` · `GET /me/blocks`
+- **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `GET /me/notifications/unread-count` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts?status=` · `GET /me/found-reports?status=` · `GET /me/blocks`
 - **Media**: `POST /uploads` · `POST /uploads/:id/complete`
-- **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate`
+- **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · _(Fase 4)_ `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate`
 - **Social**: `POST /posts` · `GET|DELETE /posts/:id` · `GET /feed/following` · `GET /feed/nearby?lat&lng&radiusKm` · `POST|DELETE /posts/:id/like` · `GET|POST /posts/:id/comments` · `DELETE /comments/:id`
 - **Moderação**: `POST /reports` · `POST|DELETE /users/:id/block` · `GET /admin/reports` · `PATCH /admin/reports/:id` (dismiss | hide | suspend)
-- **Alertas**: `POST /alerts` · `GET|PATCH /alerts/:id` · `POST /alerts/:id/found` · `POST /alerts/:id/cancel` · `GET|POST /alerts/:id/sightings` · `GET /alerts/:id/matches` · `GET /alerts/:id/poster.pdf`
-- **Encontrados**: `POST /found-reports` · `GET|PATCH /found-reports/:id` · `GET /found-reports/:id/matches`
-- **Mapa**: `GET /map?bbox=&species=&types=&since=` (pontos; clustering no cliente com supercluster)
-- **Chat**: `POST /conversations` · `GET /conversations` · `GET|POST /conversations/:id/messages` · `PATCH /conversations/:id/sharing`
-- **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · `GET /public/animals/:slug` · `GET /public/qr/:token` · `POST /public/qr/:token/found`
+- **Alertas**: `POST /alerts` (Idempotency-Key) · `GET /alerts/nearby?lat&lng&radiusKm` · `GET|PATCH /alerts/:id` · `POST /alerts/:id/found` · `POST /alerts/:id/cancel` · `GET|POST /alerts/:id/sightings` (POST com Idempotency-Key; GET `?order=createdAt|seenAt`) · `GET /alerts/:id/matches` · `GET /alerts/:id/poster.pdf`
+- **Encontrados**: `POST /found-reports` (Idempotency-Key; devolve logo as correspondências) · `GET /found-reports/nearby?lat&lng&radiusKm` · `GET|PATCH /found-reports/:id` · `GET /found-reports/:id/matches`
+- **Correspondências**: `POST /matches/:id/dismiss` · `POST /matches/:id/restore` (`?includeDismissed=true` nas listas)
+- **Mapa**: `GET /map?bbox=&species=&types=&since=` (bbox ≤ 2°×2°, máx. 500 itens + `truncated`; clustering no cliente com supercluster)
+- **Chat**: `POST /conversations` · `GET /conversations` · `GET /conversations/:id` · `GET|POST /conversations/:id/messages` · `PATCH /conversations/:id/sharing`
+- **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/animals/:slug` · `GET /public/qr/:token` · `POST /public/qr/:token/found`
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
 Web: `/a/[slug]` (alerta), `/p/[slug]` (perfil público), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`.
@@ -184,20 +189,20 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Denúncias, bloqueios (filtram feeds, comentários e chat), painel admin no mobile (role ADMIN)
 - [x] e2e: autorização, bloqueios, cursor estável
 
-### Fase 3 — Perdidos & Achados
+### Fase 3 — Perdidos & Achados ✅ (26-09-2026)
 
-- [ ] “Dar como desaparecido” ≤ 30 s (pré-preenchido; só pin/data/descrição/recompensa)
-- [ ] Estados ATIVO → ENCONTRADO | CANCELADO; sugestão de “Reencontro” no feed
-- [ ] Zona de alerta (UI + pedido de localização contextualizado) e push por proximidade com limite diário
-- [ ] Fluxo “Encontrei um animal” + correspondências imediatas
-- [ ] Avistamentos + trilho cronológico no mapa do dono
-- [ ] Ecrã de mapa com filtros e clustering
-- [ ] Correspondência v1 (interface abstrata, testes unitários exaustivos do scoring)
-- [ ] Chat seguro com aviso fixo sobre burlas; partilha opcional de telefone/email
-- [ ] Outbox offline + Idempotency-Key
-- [ ] Web `/a/[slug]` com mapa (Leaflet + OSM), fotos, “Vi este animal” / “Tenho este animal”, partilha WhatsApp/Facebook, OG
-- [ ] Cartaz PDF A4 com QR
-- [ ] e2e: autorização de alertas/avistamentos/chat, rate limits, limite diário de push, fuzz de localizações
+- [x] “Dar como desaparecido” ≤ 30 s (pré-preenchido; só pin/data/descrição/recompensa)
+- [x] Estados ATIVO → ENCONTRADO | CANCELADO; sugestão de “Reencontro” no feed
+- [x] Zona de alerta (UI + pedido de localização contextualizado) e push por proximidade com limite diário
+- [x] Fluxo “Encontrei um animal” + correspondências imediatas
+- [x] Avistamentos + trilho cronológico no mapa do dono
+- [x] Ecrã de mapa com filtros e clustering
+- [x] Correspondência v1 (interface abstrata, testes unitários exaustivos do scoring)
+- [x] Chat seguro com aviso fixo sobre burlas; partilha opcional de telefone/email
+- [x] Outbox offline + Idempotency-Key
+- [x] Web `/a/[slug]` com mapa (Leaflet + OSM), fotos, “Vi este animal” / “Tenho este animal”, partilha WhatsApp/Facebook, OG
+- [x] Cartaz PDF A4 com QR
+- [x] e2e: autorização de alertas/avistamentos/chat, rate limits, limite diário de push, fuzz de localizações
 
 ### Fase 4 — Coleira QR
 
@@ -240,6 +245,18 @@ WebSockets para chat, cache/CDN de imagens.
 18. **Moderação** — uma decisão do moderador fecha todas as denúncias abertas sobre o mesmo alvo; `HIDE_CONTENT` só para POST/COMMENT; `SUSPEND_USER` revoga os refresh tokens; não se suspendem admins. Utilizadores suspensos recebem 403 `ACCOUNT_SUSPENDED` em todos os pedidos.
 19. **Rate limits por rota** (`THROTTLE_*_LIMIT`) são lidos do ambiente no momento da definição da classe (o decorator não tem acesso ao `ConfigService`); as variáveis continuam validadas em `config/env.ts`. Nota: o `ThrottlerGuard` conta também pedidos rejeitados (4xx).
 
+20. **Zona de alerta determinística** — `fuzzDeterministic` (`common/geo.ts`): direção e distância (150–250 m) vêm de `sha256(userId + GEO_FUZZ_SECRET)` e o ponto é arredondado a uma grelha de 100 m; gravar várias vezes o mesmo ponto dá sempre o mesmo resultado, por isso a média não revela a morada.
+21. **Avistamentos e encontrados guardam `location` + `publicLocation`** — o desvio (100–300 m, `fuzzLatLng`) é aplicado na escrita, nunca na leitura; cada registo é escrito uma vez, logo não há nada para fazer a média. O exato só sai em DTOs do dono do alerta (avistamentos) ou de quem reportou / dono com correspondência (encontrados).
+22. **`Idempotency-Key`** (UUID, `common/idempotency.ts`) → `clientRequestId` único por utilizador (`@@unique([ownerId|reporterId, clientRequestId])`); um replay devolve o recurso original (200) em vez de criar outro, mesmo depois de o alerta ter sido resolvido. Avistamentos anónimos da web não levam chave (o limite por IP chega).
+23. **Correspondências** — `MatchStrategy` com vários fornecedores (`MATCH_STRATEGIES`, hoje só `RulesV1Strategy`; a v2 por imagem junta-se à lista). `runForFound` corre de forma síncrona (o encontrado mostra logo as correspondências); `runForAlert` corre depois da resposta (`afterResponse`). Uma correspondência cuja contraparte deixou de estar visível (resolvida, bloqueada) sai das listas mas fica na BD.
+24. **Push** — `PUSH_ENABLED=false` guarda as notificações no inbox sem chamar a Expo (e2e e ambientes sem FCM). Os recibos da Expo ficam em memória e um cron (`@nestjs/schedule`, 30 min) limpa os tokens `DeviceNotRegistered`. O limite diário por proximidade (`PROXIMITY_PUSH_DAILY_MAX`) conta as linhas `ALERT_NEARBY`/`FOUND_NEARBY` em `Notification` nas últimas 24 h.
+25. **Web anónima** — os formulários da página `/a/[slug]` falam só com route handlers do Next, que validam com zod e reencaminham para `/v1/public/*` com o IP do visitante em `X-Forwarded-For`; a API só confia nesse cabeçalho com `TRUST_PROXY=true` (risco de spoofing sem proxy real — §9). O IP guarda-se como hash (`IP_HASH_SECRET`).
+26. **“Tenho este animal”** é um `Sighting` com `kind = HAVE_IT` e `contactPhone`, **privado ao dono do alerta**: fica fora das listas de terceiros, da página pública, do mapa e de `sightingsCount` para os outros (quem encontra escreve moradas e telefones na nota).
+27. **Chat** — a partilha de telefone/email é simétrica e por conversa: cada lado liga os seus próprios `…SharesPhone/Email`; os contactos do outro só aparecem se ele os tiver ligado. Quem está bloqueado (nos dois sentidos) recebe 404.
+28. **Mapa** — `GET /map` aceita no máximo 2°×2° de bbox (senão 422) e devolve até 500 itens (`truncated: true` quando há mais); o mobile arredonda a bbox para fora e pede para aproximar quando é grande demais.
+29. **Zona de alerta regravada** — voltar a gravar o ponto já deslocado (depois de reiniciar a app, que só conhece o ponto devolvido) desloca-o outra vez ~200 m. Aceite no MVP: ao editar o utilizador arrasta o marcador, e dentro da mesma sessão o ecrã reenvia o ponto escolhido.
+30. **Web: mapa e imagem OG** — Leaflet + tiles OSM (`NEXT_PUBLIC_OSM_TILES`), sem chave; a imagem OG (`next/og`/satori) não lê WebP, por isso a foto é convertida para JPEG com `sharp`. `agentRules: false` no `next.config.ts`, porque o `next dev` escreve `AGENTS.md`/`CLAUDE.md` em `apps/web` quando deteta um agente de IA.
+
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
 - **Push**: o utilizador fornece `google-services.json` + `projectId` do Expo/EAS → dev build com FCM (placeholders até lá; o ficheiro fica no `.gitignore`).
@@ -251,3 +268,7 @@ WebSockets para chat, cache/CDN de imagens.
 - Push/correspondência em-processo (sem fila): perde-se trabalho se o processo cair a meio. Mitigação futura: pg-boss.
 - Rate limiting em memória: só válido com uma instância da API.
 - Pré-visualizações OG em local usam URLs do MinIO não acessíveis ao WhatsApp — testar com túnel (ngrok/cloudflared).
+- `X-Forwarded-For` é falsificável quando a API ou a web estão expostas sem um proxy que reescreva o cabeçalho: o visitante escolhe o seu balde do rate limit anónimo. Em produção, `TRUST_PROXY=true` só atrás de um proxy real; sem ele, `TRUST_PROXY=false` na API e `IP_FORWARD_ENABLED=false` na web.
+- O limite diário de push por proximidade é verificar-e-inserir (não atómico): fan-outs concorrentes podem ultrapassá-lo por pouco.
+- Os recibos de push da Expo estão em memória: perdem-se ao reiniciar a API (os tokens inválidos só são limpos no envio seguinte).
+- No Android o mapa não mostra miniaturas nos marcadores (imagens remotas em marcadores com `tracksViewChanges={false}` muitas vezes não aparecem); a foto só aparece no cartão em baixo.
