@@ -15,8 +15,9 @@ export const alertZoneSchema = z.object({
 export type AlertZone = z.infer<typeof alertZoneSchema>;
 export const alertZoneResponseSchema = z.object({ zone: alertZoneSchema.nullable() });
 
+/** Without `location` the stored point is kept (required when there is no zone yet). */
 export const putAlertZoneBodySchema = z.object({
-  location: latLngSchema,
+  location: latLngSchema.optional(),
   radiusM: z.number().int().min(ALERT_ZONE_RADIUS_M.min).max(ALERT_ZONE_RADIUS_M.max),
   enabled: z.boolean().default(true),
 });

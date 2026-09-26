@@ -13,7 +13,7 @@ import { usePinLocation } from '@/features/alerts/use-pin-location';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { MIN_TOUCH, spacing, useTheme } from '@/theme';
 import { PushSection } from './PushSection';
-import { usePutZone, useZone } from './queries';
+import { usePutZone, useZone, zoneSaveBody } from './queries';
 import { RadiusChips } from './RadiusChips';
 import { ZoneMap } from './ZoneMap';
 
@@ -63,9 +63,11 @@ function ZoneForm() {
   const [radiusM, setRadiusM] = useState<number>(saved?.radiusM ?? ALERT_ZONE_RADIUS_M.default);
   const [enabled, setEnabled] = useState(saved?.enabled ?? true);
   const [justSaved, setJustSaved] = useState(false);
-  // The point to send: the one the user chose. The marker shows the stored (shifted) point after
-  // a save, and re-sending that would shift it again.
-  const chosen = useRef<LatLng | null>(saved?.location ?? null);
+  // The point to send: the one the user chose in this session (null = not moved, keep the
+  // stored point). The marker shows the stored (shifted) point, and re-sending that would
+  // shift it again. `located`: "use my location" was pressed; its point arrives in pin.pin.
+  const chosen = useRef<LatLng | null>(null);
+  const located = useRef(false);
 
   // The saved zone places the marker once; afterwards it follows the user and the saves.
   const initialised = useRef(false);
@@ -83,27 +85,36 @@ function ZoneForm() {
   };
   const move = (next: LatLng) => {
     chosen.current = next;
+    located.current = false;
     setPin(next);
     edited();
   };
   const locateMe = () => {
     chosen.current = null;
+    located.current = true;
     pin.locateMe();
     edited();
   };
 
   const save = () => {
-    const location = chosen.current ?? centre;
-    putZone.mutate(
-      { location, radiusM, enabled },
-      {
-        onSuccess: (response) => {
-          chosen.current = location;
-          if (response.zone) setPin(response.zone.location);
-          setJustSaved(true);
-        },
+    const body = zoneSaveBody({
+      hasZone: saved !== null,
+      moved: chosen.current ?? (located.current && pin.pin ? pin.pin : null),
+      shown: centre,
+      radiusM,
+      enabled,
+    });
+    putZone.mutate(body, {
+      onSuccess: (response) => {
+        // Later saves in this session re-send the same chosen point (same stored result).
+        if (body.location) {
+          chosen.current = body.location;
+          located.current = false;
+        }
+        if (response.zone) setPin(response.zone.location);
+        setJustSaved(true);
       },
-    );
+    });
   };
 
   return (

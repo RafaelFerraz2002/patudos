@@ -155,6 +155,43 @@ describe('notifications (e2e)', () => {
       expect(new Set(points.map((p) => `${p!.lat},${p!.lng}`)).size).toBe(1);
     });
 
+    it('keeps the stored point when location is omitted (radius/switch-only saves do not drift)', async () => {
+      const a = await registerUser(app);
+      // No zone yet: a location is required.
+      const missing = await http()
+        .put('/v1/me/alert-zone')
+        .set(a.auth)
+        .send({ radiusM: 3000 })
+        .expect(422);
+      expect(missing.body.code).toBe('VALIDATION_ERROR');
+      expect(missing.body.details).toEqual([
+        expect.objectContaining({ field: 'location' }),
+      ]);
+
+      await putZone(a, BRAGANCA, 3000).expect(200);
+      const before = await storedZonePoint(a.user.id);
+      for (const body of [
+        { radiusM: 10000 },
+        { radiusM: 2000, enabled: false },
+        { radiusM: 2000, enabled: true },
+      ]) {
+        const res = alertZoneResponseSchema.parse(
+          (
+            await http()
+              .put('/v1/me/alert-zone')
+              .set(a.auth)
+              .send(body)
+              .expect(200)
+          ).body,
+        );
+        expect(res.zone).toMatchObject({
+          radiusM: body.radiusM,
+          enabled: body.enabled ?? true,
+        });
+        expect(await storedZonePoint(a.user.id)).toEqual(before);
+      }
+    });
+
     it('can be disabled', async () => {
       const a = await registerUser(app);
       const res = alertZoneResponseSchema.parse(

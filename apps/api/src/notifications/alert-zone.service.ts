@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { COMMON_ERROR_CODES } from '@patudos/shared';
+import { AppError } from '../common/errors/app-error.js';
 import { fuzzDeterministic } from '../common/geo.js';
 import { type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -13,7 +15,9 @@ import {
 /**
  * The user's alert zone. The centre is never stored as sent: it is shifted ~200 m with a
  * seed derived from the user id, so saving the same point again always yields the same
- * stored point (no fresh samples to average back to the home address).
+ * stored point (no fresh samples to average back to the home address). Saves without a
+ * `location` keep the stored point, so re-saving the radius or the switch never shifts the
+ * already-shifted point again.
  */
 @Injectable()
 export class AlertZoneService {
@@ -46,8 +50,17 @@ export class AlertZoneService {
     userId: string,
     dto: PutAlertZoneDto,
   ): Promise<AlertZoneResponseDto> {
+    const { location } = dto;
+    if (!location) {
+      if (!(await this.geo.find(userId))?.location) throw locationRequired();
+      await this.prisma.alertZone.update({
+        where: { userId },
+        data: { radiusM: dto.radiusM, enabled: dto.enabled },
+      });
+      return this.get(userId);
+    }
     const shifted = fuzzDeterministic(
-      { lat: dto.location.lat, lng: dto.location.lng },
+      { lat: location.lat, lng: location.lng },
       `${userId}:${this.fuzzSecret}`,
     );
     await this.prisma.$transaction(async (tx) => {
@@ -60,4 +73,13 @@ export class AlertZoneService {
     });
     return this.get(userId);
   }
+}
+
+function locationRequired(): AppError {
+  return new AppError(
+    COMMON_ERROR_CODES.VALIDATION_ERROR,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'location is required to create the alert zone',
+    [{ field: 'location', constraints: ['required'] }],
+  );
 }

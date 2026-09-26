@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { notificationsApi } from '@/api/notifications';
 import { useSession } from '@/auth/session-store';
-import { usePutZone, useZone, zoneKeys, type ZoneResponse } from './queries';
+import { usePutZone, useZone, zoneKeys, type ZoneResponse, zoneSaveBody } from './queries';
 
 jest.mock('@/api/notifications', () => ({
   notificationsApi: { getZone: jest.fn(), putZone: jest.fn() },
@@ -50,6 +50,29 @@ describe('useZone', () => {
     const { result } = await renderHook(() => useZone(), { wrapper });
     expect(result.current.fetchStatus).toBe('idle');
     expect(api.getZone).not.toHaveBeenCalled();
+  });
+});
+
+describe('zoneSaveBody', () => {
+  const chosen = { lat: 41.1579, lng: -8.6291 };
+  const shown = { lat: 41.1601, lng: -8.6275 };
+
+  it('omits the location when an existing zone was not moved (radius/switch only)', () => {
+    expect(
+      zoneSaveBody({ hasZone: true, moved: null, shown, radiusM: 10000, enabled: false }),
+    ).toEqual({ radiusM: 10000, enabled: false });
+  });
+
+  it('sends the point the user chose when the marker was moved', () => {
+    expect(
+      zoneSaveBody({ hasZone: true, moved: chosen, shown, radiusM: 5000, enabled: true }),
+    ).toEqual({ location: chosen, radiusM: 5000, enabled: true });
+  });
+
+  it('sends the shown point for a first save', () => {
+    expect(
+      zoneSaveBody({ hasZone: false, moved: null, shown, radiusM: 5000, enabled: true }),
+    ).toEqual({ location: shown, radiusM: 5000, enabled: true });
   });
 });
 

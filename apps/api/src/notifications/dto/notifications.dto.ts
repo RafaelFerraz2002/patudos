@@ -47,13 +47,15 @@ export class RegisterDeviceDto {
 
 /** Mirrors `putAlertZoneBodySchema`. */
 export class PutAlertZoneDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: LatLngDto,
-    description: 'Stored only after a deterministic ~200 m shift',
+    description:
+      'Stored only after a deterministic ~200 m shift. Omit it to keep the stored point (changing only the radius or the switch); required when there is no zone yet',
   })
+  @ValidateIf((_, v: unknown) => v !== undefined)
   @ValidateNested()
   @Type(() => LatLngDto)
-  location!: LatLngDto;
+  location?: LatLngDto;
 
   @ApiProperty({
     minimum: ALERT_ZONE_RADIUS_M.min,
