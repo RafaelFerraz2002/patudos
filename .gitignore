@@ -30,3 +30,4 @@ apps/api/src/generated/
 docker/data/
 *.log
 apps/api/dist-seed/
+.superpowers/
