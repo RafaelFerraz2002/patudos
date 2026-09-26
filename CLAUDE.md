@@ -53,7 +53,9 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - DTOs de saída explícitos — nunca devolver entidades Prisma. `microchip`, `email`, `phone` e localizações exatas só em DTOs do próprio dono.
   - SQL geográfico em `*.geo.repository.ts` com `$queryRaw` parametrizado (nunca `$queryRawUnsafe` com input).
   - Erros: lançar `AppError(code, status, message, details?)`; o filtro global devolve `{ statusCode, code, message, details? }`. Validação → 422 `VALIDATION_ERROR` com `details: [{ field, constraints }]`.
-  - Todas as listas com paginação por cursor `(createdAt DESC, id DESC)`.
+  - Todas as listas com paginação por cursor `(createdAt DESC, id DESC)` — usar `common/pagination/cursor.ts` (`CursorQueryDto`, `cursorWhere`, `toPage`); tabelas com chave composta (Follow, Block) escrevem o keyset à mão com a segunda coluna.
+  - Regras de visibilidade de publicações só em `posts/post-visibility.ts`; utilizadores bloqueados via `BlocksService.hiddenUserIds(viewerId)`.
+  - Rate limits por rota: helpers `AuthThrottle()`, `PostsThrottle()`, … leem `THROTTLE_*_LIMIT` do ambiente na definição da classe; nos e2e estão a 100000 (`test/e2e-env.ts`).
   - Criações dos fluxos de emergência aceitam `Idempotency-Key`.
   - Prefixo global `/v1` (exceto `/health` e `/docs`). Testes e2e arrancam a app com `configureApp()` (`src/app.setup.ts`), igual ao `main.ts`.
 - **Mobile**
@@ -85,4 +87,5 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - Fotos: `Photo.variants` guarda chaves relativas ao bucket público; os URLs são construídos com `S3_PUBLIC_ENDPOINT` no momento da resposta (`media/photo.mapper.ts`).
 - i18n dividido por domínio (`packages/shared/src/i18n/<locale>/{common,auth,animals}.ts`); um teste garante que `en` tem exatamente as chaves de `pt-PT`.
 - Mobile: `expo-file-system`/`expo-image-manipulator` usam a API nova do SDK 57 (`File`, `ImageManipulator.manipulate`); RNTL 14 tem `render`/`renderHook` assíncronos.
+- Feeds no mobile: `useInfiniteQuery` com `nextCursor`; todas as listas de posts vivem sob a chave `['feed', …]` para os updates otimistas (`features/feed/like-cache.ts`) chegarem a todas as páginas.
 - Língua da app: o `locale` guardado no servidor manda; é persistido em SecureStore e lido de forma síncrona no `initI18n` para o primeiro render já sair certo. Mudanças em runtime (`i18n.changeLanguage`) só acontecem no efeito do `app/_layout.tsx`, adiadas com `InteractionManager` — chamá-lo a meio de uma navegação provoca um aviso de state update no `ContextNavigator` do expo-router.

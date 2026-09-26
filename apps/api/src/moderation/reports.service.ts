@@ -1,0 +1,427 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  COMMON_ERROR_CODES,
+  type CursorPage,
+  MODERATION_ERROR_CODES,
+} from '@patudos/shared';
+import { TokenService } from '../auth/token.service.js';
+import { AppError } from '../common/errors/app-error.js';
+import {
+  cursorOrderBy,
+  cursorWhere,
+  decodeCursor,
+  toPage,
+} from '../common/pagination/cursor.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { UsersService } from '../users/users.service.js';
+import {
+  type AdminReportsQueryDto,
+  type CreateReportDto,
+  type CreatedReportDto,
+  type ReportDto,
+  type ReportTargetDto,
+  type ReportTargetType,
+  type ResolveReportDto,
+} from './dto/report.dto.js';
+import { INVALID_ACTION, buildResolution, excerpt } from './report.helpers.js';
+
+/** Either the root client or the transaction client — the target lookups work with both. */
+type Db = Prisma.TransactionClient;
+
+type ReportRow = Prisma.ReportGetPayload<{
+  include: { reporter: { select: UsersService['publicSelect'] } };
+}>;
+
+/** Snapshots keyed by `${targetType}:${targetId}`; missing key = target deleted. */
+type TargetMap = Map<string, ReportTargetDto>;
+
+const targetKey = (type: ReportTargetType, id: string) => `${type}:${id}`;
+
+@Injectable()
+export class ReportsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  // ---------- reporting ----------
+
+  async create(
+    reporterId: string,
+    dto: CreateReportDto,
+  ): Promise<CreatedReportDto> {
+    const responsible = await this.responsibleUserId(
+      this.prisma,
+      dto.targetType,
+      dto.targetId,
+    );
+    if (!responsible) {
+      throw new AppError(
+        COMMON_ERROR_CODES.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Target not found',
+      );
+    }
+    if (responsible === reporterId) {
+      throw new AppError(
+        MODERATION_ERROR_CODES.CANNOT_REPORT_SELF,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'You cannot report your own content or account',
+      );
+    }
+    try {
+      return await this.prisma.report.create({
+        data: {
+          reporterId,
+          targetType: dto.targetType,
+          targetId: dto.targetId,
+          reason: dto.reason,
+          details: dto.details ? dto.details : null,
+        },
+        select: { id: true, status: true },
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new AppError(
+          MODERATION_ERROR_CODES.ALREADY_REPORTED,
+          HttpStatus.CONFLICT,
+          'You already reported this',
+        );
+      }
+      throw err;
+    }
+  }
+
+  // ---------- admin queue ----------
+
+  async list(query: AdminReportsQueryDto): Promise<CursorPage<ReportDto>> {
+    const key = decodeCursor(query.cursor);
+    const rows = await this.prisma.report.findMany({
+      where: { status: query.status, ...cursorWhere(key) },
+      orderBy: [...cursorOrderBy],
+      take: query.limit + 1,
+      include: { reporter: { select: this.users.publicSelect } },
+    });
+    const targets = await this.loadTargets(rows.slice(0, query.limit));
+    return toPage(rows, query.limit, (row) => this.toDto(row, targets));
+  }
+
+  async get(id: string): Promise<ReportDto> {
+    const row = await this.prisma.report.findUnique({
+      where: { id },
+      include: { reporter: { select: this.users.publicSelect } },
+    });
+    if (!row) throw reportNotFound();
+    const targets = await this.loadTargets([row]);
+    return this.toDto(row, targets);
+  }
+
+  /**
+   * One moderator decision closes every OPEN report on the same target: the
+   * content is hidden (or the user suspended) once, and the pile gets the same
+   * status, resolution and reviewer.
+   */
+  async resolve(
+    adminId: string,
+    id: string,
+    dto: ResolveReportDto,
+  ): Promise<ReportDto> {
+    const report = await this.prisma.report.findUnique({
+      where: { id },
+      select: { id: true, status: true, targetType: true, targetId: true },
+    });
+    if (!report) throw reportNotFound();
+    if (report.status !== 'OPEN') {
+      throw new AppError(
+        MODERATION_ERROR_CODES.REPORT_ALREADY_RESOLVED,
+        HttpStatus.CONFLICT,
+        'Report already resolved',
+      );
+    }
+    if (
+      dto.action === 'HIDE_CONTENT' &&
+      report.targetType !== 'POST' &&
+      report.targetType !== 'COMMENT'
+    ) {
+      throw invalidAction(
+        `HIDE_CONTENT only applies to posts and comments, not ${report.targetType}`,
+      );
+    }
+
+    const status = dto.action === 'DISMISS' ? 'DISMISSED' : 'ACTIONED';
+    const resolution = buildResolution(dto.action, dto.note);
+    const now = new Date();
+
+    const suspendedUserId = await this.prisma.$transaction(async (tx) => {
+      let suspended: string | null = null;
+      if (dto.action === 'HIDE_CONTENT') {
+        await this.hideContent(tx, report.targetType, report.targetId, now);
+      } else if (dto.action === 'SUSPEND_USER') {
+        suspended = await this.suspendResponsible(
+          tx,
+          report.targetType,
+          report.targetId,
+        );
+      }
+      await tx.report.updateMany({
+        where: {
+          OR: [
+            { id: report.id },
+            {
+              targetType: report.targetType,
+              targetId: report.targetId,
+              status: 'OPEN',
+            },
+          ],
+        },
+        data: { status, resolution, reviewedById: adminId, reviewedAt: now },
+      });
+      return suspended;
+    });
+
+    // After the commit: the guard already rejects the suspended user, this just
+    // makes sure no refresh token of theirs keeps working.
+    if (suspendedUserId) await this.tokens.revokeAllForUser(suspendedUserId);
+
+    return this.get(id);
+  }
+
+  // ---------- actions ----------
+
+  private async hideContent(
+    tx: Db,
+    type: ReportTargetType,
+    targetId: string,
+    now: Date,
+  ): Promise<void> {
+    if (type === 'POST') {
+      const post = await tx.post.findUnique({
+        where: { id: targetId },
+        select: { animals: { select: { animalId: true } } },
+      });
+      if (!post) throw targetGone();
+      // Guarded update so two moderators cannot both decrement the counters.
+      const { count } = await tx.post.updateMany({
+        where: { id: targetId, hiddenAt: null },
+        data: { hiddenAt: now },
+      });
+      if (count === 1 && post.animals.length) {
+        await tx.animal.updateMany({
+          where: {
+            id: { in: post.animals.map((a) => a.animalId) },
+            postsCount: { gt: 0 },
+          },
+          data: { postsCount: { decrement: 1 } },
+        });
+      }
+      return;
+    }
+    if (type === 'COMMENT') {
+      const comment = await tx.comment.findUnique({
+        where: { id: targetId },
+        select: { postId: true },
+      });
+      if (!comment) throw targetGone();
+      const { count } = await tx.comment.updateMany({
+        where: { id: targetId, hiddenAt: null },
+        data: { hiddenAt: now },
+      });
+      if (count === 1) {
+        await tx.post.updateMany({
+          where: { id: comment.postId, commentsCount: { gt: 0 } },
+          data: { commentsCount: { decrement: 1 } },
+        });
+      }
+      return;
+    }
+    throw invalidAction(`HIDE_CONTENT does not apply to ${type}`);
+  }
+
+  /** Suspends the user behind the target and returns their id. */
+  private async suspendResponsible(
+    tx: Db,
+    type: ReportTargetType,
+    targetId: string,
+  ): Promise<string> {
+    const userId = await this.responsibleUserId(tx, type, targetId);
+    if (!userId) throw targetGone();
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    if (!user) throw targetGone();
+    if (user.role === 'ADMIN') {
+      throw invalidAction('Administrators cannot be suspended from the queue');
+    }
+    await tx.user.update({
+      where: { id: userId },
+      data: { status: 'SUSPENDED' },
+    });
+    return userId;
+  }
+
+  /** The user accountable for a target (author/owner/the user), or null when it no longer exists. */
+  private async responsibleUserId(
+    db: Db,
+    type: ReportTargetType,
+    targetId: string,
+  ): Promise<string | null> {
+    switch (type) {
+      case 'POST': {
+        const row = await db.post.findUnique({
+          where: { id: targetId },
+          select: { authorId: true },
+        });
+        return row?.authorId ?? null;
+      }
+      case 'COMMENT': {
+        const row = await db.comment.findUnique({
+          where: { id: targetId },
+          select: { authorId: true },
+        });
+        return row?.authorId ?? null;
+      }
+      case 'USER': {
+        const row = await db.user.findUnique({
+          where: { id: targetId },
+          select: { id: true },
+        });
+        return row?.id ?? null;
+      }
+      case 'ANIMAL': {
+        const row = await db.animal.findUnique({
+          where: { id: targetId },
+          select: { ownerId: true },
+        });
+        return row?.ownerId ?? null;
+      }
+    }
+  }
+
+  // ---------- mapping ----------
+
+  /** One query per target type present on the page; deleted targets are simply absent. */
+  private async loadTargets(rows: ReportRow[]): Promise<TargetMap> {
+    const ids = new Map<ReportTargetType, Set<string>>();
+    for (const r of rows) {
+      const set = ids.get(r.targetType) ?? new Set<string>();
+      set.add(r.targetId);
+      ids.set(r.targetType, set);
+    }
+    const map: TargetMap = new Map();
+    const userSelect = { ...this.users.publicSelect, status: true } as const;
+
+    const postIds = [...(ids.get('POST') ?? [])];
+    if (postIds.length) {
+      const posts = await this.prisma.post.findMany({
+        where: { id: { in: postIds } },
+        select: {
+          id: true,
+          caption: true,
+          hiddenAt: true,
+          author: { select: this.users.publicSelect },
+        },
+      });
+      for (const p of posts) {
+        map.set(targetKey('POST', p.id), {
+          excerpt: excerpt(p.caption),
+          user: this.users.toPublicDto(p.author),
+          hidden: p.hiddenAt !== null,
+        });
+      }
+    }
+
+    const commentIds = [...(ids.get('COMMENT') ?? [])];
+    if (commentIds.length) {
+      const comments = await this.prisma.comment.findMany({
+        where: { id: { in: commentIds } },
+        select: {
+          id: true,
+          body: true,
+          hiddenAt: true,
+          author: { select: this.users.publicSelect },
+        },
+      });
+      for (const c of comments) {
+        map.set(targetKey('COMMENT', c.id), {
+          excerpt: excerpt(c.body),
+          user: this.users.toPublicDto(c.author),
+          hidden: c.hiddenAt !== null,
+        });
+      }
+    }
+
+    const userIds = [...(ids.get('USER') ?? [])];
+    if (userIds.length) {
+      const users = await this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: userSelect,
+      });
+      for (const u of users) {
+        map.set(targetKey('USER', u.id), {
+          excerpt: excerpt(u.displayName),
+          user: this.users.toPublicDto(u),
+          hidden: u.status === 'SUSPENDED',
+        });
+      }
+    }
+
+    const animalIds = [...(ids.get('ANIMAL') ?? [])];
+    if (animalIds.length) {
+      const animals = await this.prisma.animal.findMany({
+        where: { id: { in: animalIds } },
+        select: { id: true, name: true, owner: { select: userSelect } },
+      });
+      for (const a of animals) {
+        map.set(targetKey('ANIMAL', a.id), {
+          excerpt: excerpt(a.name),
+          user: this.users.toPublicDto(a.owner),
+          hidden: a.owner.status === 'SUSPENDED',
+        });
+      }
+    }
+    return map;
+  }
+
+  private toDto(row: ReportRow, targets: TargetMap): ReportDto {
+    return {
+      id: row.id,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      reason: row.reason,
+      details: row.details,
+      status: row.status,
+      reporter: this.users.toPublicDto(row.reporter),
+      target: targets.get(targetKey(row.targetType, row.targetId)) ?? null,
+      resolution: row.resolution,
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+  );
+}
+
+function reportNotFound() {
+  return new AppError(
+    MODERATION_ERROR_CODES.REPORT_NOT_FOUND,
+    HttpStatus.NOT_FOUND,
+    'Report not found',
+  );
+}
+
+function invalidAction(message: string) {
+  return new AppError(INVALID_ACTION, HttpStatus.UNPROCESSABLE_ENTITY, message);
+}
+
+function targetGone() {
+  return invalidAction(
+    'The reported content no longer exists; dismiss instead',
+  );
+}

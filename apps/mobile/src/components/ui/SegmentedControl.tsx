@@ -1,0 +1,77 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+
+export interface Segment<K extends string> {
+  key: K;
+  label: string;
+}
+
+interface Props<K extends string> {
+  segments: readonly Segment<K>[];
+  value: K;
+  onChange: (key: K) => void;
+  accessibilityLabel: string;
+}
+
+/** Two-or-more way switch (tabs inside a screen). Each segment is a ≥ 44 pt tab. */
+export function SegmentedControl<K extends string>({
+  segments,
+  value,
+  onChange,
+  accessibilityLabel,
+}: Props<K>) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.track, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      {segments.map((segment) => {
+        const selected = segment.key === value;
+        return (
+          <Pressable
+            key={segment.key}
+            accessibilityRole="tab"
+            accessibilityLabel={segment.label}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(segment.key)}
+            style={({ pressed }) => [
+              styles.segment,
+              {
+                backgroundColor: selected ? colors.primary : 'transparent',
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.label, { color: selected ? colors.onPrimary : colors.text }]}
+              numberOfLines={1}
+            >
+              {segment.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  track: {
+    flexDirection: 'row',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: 3,
+    gap: 3,
+  },
+  segment: {
+    flex: 1,
+    minHeight: MIN_TOUCH,
+    borderRadius: radius.md - 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  label: { fontSize: 15, fontWeight: '600' },
+});

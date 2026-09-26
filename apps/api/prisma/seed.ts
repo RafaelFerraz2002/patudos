@@ -12,6 +12,7 @@ import { processImage } from '../src/media/image-processor.js';
 import { MediaService } from '../src/media/media.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { BREEDS } from './data/breeds.js';
+import { SEED_FOLLOWS, SEED_POSTS } from './data/seed-social.js';
 import {
   SEED_PASSWORD,
   SEED_USERS,
@@ -131,11 +132,112 @@ async function main() {
       }
     }
 
+    const social = await seedSocial();
     console.log(
-      `seed: ${SEED_USERS.length} users (password "${SEED_PASSWORD}"), ${animalsCreated} new animals`,
+      `seed: ${SEED_USERS.length} users (password "${SEED_PASSWORD}"), ${animalsCreated} new animals, ${social.follows} follows, ${social.posts} new posts`,
     );
   } finally {
     await app.close();
+  }
+
+  /** Follows, posts (with fuzzed city locations), likes and comments. Idempotent per post caption. */
+  async function seedSocial() {
+    const users = await prisma.user.findMany({
+      select: { id: true, email: true },
+    });
+    const userId = (email: string) => {
+      const u = users.find((x) => x.email === email);
+      if (!u) throw new Error(`seed: unknown user ${email}`);
+      return u.id;
+    };
+    const animals = await prisma.animal.findMany({
+      select: {
+        id: true,
+        name: true,
+        ownerId: true,
+        photos: { orderBy: { position: 'asc' }, select: { photoId: true } },
+      },
+    });
+    const animalOf = (ownerEmail: string, name: string) => {
+      const a = animals.find(
+        (x) => x.ownerId === userId(ownerEmail) && x.name === name,
+      );
+      if (!a) throw new Error(`seed: unknown animal ${name} of ${ownerEmail}`);
+      return a;
+    };
+
+    let follows = 0;
+    for (const f of SEED_FOLLOWS) {
+      const created = await prisma.follow.createMany({
+        data: [
+          {
+            userId: userId(f.follower),
+            animalId: animalOf(f.owner, f.animal).id,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      follows += created.count;
+    }
+
+    let posts = 0;
+    for (const p of SEED_POSTS) {
+      const authorId = userId(p.author);
+      const exists = await prisma.post.findFirst({
+        where: { authorId, caption: p.caption },
+        select: { id: true },
+      });
+      if (exists) continue;
+      const tagged = p.animals.map((name) => animalOf(p.author, name));
+      const photoIds = tagged
+        .flatMap((a) => a.photos.map((ph) => ph.photoId))
+        .slice(0, 4);
+      const createdAt = new Date(Date.now() - p.ago * 3_600_000);
+      const post = await prisma.post.create({
+        data: {
+          authorId,
+          caption: p.caption,
+          visibility: p.visibility ?? 'PUBLIC',
+          createdAt,
+          animals: { create: tagged.map((a) => ({ animalId: a.id })) },
+          photos: {
+            create: photoIds.map((photoId, position) => ({
+              photoId,
+              position,
+            })),
+          },
+          likes: {
+            create: p.likes.map((email) => ({ userId: userId(email) })),
+          },
+          comments: {
+            create: p.comments.map((c, i) => ({
+              authorId: userId(c.by),
+              body: c.body,
+              createdAt: new Date(createdAt.getTime() + (i + 1) * 600_000),
+            })),
+          },
+          likesCount: p.likes.length,
+          commentsCount: p.comments.length,
+        },
+      });
+      if (p.at) {
+        // Same rule as the API: only an approximate point (~300 m) is ever stored.
+        const angle = Math.random() * 2 * Math.PI;
+        const meters = 100 + Math.random() * 200;
+        const lat = p.at.lat + (meters * Math.cos(angle)) / 111_320;
+        const lng =
+          p.at.lng +
+          (meters * Math.sin(angle)) /
+            (111_320 * Math.cos((p.at.lat * Math.PI) / 180));
+        await prisma.$executeRaw`UPDATE "Post" SET location = ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography WHERE id = ${post.id}::uuid`;
+      }
+      posts++;
+    }
+
+    // Counters are derived; recompute them so re-runs stay consistent.
+    await prisma.$executeRaw`UPDATE "Animal" a SET "followersCount" = (SELECT count(*) FROM "Follow" f WHERE f."animalId" = a.id)`;
+    await prisma.$executeRaw`UPDATE "Animal" a SET "postsCount" = (SELECT count(*) FROM "PostAnimal" pa JOIN "Post" p ON p.id = pa."postId" WHERE pa."animalId" = a.id AND p."hiddenAt" IS NULL)`;
+    return { follows, posts };
   }
 
   async function createPhotos(

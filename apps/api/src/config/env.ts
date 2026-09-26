@@ -26,6 +26,11 @@ export const envSchema = z.object({
   THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(120),
   /** Rate limit for auth endpoints (requests per minute per IP). */
   THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(10),
+  /** Rate limit for POST /reports (requests per minute per IP). */
+  THROTTLE_REPORT_LIMIT: z.coerce.number().int().positive().default(10),
+  /** Rate limits for creating posts / comments (requests per minute per IP). */
+  THROTTLE_POSTS_LIMIT: z.coerce.number().int().positive().default(20),
+  THROTTLE_COMMENTS_LIMIT: z.coerce.number().int().positive().default(30),
 
   // --- Auth ---
   JWT_ACCESS_SECRET: z.string().min(32),

@@ -38,6 +38,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-localization',
     'expo-secure-store',
     [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'A localização é usada para mostrar publicações e alertas perto de ti e para marcar onde um animal foi visto.',
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         image: './assets/images/splash-icon.png',

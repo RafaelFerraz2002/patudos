@@ -1,0 +1,300 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  ANIMAL_ERROR_CODES,
+  type CursorPage,
+  MEDIA_ERROR_CODES,
+  SOCIAL_ERROR_CODES,
+} from '@patudos/shared';
+import { isUUID } from 'class-validator';
+import { AppError } from '../common/errors/app-error.js';
+import {
+  type CursorQueryDto,
+  cursorOrderBy,
+  cursorWhere,
+  decodeCursor,
+  toPage,
+} from '../common/pagination/cursor.js';
+import { type Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { BlocksService } from '../social/blocks.service.js';
+import { StorageService } from '../storage/storage.service.js';
+import { UsersService } from '../users/users.service.js';
+import {
+  type CreatePostDto,
+  type PostDto,
+  type UpdatePostDto,
+} from './dto/post.dto.js';
+import { fuzzLatLng } from './geo.js';
+import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
+import { visibleWhere } from './post-visibility.js';
+
+export function postNotFound(): AppError {
+  return new AppError(
+    SOCIAL_ERROR_CODES.POST_NOT_FOUND,
+    HttpStatus.NOT_FOUND,
+    'Post not found',
+  );
+}
+
+@Injectable()
+export class PostsService {
+  readonly include: ReturnType<typeof postInclude>;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly users: UsersService,
+    private readonly storage: StorageService,
+    private readonly blocks: BlocksService,
+  ) {
+    this.include = postInclude(users);
+  }
+
+  // ---------- reads shared by every controller ----------
+
+  /** Prisma `where` for posts `viewerId` may see (see post-visibility.ts). */
+  async visibleFor(viewerId: string | null): Promise<Prisma.PostWhereInput> {
+    return visibleWhere(viewerId, await this.blocks.hiddenUserIds(viewerId));
+  }
+
+  /** The post if it exists and the viewer may see it; otherwise 404 POST_NOT_FOUND. */
+  async findVisibleOrThrow(
+    id: string,
+    viewerId: string | null,
+  ): Promise<PostRow> {
+    if (!isUUID(id)) throw postNotFound();
+    const row = await this.prisma.post.findFirst({
+      where: { id, ...(await this.visibleFor(viewerId)) },
+      include: this.include,
+    });
+    if (!row) throw postNotFound();
+    return row;
+  }
+
+  /** Maps rows to DTOs with `likedByMe` resolved in one query for the whole page. */
+  async toDtos(
+    rows: PostRow[],
+    viewerId: string | null,
+    distances?: Map<string, number>,
+  ): Promise<PostDto[]> {
+    const liked = new Set<string>();
+    if (viewerId && rows.length) {
+      const likes = await this.prisma.like.findMany({
+        where: { userId: viewerId, postId: { in: rows.map((r) => r.id) } },
+        select: { postId: true },
+      });
+      for (const l of likes) liked.add(l.postId);
+    }
+    return rows.map((row) =>
+      toPostDto(row, {
+        users: this.users,
+        storage: this.storage,
+        likedByMe: liked.has(row.id),
+        distanceKm: distances?.get(row.id),
+      }),
+    );
+  }
+
+  /** Cursor page of visible posts matching `extra`, newest first. */
+  async page(
+    viewerId: string | null,
+    query: CursorQueryDto,
+    extra: Prisma.PostWhereInput[],
+  ): Promise<CursorPage<PostDto>> {
+    const key = decodeCursor(query.cursor);
+    const rows = await this.prisma.post.findMany({
+      where: {
+        AND: [await this.visibleFor(viewerId), ...extra, cursorWhere(key)],
+      },
+      orderBy: [...cursorOrderBy],
+      take: query.limit + 1,
+      include: this.include,
+    });
+    const dtos = await this.toDtos(rows, viewerId);
+    const byId = new Map(dtos.map((d) => [d.id, d]));
+    return toPage(rows, query.limit, (row) => byId.get(row.id)!);
+  }
+
+  // ---------- CRUD ----------
+
+  async create(authorId: string, dto: CreatePostDto): Promise<PostDto> {
+    const animalIds = await this.checkAnimals(authorId, dto.animalIds);
+    const photoIds = await this.checkPhotos(authorId, dto.photoIds);
+    const location = dto.location ? fuzzLatLng(dto.location) : null;
+
+    const id = await this.prisma.$transaction(async (tx) => {
+      const post = await tx.post.create({
+        data: {
+          authorId,
+          caption: dto.caption,
+          visibility: dto.visibility,
+          animals: { create: animalIds.map((animalId) => ({ animalId })) },
+          photos: {
+            create: photoIds.map((photoId, position) => ({
+              photoId,
+              position,
+            })),
+          },
+        },
+        select: { id: true },
+      });
+      if (location) {
+        // Prisma cannot write the geography column; the point is already fuzzed.
+        await tx.$executeRaw`
+          UPDATE "Post"
+          SET location = ST_SetSRID(ST_MakePoint(${location.lng}::float8, ${location.lat}::float8), 4326)::geography
+          WHERE id = ${post.id}::uuid`;
+      }
+      await tx.animal.updateMany({
+        where: { id: { in: animalIds } },
+        data: { postsCount: { increment: 1 } },
+      });
+      return post.id;
+    });
+    return this.get(id, authorId);
+  }
+
+  async get(id: string, viewerId: string | null): Promise<PostDto> {
+    const row = await this.findVisibleOrThrow(id, viewerId);
+    const [dto] = await this.toDtos([row], viewerId);
+    return dto!;
+  }
+
+  async update(
+    authorId: string,
+    id: string,
+    dto: UpdatePostDto,
+  ): Promise<PostDto> {
+    await this.findOwnOrThrow(id, authorId);
+    const row = await this.prisma.post.update({
+      where: { id },
+      data: { caption: dto.caption, visibility: dto.visibility },
+      include: this.include,
+    });
+    const [out] = await this.toDtos([row], authorId);
+    return out!;
+  }
+
+  async remove(authorId: string, id: string): Promise<void> {
+    await this.findOwnOrThrow(id, authorId);
+    await this.prisma.$transaction(async (tx) => {
+      const tagged = await tx.postAnimal.findMany({
+        where: { postId: id },
+        select: { animalId: true },
+      });
+      await tx.post.delete({ where: { id } });
+      await tx.animal.updateMany({
+        where: { id: { in: tagged.map((t) => t.animalId) } },
+        data: { postsCount: { decrement: 1 } },
+      });
+    });
+  }
+
+  // ---------- likes ----------
+
+  async like(userId: string, postId: string): Promise<void> {
+    await this.findVisibleOrThrow(postId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.like.findUnique({
+        where: { userId_postId: { userId, postId } },
+        select: { userId: true },
+      });
+      if (existing) return;
+      await tx.like.create({ data: { userId, postId } });
+      await tx.post.update({
+        where: { id: postId },
+        data: { likesCount: { increment: 1 } },
+      });
+    });
+  }
+
+  async unlike(userId: string, postId: string): Promise<void> {
+    await this.findVisibleOrThrow(postId, userId);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.like.deleteMany({ where: { userId, postId } });
+      if (count > 0)
+        await tx.post.update({
+          where: { id: postId },
+          data: { likesCount: { decrement: count } },
+        });
+    });
+  }
+
+  // ---------- animal grid ----------
+
+  async listForAnimal(
+    viewerId: string | null,
+    animalId: string,
+    query: CursorQueryDto,
+  ): Promise<CursorPage<PostDto>> {
+    const animal = isUUID(animalId)
+      ? await this.prisma.animal.findUnique({
+          where: { id: animalId },
+          select: { id: true },
+        })
+      : null;
+    if (!animal)
+      throw new AppError(
+        ANIMAL_ERROR_CODES.ANIMAL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Animal not found',
+      );
+    return this.page(viewerId, query, [{ animals: { some: { animalId } } }]);
+  }
+
+  // ---------- helpers ----------
+
+  /** Non-authors get the same 404 as for unknown posts. */
+  private async findOwnOrThrow(id: string, authorId: string): Promise<void> {
+    const row = isUUID(id)
+      ? await this.prisma.post.findFirst({
+          where: { id, authorId },
+          select: { id: true },
+        })
+      : null;
+    if (!row) throw postNotFound();
+  }
+
+  /** Dedupes and requires every animal to belong to the caller (unknown and foreign look the same). */
+  private async checkAnimals(
+    ownerId: string,
+    animalIds: string[],
+  ): Promise<string[]> {
+    const unique = [...new Set(animalIds)];
+    const owned = await this.prisma.animal.findMany({
+      where: { id: { in: unique }, ownerId },
+      select: { id: true },
+    });
+    if (owned.length !== unique.length) {
+      const ok = new Set(owned.map((a) => a.id));
+      throw new AppError(
+        ANIMAL_ERROR_CODES.ANIMAL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Animal not found',
+        { animalIds: unique.filter((id) => !ok.has(id)) },
+      );
+    }
+    return unique;
+  }
+
+  /** Dedupes (keeping order) and requires READY photos owned by the caller. */
+  private async checkPhotos(
+    ownerId: string,
+    photoIds: string[],
+  ): Promise<string[]> {
+    const unique = [...new Set(photoIds)];
+    const found = await this.prisma.photo.findMany({
+      where: { id: { in: unique }, ownerId, status: 'READY' },
+      select: { id: true },
+    });
+    if (found.length !== unique.length) {
+      const ok = new Set(found.map((p) => p.id));
+      throw new AppError(
+        MEDIA_ERROR_CODES.PHOTO_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Photo not found',
+        { photoIds: unique.filter((id) => !ok.has(id)) },
+      );
+    }
+    return unique;
+  }
+}

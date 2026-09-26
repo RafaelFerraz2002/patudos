@@ -4,17 +4,32 @@ import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { type Animal } from '@/api/animals';
 import { ApiClientError } from '@/api/client';
+import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
+import { PostGrid } from '@/components/ui/PostGrid';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { computeAge } from '@/features/animals/age';
+import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
+import { describeFollowError, useToggleFollow } from '@/features/animals/follow';
 import { breedName } from '@/features/animals/labels';
+import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
+import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
-import { radius, spacing, useTheme } from '@/theme';
+import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function AnimalDetailScreen() {
   const { t } = useTranslation();
@@ -60,6 +75,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   const router = useRouter();
   const me = useMe();
   const isOwner = animal.qrToken !== undefined || me.data?.id === animal.owner.id;
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const age = computeAge(animal.birthDate, animal.birthPrecision);
   const rows: { label: string; value: string }[] = [
@@ -99,16 +115,41 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       <Gallery photos={animal.photos} name={animal.name} />
 
       <View style={styles.headerBlock}>
-        <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
-          {animal.name}
-        </Text>
-        <Text style={[styles.owner, { color: colors.muted }]}>
-          {t('animals.detail.ownerLine', { name: animal.owner.displayName })}
-        </Text>
+        <View style={styles.nameRow}>
+          <View style={styles.nameText}>
+            <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
+              {animal.name}
+            </Text>
+            <Text style={[styles.owner, { color: colors.muted }]}>
+              {t('animals.detail.ownerLine', { name: animal.owner.displayName })}
+            </Text>
+          </View>
+          {!isOwner ? (
+            <AnimalModerationMenu
+              animal={animal}
+              onReported={(text) => setNotice({ kind: 'success', text })}
+              onBlocked={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)');
+              }}
+            />
+          ) : null}
+        </View>
+        {!isOwner ? (
+          <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />
+        ) : null}
+        {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
       </View>
 
       <View style={styles.stats}>
-        <Stat value={animal.followersCount} label={t('animals.detail.followers')} />
+        <Stat
+          value={animal.followersCount}
+          label={t('animals.detail.followers')}
+          accessibilityHint={t('animals.profile.followersLink', { name: animal.name })}
+          onPress={() =>
+            router.push({ pathname: '/animals/[id]/followers', params: { id: animal.id } })
+          }
+        />
         <Stat value={animal.postsCount} label={t('animals.detail.posts')} />
       </View>
 
@@ -135,7 +176,93 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       {isOwner ? (
         <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
       ) : null}
+
+      <PostsSection animalId={animal.id} />
     </ScrollView>
+  );
+}
+
+function FollowButton({ animal, onError }: { animal: Animal; onError: (text: string) => void }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const status = useSession((s) => s.status);
+  const toggle = useToggleFollow(animal.id);
+  const following = animal.followedByMe;
+
+  const onPress = () => {
+    if (status !== 'signedIn') {
+      router.push('/(auth)/login');
+      return;
+    }
+    toggle.mutate(!following, {
+      onError: (err) => {
+        const described = describeFollowError(err);
+        if (described.kind === 'signIn') router.push('/(auth)/login');
+        else onError(t(described.key));
+      },
+    });
+  };
+
+  return (
+    <Button
+      label={t(following ? 'animals.follow.following' : 'animals.follow.follow')}
+      variant={following ? 'secondary' : 'primary'}
+      onPress={onPress}
+      disabled={toggle.isPending}
+      accessibilityHint={t(
+        following ? 'animals.follow.unfollowHint' : 'animals.follow.followHint',
+        {
+          name: animal.name,
+        },
+      )}
+      style={styles.follow}
+    />
+  );
+}
+
+function PostsSection({ animalId }: { animalId: string }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const posts = useAnimalPosts(animalId);
+  const rows = chunkRows(toGridItems(posts.data?.pages));
+
+  return (
+    <View style={styles.posts}>
+      <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+        {t('animals.profile.postsTitle')}
+      </Text>
+      {posts.isPending ? (
+        <StateView kind="loading" title={t('common.loading')} />
+      ) : posts.isError ? (
+        <StateView
+          kind="error"
+          title={t('animals.profile.postsErrorTitle')}
+          actionLabel={t('common.retry')}
+          onAction={() => void posts.refetch()}
+        />
+      ) : rows.length === 0 ? (
+        <StateView
+          kind="empty"
+          icon="images-outline"
+          title={t('animals.profile.postsEmptyTitle')}
+          body={t('animals.profile.postsEmptyBody')}
+        />
+      ) : (
+        <PostGrid
+          rows={rows}
+          onPress={(id) => router.push({ pathname: '/posts/[id]', params: { id } })}
+          hasMore={posts.hasNextPage}
+          loadingMore={posts.isFetchingNextPage}
+          onLoadMore={() => void posts.fetchNextPage()}
+          labels={{
+            tile: (index, total) => t('animals.profile.postThumb', { index, total }),
+            multiPhoto: t('animals.profile.multiPhoto'),
+            loadMore: t('animals.profile.loadMore'),
+          }}
+        />
+      )}
+    </View>
   );
 }
 
@@ -193,13 +320,37 @@ function Gallery({ photos, name }: { photos: Photo[]; name: string }) {
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({
+  value,
+  label,
+  onPress,
+  accessibilityHint,
+}: {
+  value: number;
+  label: string;
+  onPress?: () => void;
+  accessibilityHint?: string;
+}) {
   const { colors } = useTheme();
+  if (!onPress) {
+    return (
+      <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+        <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+        <Text style={[styles.statLabel, { color: colors.muted }]}>{label}</Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}`}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stat, { opacity: pressed ? 0.7 : 1 }]}
+    >
       <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: colors.muted }]}>{label}</Text>
-    </View>
+      <Text style={[styles.statLabel, { color: colors.primary }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -311,11 +462,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   counterText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  headerBlock: { paddingHorizontal: spacing.md, gap: spacing.xs },
+  headerBlock: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  nameText: { flex: 1, gap: spacing.xs },
   name: { fontSize: 26, fontWeight: '800' },
   owner: { fontSize: 15 },
+  follow: { minHeight: MIN_TOUCH + 4 },
   stats: { flexDirection: 'row', paddingHorizontal: spacing.md, gap: spacing.lg },
-  stat: { alignItems: 'flex-start' },
+  stat: { alignItems: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' },
+  posts: { gap: spacing.sm, marginTop: spacing.sm },
+  sectionTitle: { fontSize: 18, fontWeight: '700', paddingHorizontal: spacing.md },
   statValue: { fontSize: 20, fontWeight: '700' },
   statLabel: { fontSize: 13 },
   card: {

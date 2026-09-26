@@ -1,0 +1,83 @@
+import {
+  FUZZ_MAX_M,
+  FUZZ_MIN_M,
+  fuzzLatLng,
+  haversineM,
+  metresToKm1,
+} from './geo.js';
+
+/** mulberry32: small seeded PRNG in [0, 1). */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const PORTO = { lat: 41.1579, lng: -8.6291 };
+const LISBOA = { lat: 38.7223, lng: -9.1393 };
+
+describe('fuzzLatLng', () => {
+  it('is deterministic for a given rng and never returns the input point', () => {
+    const a = fuzzLatLng(PORTO, seeded(42));
+    const b = fuzzLatLng(PORTO, seeded(42));
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(PORTO);
+  });
+
+  it('moves the point between 100 and 300 m away', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const out = fuzzLatLng(PORTO, seeded(seed));
+      const d = haversineM(PORTO, out);
+      expect(d).toBeGreaterThanOrEqual(FUZZ_MIN_M - 0.5);
+      expect(d).toBeLessThanOrEqual(FUZZ_MAX_M + 0.5);
+    }
+  });
+
+  it('covers every direction (not just one quadrant)', () => {
+    const quadrants = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const out = fuzzLatLng(PORTO, seeded(seed));
+      quadrants.add(
+        `${out.lat >= PORTO.lat ? 'N' : 'S'}${out.lng >= PORTO.lng ? 'E' : 'W'}`,
+      );
+    }
+    expect(quadrants.size).toBe(4);
+  });
+
+  it('honours the rng extremes', () => {
+    const min = fuzzLatLng(PORTO, () => 0);
+    expect(haversineM(PORTO, min)).toBeCloseTo(FUZZ_MIN_M, 0);
+    const max = fuzzLatLng(PORTO, () => 0.999999);
+    expect(haversineM(PORTO, max)).toBeCloseTo(FUZZ_MAX_M, 0);
+  });
+
+  it('keeps coordinates in range near the antimeridian and the poles', () => {
+    const east = fuzzLatLng({ lat: 0, lng: 179.9999 }, () => 0.25);
+    expect(east.lng).toBeGreaterThanOrEqual(-180);
+    expect(east.lng).toBeLessThanOrEqual(180);
+    const pole = fuzzLatLng({ lat: 89.9999, lng: 0 }, () => 0.999);
+    expect(pole.lat).toBeLessThanOrEqual(90);
+    expect(pole.lng).toBeGreaterThanOrEqual(-180);
+    expect(pole.lng).toBeLessThanOrEqual(180);
+  });
+});
+
+describe('haversineM / metresToKm1', () => {
+  it('measures Porto → Lisboa at roughly 274 km', () => {
+    const km = haversineM(PORTO, LISBOA) / 1000;
+    expect(km).toBeGreaterThan(270);
+    expect(km).toBeLessThan(276);
+  });
+
+  it('rounds to one decimal km', () => {
+    expect(metresToKm1(0)).toBe(0);
+    expect(metresToKm1(149)).toBe(0.1);
+    expect(metresToKm1(250)).toBe(0.3);
+    expect(metresToKm1(273_960)).toBe(274);
+  });
+});

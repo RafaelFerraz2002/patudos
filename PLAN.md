@@ -176,13 +176,13 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] e2e: ninguém edita/apaga animal alheio; microchip nunca aparece em respostas de terceiros
 - [x] Seed: utilizadores + animais no Porto, Lisboa, Amarante
 
-### Fase 2 — Rede social
+### Fase 2 — Rede social ✅ (26-09-2026)
 
-- [ ] Posts (1–10 fotos, vários animais meus), likes, comentários, seguir animais
-- [ ] Feeds “A seguir” e “Perto de ti” (raio configurável), paginação por cursor
-- [ ] Perfil do animal: grelha, seguidores, nº publicações
-- [ ] Denúncias, bloqueios (filtram feeds, comentários e chat), painel admin no mobile (role ADMIN)
-- [ ] e2e: autorização, bloqueios, cursor estável
+- [x] Posts (1–10 fotos, vários animais meus), likes, comentários, seguir animais
+- [x] Feeds “A seguir” e “Perto de ti” (raio configurável), paginação por cursor
+- [x] Perfil do animal: grelha, seguidores, nº publicações
+- [x] Denúncias, bloqueios (filtram feeds, comentários e chat), painel admin no mobile (role ADMIN)
+- [x] e2e: autorização, bloqueios, cursor estável
 
 ### Fase 3 — Perdidos & Achados
 
@@ -233,6 +233,12 @@ WebSockets para chat, cache/CDN de imagens.
 13. **Uploads de emergência (Fase 3)** — o tamanho do ficheiro só é verificado depois do PUT (HEAD no `complete`); com rate limit de 30 uploads/min por utilizador aceita-se o risco de uploads grandes descartados.
 
 14. **Língua** — o `locale` do utilizador (servidor) prevalece sobre a língua do dispositivo; é persistido localmente para o arranque e as trocas em runtime são adiadas para fora das transições de navegação (ver CLAUDE.md).
+
+15. **Localização das publicações** — só se guarda um ponto já deslocado 100–300 m numa direção aleatória (`posts/geo.ts`); o ponto exato nunca chega à BD. O feed "Perto de ti" usa `ST_DWithin` numa query `$queryRaw` com keyset `(createdAt, id)` e hidrata com o Prisma; `distanceKm` arredondado a 0,1 km.
+16. **Visibilidade num só sítio** — `posts/post-visibility.ts#visibleWhere(viewerId, hiddenUserIds)`: autor bloqueado (nos dois sentidos) → invisível; `hiddenAt` só visível ao autor; `FOLLOWERS` visível ao autor e a quem segue um dos animais marcados. Todas as leituras (post, likes, comentários, grelha, feeds) usam a mesma regra.
+17. **Bloquear é simétrico** para visibilidade e remove os follows entre os dois utilizadores nos dois sentidos.
+18. **Moderação** — uma decisão do moderador fecha todas as denúncias abertas sobre o mesmo alvo; `HIDE_CONTENT` só para POST/COMMENT; `SUSPEND_USER` revoga os refresh tokens; não se suspendem admins. Utilizadores suspensos recebem 403 `ACCOUNT_SUSPENDED` em todos os pedidos.
+19. **Rate limits por rota** (`THROTTLE_*_LIMIT`) são lidos do ambiente no momento da definição da classe (o decorator não tem acesso ao `ConfigService`); as variáveis continuam validadas em `config/env.ts`. Nota: o `ThrottlerGuard` conta também pedidos rejeitados (4xx).
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 

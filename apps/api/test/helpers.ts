@@ -4,6 +4,7 @@ import {
   type AuthTokens,
   type OwnerAnimal,
   type Photo,
+  type Post,
   type PrivateUser,
 } from '@patudos/shared';
 import sharp from 'sharp';
@@ -140,4 +141,79 @@ export async function makeAdmin(
   await app
     .get(PrismaService)
     .user.update({ where: { id: userId }, data: { role: 'ADMIN' } });
+}
+
+// ---------- posts ----------
+
+/** Inserts a READY photo row directly (no upload), as the media pipeline would leave it. */
+export async function createReadyPhotoRow(
+  app: INestApplication,
+  ownerId: string,
+): Promise<string> {
+  const { PrismaService } = await import('../src/prisma/prisma.service.js');
+  const key = `photos/${randomUUID()}`;
+  const photo = await app.get(PrismaService).photo.create({
+    data: {
+      ownerId,
+      status: 'READY',
+      contentType: 'image/jpeg',
+      width: 2048,
+      height: 1536,
+      variants: {
+        thumb: { key: `${key}/thumb.webp`, width: 320, height: 240 },
+        medium: { key: `${key}/medium.webp`, width: 1080, height: 810 },
+        large: { key: `${key}/large.webp`, width: 2048, height: 1536 },
+      },
+    },
+  });
+  return photo.id;
+}
+
+/** Creates a post through the real endpoint (counts against the 20/min throttle). */
+export async function createTestPost(
+  app: INestApplication,
+  auth: { Authorization: string },
+  body: Record<string, unknown>,
+): Promise<Post> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/posts')
+    .set(auth)
+    .send(body)
+    .expect(201);
+  return res.body as Post;
+}
+
+/**
+ * Inserts a post row directly (for bulk fixtures; bypasses the throttle and the
+ * postsCount bookkeeping). `createdAt` lets tests build a deterministic timeline.
+ */
+export async function insertTestPost(
+  app: INestApplication,
+  data: {
+    authorId: string;
+    animalIds: string[];
+    photoIds: string[];
+    caption?: string;
+    visibility?: 'PUBLIC' | 'FOLLOWERS';
+    createdAt?: Date;
+  },
+): Promise<string> {
+  const { PrismaService } = await import('../src/prisma/prisma.service.js');
+  const post = await app.get(PrismaService).post.create({
+    data: {
+      authorId: data.authorId,
+      caption: data.caption ?? '',
+      visibility: data.visibility ?? 'PUBLIC',
+      createdAt: data.createdAt,
+      animals: { create: data.animalIds.map((animalId) => ({ animalId })) },
+      photos: {
+        create: data.photoIds.map((photoId, position) => ({
+          photoId,
+          position,
+        })),
+      },
+    },
+    select: { id: true },
+  });
+  return post.id;
 }

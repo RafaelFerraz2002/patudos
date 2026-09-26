@@ -84,7 +84,7 @@ function SignedInProfile() {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileHeader user={user} />
         <MyAnimalsSection />
-        <ProfileActions />
+        <ProfileActions isAdmin={user.role === 'ADMIN'} />
       </ScrollView>
     </Screen>
   );
@@ -112,7 +112,7 @@ function ProfileHeader({ user }: { user: PrivateUser }) {
   );
 }
 
-function ProfileActions() {
+function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const endSession = useEndSession();
@@ -132,6 +132,18 @@ function ProfileActions() {
         loading={exportData.isPending}
         onPress={() => exportData.mutate(t('auth.profile.exportTitle'))}
       />
+      <ActionRow
+        icon="ban-outline"
+        label={t('moderation.blocks.title')}
+        onPress={() => router.push('/profile/blocks')}
+      />
+      {isAdmin ? (
+        <ActionRow
+          icon="shield-checkmark-outline"
+          label={t('moderation.admin.title')}
+          onPress={() => router.push('/admin/reports')}
+        />
+      ) : null}
       <ActionRow
         icon="log-out-outline"
         label={t('auth.profile.signOut')}
