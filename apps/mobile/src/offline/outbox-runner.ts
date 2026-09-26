@@ -11,7 +11,7 @@ import { uploadPhoto } from '@/api/uploads';
 import { useSession } from '@/auth/session-store';
 import { alertKeys } from '@/features/alerts/keys';
 import { foundKeys } from '@/features/found/keys';
-import { dropPhotos } from './outbox-photos';
+import { discardOutboxItem } from './outbox-actions';
 import {
   type OutboxItem,
   outboxItemsFor,
@@ -81,8 +81,7 @@ export async function flushOutbox(deps: OutboxDeps): Promise<FlushResult> {
       outbox.markSending(item.id);
       try {
         const stale = await send(item, deps);
-        outbox.remove(item.id);
-        dropPhotos(item.id);
+        discardOutboxItem(item.id);
         result.sent += 1;
         // Not awaited: a refetch that fails must not turn a delivered item into a failure.
         for (const filters of stale) void deps.queryClient.invalidateQueries(filters);
@@ -108,10 +107,17 @@ export async function flushOutbox(deps: OutboxDeps): Promise<FlushResult> {
   return result;
 }
 
+/**
+ * Uploads the item's photos, resuming after the ones a previous attempt already uploaded
+ * (their ids are persisted on the item, so a retry never re-sends them).
+ */
 async function uploadAll(item: OutboxItem, deps: OutboxDeps): Promise<string[]> {
   const upload = deps.uploadPhoto ?? uploadPhoto;
-  const ids: string[] = [];
-  for (const uri of item.photoUris) ids.push((await upload(uri)).id);
+  const ids = [...(item.uploadedPhotoIds ?? [])];
+  for (const uri of item.photoUris.slice(ids.length)) {
+    ids.push((await upload(uri)).id);
+    useOutbox.getState().setUploadedPhotoIds(item.id, [...ids]);
+  }
   return ids;
 }
 
@@ -137,7 +143,8 @@ async function send(item: OutboxItem, deps: OutboxDeps): Promise<InvalidateQuery
       const body: CreateSightingBody = rest;
       const photoId = item.photoUris.length ? (await uploadAll(item, deps))[0] : body.photoId;
       await alerts.addSighting(alertId, { ...body, photoId }, item.id);
-      // The detail too (exact: its prefix would refetch the matches as well): sightingsCount.
+      // The alert detail shows sightingsCount, so refresh it too. `exact` keeps this from
+      // also refetching the matches list, which lives under the same key prefix.
       return [
         { queryKey: alertKeys.sightings(alertId) },
         { queryKey: alertKeys.detail(alertId), exact: true },

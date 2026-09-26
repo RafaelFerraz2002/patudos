@@ -22,6 +22,8 @@ export interface OutboxItem {
   body: OutboxBody;
   /** Local copies under documentDirectory/outbox/<id>/; uploaded at flush time. */
   photoUris: string[];
+  /** Ids of `photoUris` already uploaded by an earlier attempt, in order (skipped on retry). */
+  uploadedPhotoIds?: string[];
   status: OutboxStatus;
   attempts: number;
   lastError: string | null;
@@ -36,6 +38,8 @@ interface OutboxState {
   /** Back to pending after a network failure mid-send (still offline). */
   markPending: (id: string) => void;
   markFailed: (id: string, error: string) => void;
+  setUploadedPhotoIds: (id: string, photoIds: string[]) => void;
+  /** Store only; use `discardOutboxItem` / `clearOutbox` (outbox-actions) to also drop photos. */
   remove: (id: string) => void;
   clear: () => void;
 }
@@ -74,6 +78,10 @@ export const useOutbox = create<OutboxState>()(
       markFailed: (id, error) =>
         set((s) => ({
           items: patch(s.items, id, (i) => ({ ...i, status: 'failed', lastError: error })),
+        })),
+      setUploadedPhotoIds: (id, photoIds) =>
+        set((s) => ({
+          items: patch(s.items, id, (i) => ({ ...i, uploadedPhotoIds: photoIds })),
         })),
       remove: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
       clear: () => set({ items: [] }),

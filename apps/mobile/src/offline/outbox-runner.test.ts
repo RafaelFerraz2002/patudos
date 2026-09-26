@@ -179,6 +179,27 @@ describe('flushOutbox', () => {
     expect(useOutbox.getState().items[0]?.status).toBe('pending');
   });
 
+  it('resumes photo uploads after the ones an earlier attempt already uploaded', async () => {
+    enqueue(
+      { id: 'k1', kind: 'found', userId: user.id, body: foundBody, photoUris: ['f1', 'f2', 'f3'] },
+      '2026-09-26T10:00:01.000Z',
+    );
+    deps.uploadPhoto
+      .mockResolvedValueOnce({ id: 'p1' })
+      .mockRejectedValueOnce(offline())
+      .mockImplementation(async (uri: string) => ({ id: `retry-${uri}` }));
+
+    expect(await flush()).toMatchObject({ offline: true });
+    expect(useOutbox.getState().items[0]?.uploadedPhotoIds).toEqual(['p1']);
+
+    expect(await flush()).toMatchObject({ sent: 1 });
+    expect(deps.uploadPhoto.mock.calls.map((c) => c[0])).toEqual(['f1', 'f2', 'f2', 'f3']);
+    expect(deps.foundApi.create).toHaveBeenCalledWith(
+      { ...foundBody, photoIds: ['p1', 'retry-f2', 'retry-f3'] },
+      'k1',
+    );
+  });
+
   it('marks a 4xx rejection as failed and carries on with the next item', async () => {
     enqueue(
       { id: 'k1', kind: 'alert', userId: user.id, body: alertBody, photoUris: [] },

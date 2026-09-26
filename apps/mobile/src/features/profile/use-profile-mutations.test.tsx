@@ -7,6 +7,7 @@ import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
 import { unregisterForPush } from '@/notifications/push';
+import { dropPhotos } from '@/offline/outbox-photos';
 import { useOutbox } from '@/offline/outbox-store';
 import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
 
@@ -21,6 +22,7 @@ jest.mock('@/api/client', () => {
   return { ...actual, apiFetch: jest.fn().mockResolvedValue(undefined) };
 });
 
+jest.mock('@/offline/outbox-photos', () => ({ dropPhotos: jest.fn(), stashPhotos: jest.fn() }));
 jest.mock('@/notifications/push', () => ({ unregisterForPush: jest.fn(async () => {}) }));
 
 const api = meApi as jest.Mocked<typeof meApi>;
@@ -84,7 +86,7 @@ describe('useDeleteAccount', () => {
     expect(removeQueries).toHaveBeenCalled();
   });
 
-  it("unregisters push and drops the user's offline outbox when the session ends", async () => {
+  it('unregisters push and drops the offline outbox and its photos when the session ends', async () => {
     api.delete.mockResolvedValue(undefined);
     useOutbox.getState().enqueue({
       id: 'k1',
@@ -95,7 +97,7 @@ describe('useDeleteAccount', () => {
         lastSeenAt: '2026-09-26T10:00:00.000Z',
         lastSeenLocation: { lat: 41.15, lng: -8.61 },
       },
-      photoUris: [],
+      photoUris: ['file:///doc/outbox/k1/0-a.jpg'],
     });
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
@@ -106,6 +108,7 @@ describe('useDeleteAccount', () => {
 
     expect(unregisterForPush).toHaveBeenCalled();
     expect(useOutbox.getState().items).toEqual([]);
+    expect(dropPhotos).toHaveBeenCalledWith('k1');
   });
 
   it('keeps the session when the password is wrong', async () => {
