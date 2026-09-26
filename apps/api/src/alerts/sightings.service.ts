@@ -34,7 +34,7 @@ import {
   toSightingDto,
 } from './sighting.mapper.js';
 
-/** Most sightings `order=seenAt` (the trail, unpaginated) returns: the oldest ones. */
+/** Most sightings `order=seenAt` (the trail, unpaginated) returns: the latest ones. */
 export const SIGHTING_TRAIL_MAX = 500;
 
 export interface CreateSightingOptions {
@@ -148,8 +148,8 @@ export class SightingsService {
 
   /**
    * Sightings of an alert the viewer may see. `order=createdAt`: newest first, cursor
-   * paginated. `order=seenAt`: oldest first (the owner's trail), one page of at most
-   * SIGHTING_TRAIL_MAX.
+   * paginated. `order=seenAt`: the latest SIGHTING_TRAIL_MAX by seenAt, oldest first (the
+   * owner's trail ends where the animal was seen last), one page.
    * Only the alert owner gets exact points and contact phones.
    */
   async list(
@@ -172,10 +172,11 @@ export class SightingsService {
     if (query.order === 'seenAt') {
       const rows = await this.prisma.sighting.findMany({
         where,
-        orderBy: [{ seenAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ seenAt: 'desc' }, { id: 'desc' }],
         take: SIGHTING_TRAIL_MAX,
         include: this.include,
       });
+      rows.reverse();
       return { items: await this.toDtos(rows, isOwner), nextCursor: null };
     }
 

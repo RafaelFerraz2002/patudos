@@ -213,24 +213,30 @@ describe('map & public alert endpoints (e2e)', () => {
       expect(ids(elsewhere.items)).not.toContain(`FOUND:${foundId}`);
     });
 
-    it('applies since to the item time (default: the last 30 days)', async () => {
-      const oldSpot = offsetSpot(spot, 3000, 3000);
+    it('applies since to found reports and sightings (default: the last 30 days), never to ACTIVE alerts', async () => {
+      // Outside bboxAround(spot): an ACTIVE alert shows whatever since, so it would join
+      // the other tests' pins.
+      const oldSpot = offsetSpot(spot, 30_000, 30_000);
       const old = await lostDog(oldSpot, 'Farrusco', {
         lastSeenAt: minutesAgo(40 * DAY_MIN),
       });
       const bbox = bboxAround(oldSpot, 0.01);
-      expect(ids((await getMap({ bbox })).items)).toEqual([]);
-      const withSince = await getMap({
-        bbox,
-        since: minutesAgo(50 * DAY_MIN),
-      });
-      expect(ids(withSince.items)).toEqual([`ALERT:${old.alert.id}`]);
+      // Still missing after 40 days: the alert shows with the default since...
+      expect(ids((await getMap({ bbox })).items)).toEqual([
+        `ALERT:${old.alert.id}`,
+      ]);
+      // ...and with any since.
+      expect(
+        ids((await getMap({ bbox, since: minutesAgo(20) })).items),
+      ).toEqual([`ALERT:${old.alert.id}`]);
       const recentOnly = await getMap({
         bbox: bboxAround(spot),
         since: minutesAgo(20),
       });
-      // The sighting (seen 30 min ago) and the alert (last seen 1 h ago) are older.
-      expect(ids(recentOnly.items)).toEqual([`FOUND:${foundId}`]);
+      // The sighting (seen 30 min ago) is older; the alert (last seen 1 h ago) still shows.
+      expect(ids(recentOnly.items).sort()).toEqual(
+        [`ALERT:${dog.alert.id}`, `FOUND:${foundId}`].sort(),
+      );
     });
 
     it('hides alerts, sightings and reports of users hidden for the viewer', async () => {

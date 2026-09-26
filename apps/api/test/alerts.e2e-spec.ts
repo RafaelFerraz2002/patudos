@@ -1033,7 +1033,7 @@ describe('alerts & sightings (e2e)', () => {
         .get(`/v1/alerts/${alert.id}/sightings?order=distance`)
         .expect(422);
     });
-    it('order=seenAt returns at most SIGHTING_TRAIL_MAX sightings, the oldest ones', async () => {
+    it('order=seenAt returns the newest SIGHTING_TRAIL_MAX sightings, oldest first', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);
       const total = SIGHTING_TRAIL_MAX + 1;
@@ -1057,9 +1057,16 @@ describe('alerts & sightings (e2e)', () => {
       expect(trail.nextCursor).toBeNull();
       const times = trail.items.map((i) => Date.parse(i.seenAt));
       expect(times).toEqual([...times].sort((x, y) => x - y));
-      // The newest one (1 minute ago) is the one left out.
-      const newest = Math.max(...times);
-      expect(Date.now() - newest).toBeGreaterThan(90_000);
+      // The oldest one is left out: the trail ends at the latest sighting.
+      const newest = await prisma.sighting.findMany({
+        where: { alertId: alert.id },
+        orderBy: [{ seenAt: 'desc' }, { id: 'desc' }],
+        take: SIGHTING_TRAIL_MAX,
+        select: { id: true },
+      });
+      expect(trail.items.map((i) => i.id)).toEqual(
+        newest.map((r) => r.id).reverse(),
+      );
     });
   });
 

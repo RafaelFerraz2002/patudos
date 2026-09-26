@@ -10,6 +10,7 @@ export const mapQuerySchema = z.object({
   species: z.enum(SPECIES).optional(),
   /** CSV of MAP_ITEM_TYPES; default all. */
   types: z.string().optional(),
+  /** Found reports and sightings at or after it; ACTIVE alerts always show. */
   since: z.iso.datetime().optional(),
 });
 export type MapQuery = z.input<typeof mapQuerySchema>;

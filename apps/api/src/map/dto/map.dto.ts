@@ -37,7 +37,7 @@ export class MapQueryDto {
 
   @ApiPropertyOptional({
     example: '2026-09-01T00:00:00.000Z',
-    description: `Only items at or after this time (default: ${MAP_DEFAULT_SINCE_DAYS} days ago)`,
+    description: `Only found reports and sightings at or after this time (default: ${MAP_DEFAULT_SINCE_DAYS} days ago); ACTIVE alerts always show, however long ago the animal was last seen`,
   })
   @IsOptional()
   @IsIsoUtc()
