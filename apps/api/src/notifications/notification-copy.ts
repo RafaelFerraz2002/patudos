@@ -1,4 +1,4 @@
-import { type NotificationType } from '@patudos/shared';
+import { type NotificationType, SPECIES, type Species } from '@patudos/shared';
 import { en, ptPT } from '@patudos/shared/i18n';
 
 export type PushLocale = 'pt-PT' | 'en';
@@ -16,16 +16,30 @@ export function interpolate(
   });
 }
 
-/** Push title/body for a notification in the recipient's language. */
+const isSpecies = (v: unknown): v is Species =>
+  typeof v === 'string' && (SPECIES as readonly string[]).includes(v);
+
+/**
+ * Push title/body for a notification in the recipient's language. A `species` code in the
+ * payload is shown as its translated label, lower-cased for the middle of a sentence
+ * ("Um cão foi encontrado…"); the stored payload keeps the raw code.
+ */
 export function pushCopy(
   type: NotificationType,
   payload: Record<string, unknown>,
   locale: PushLocale,
 ): { title: string; body: string } {
-  const dict = dictionaries[locale].notifications;
+  const dict = dictionaries[locale];
+  const params = isSpecies(payload.species)
+    ? {
+        ...payload,
+        species:
+          dict.animals.species[payload.species].toLocaleLowerCase(locale),
+      }
+    : payload;
   return {
-    title: interpolate(dict.pushTitle[type], payload),
-    body: interpolate(dict.types[type], payload),
+    title: interpolate(dict.notifications.pushTitle[type], params),
+    body: interpolate(dict.notifications.types[type], params),
   };
 }
 

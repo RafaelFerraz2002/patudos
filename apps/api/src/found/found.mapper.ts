@@ -1,0 +1,61 @@
+import { type Prisma } from '../generated/prisma/client.js';
+import { type PhotoDto, toPhotoDto } from '../media/photo.mapper.js';
+import { type StorageService } from '../storage/storage.service.js';
+import { type UsersService } from '../users/users.service.js';
+import { type FoundReportDto } from './dto/found.dto.js';
+import { type FoundPoints } from './found.geo.repository.js';
+
+/** Include every found-report read uses so one row (+ its points) maps to a full DTO. */
+export function foundInclude(users: UsersService) {
+  return {
+    photos: { include: { photo: true }, orderBy: { position: 'asc' } },
+    reporter: { select: users.publicSelect },
+    _count: { select: { matches: { where: { dismissedAt: null } } } },
+  } satisfies Prisma.FoundReportInclude;
+}
+
+export type FoundRow = Prisma.FoundReportGetPayload<{
+  include: ReturnType<typeof foundInclude>;
+}>;
+
+export interface FoundMapContext {
+  users: UsersService;
+  storage: StorageService;
+  viewerId: string | null;
+  points: FoundPoints;
+  /** Reporter, or owner of an alert with a live match (found-visibility.ts). */
+  exact: boolean;
+  /** Only the nearby list sets it. */
+  distanceKm?: number;
+}
+
+export function toFoundDto(
+  row: FoundRow,
+  ctx: FoundMapContext,
+): FoundReportDto {
+  const isMine = ctx.viewerId !== null && row.reporterId === ctx.viewerId;
+  const point = ctx.exact ? ctx.points.exact : ctx.points.public;
+  const dto: FoundReportDto = {
+    id: row.id,
+    status: row.status,
+    species: row.species,
+    size: row.size,
+    colors: row.colors,
+    sex: row.sex,
+    custody: row.custody,
+    note: row.note,
+    location: { lat: point.lat, lng: point.lng },
+    approximate: !ctx.exact,
+    foundAt: row.foundAt.toISOString(),
+    photos: row.photos
+      .map((fp) => toPhotoDto(fp.photo, ctx.storage))
+      .filter((p): p is PhotoDto => p !== null),
+    reporter: ctx.users.toPublicDto(row.reporter),
+    isMine,
+    matchesCount: isMine ? row._count.matches : 0,
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+  if (ctx.distanceKm !== undefined) dto.distanceKm = ctx.distanceKm;
+  return dto;
+}

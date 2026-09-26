@@ -20,6 +20,24 @@ describe('pushCopy', () => {
     ).toEqual({ title: 'New message', body: 'Rui: Hello' });
   });
 
+  it('translates a species code in the payload into the recipient language', () => {
+    const payload = { foundReportId: 'x', species: 'DOG', distanceKm: 0.8 };
+    expect(pushCopy('FOUND_NEARBY', payload, 'pt-PT').body).toBe(
+      'Um cão foi encontrado a 0.8 km de ti',
+    );
+    expect(pushCopy('FOUND_NEARBY', payload, 'en').body).toBe(
+      'A dog was found 0.8 km from you',
+    );
+    // The stored payload keeps the raw code.
+    expect(payload.species).toBe('DOG');
+  });
+
+  it('leaves unknown species values untouched', () => {
+    expect(
+      pushCopy('FOUND_NEARBY', { species: 'Dragon', distanceKm: 1 }, 'en').body,
+    ).toBe('A Dragon was found 1 km from you');
+  });
+
   it('renders missing params as an empty string', () => {
     expect(pushCopy('SIGHTING', {}, 'pt-PT').body).toBe('Alguém viu ');
   });

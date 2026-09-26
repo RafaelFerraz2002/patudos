@@ -12,7 +12,6 @@ import {
 import request from 'supertest';
 import { flushBackgroundJobs } from '../src/common/after-response.js';
 import { haversineM, type LatLng } from '../src/common/geo.js';
-import { AlertsGeoRepository } from '../src/alerts/alerts.geo.repository.js';
 import { SIGHTING_TRAIL_MAX } from '../src/alerts/sightings.service.js';
 import {
   MATCHING_HOOK,
@@ -1183,74 +1182,6 @@ describe('alerts & sightings (e2e)', () => {
         })
         .expect(422);
       expect(anon.body.code).toBe('VALIDATION_ERROR');
-    });
-  });
-
-  // ---------- geo repository (used by matching) ----------
-
-  describe('AlertsGeoRepository', () => {
-    it('candidatesForFound: ACTIVE, same species, within 30 km and the date window', async () => {
-      const geo = app.get(AlertsGeoRepository);
-      const spot: LatLng = {
-        lat: 37.2 + Math.random() * 0.2,
-        lng: -8.2 + Math.random() * 0.2,
-      };
-      const dog = await ownerWithAnimal('Cão perto');
-      const dogAlert = await createTestAlert(
-        app,
-        dog.owner.auth,
-        dog.animal.id,
-        {
-          lastSeenLocation: north(spot, 10_000),
-          lastSeenAt: minutesAgo(60 * 24 * 3),
-        },
-      );
-      const cat = await registerUser(app);
-      const catAnimal = await createTestAnimal(app, cat.auth, {
-        species: 'CAT',
-      });
-      const catAlert = await createTestAlert(app, cat.auth, catAnimal.id, {
-        lastSeenLocation: spot,
-      });
-      const far = await ownerWithAnimal('Cão longe');
-      const farAlert = await createTestAlert(
-        app,
-        far.owner.auth,
-        far.animal.id,
-        {
-          lastSeenLocation: north(spot, 40_000),
-        },
-      );
-
-      const rows = await geo.candidatesForFound({
-        species: 'DOG',
-        point: spot,
-        foundAt: new Date(),
-      });
-      const ids = rows.map((r) => r.id);
-      expect(ids).toContain(dogAlert.id);
-      expect(ids).not.toContain(catAlert.id);
-      expect(ids).not.toContain(farAlert.id);
-      const hit = rows.find((r) => r.id === dogAlert.id)!;
-      expect(hit).toMatchObject({
-        species: 'DOG',
-        size: 'MEDIUM',
-        colors: ['BLACK', 'WHITE'],
-        sex: 'MALE',
-      });
-      expect(Math.abs(hit.lat - north(spot, 10_000).lat)).toBeLessThan(1e-6);
-
-      // Found 70 days after the last sighting → outside the window.
-      const late = await geo.candidatesForFound({
-        species: 'DOG',
-        point: spot,
-        foundAt: new Date(Date.now() + 70 * 86_400_000),
-      });
-      expect(late.map((r) => r.id)).not.toContain(dogAlert.id);
-
-      const snap = await geo.snapshotRows([dogAlert.id]);
-      expect(snap).toHaveLength(1);
-      expect(snap[0]!.id).toBe(dogAlert.id);
     });
   });
 });

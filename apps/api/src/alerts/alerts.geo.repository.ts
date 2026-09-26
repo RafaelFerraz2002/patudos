@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { type Color, type Sex, type Size, type Species } from '@patudos/shared';
 import { type LatLng } from '../common/geo.js';
 import { type CursorKey } from '../common/pagination/cursor.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -13,35 +12,8 @@ export interface AlertNearbyHit extends CursorKey {
   distanceM: number;
 }
 
-/** What matching needs from an alert: the frozen snapshot fields + the last-seen point. */
-export interface AlertMatchRow extends LatLng {
-  id: string;
-  ownerId: string;
-  species: Species;
-  size: Size;
-  colors: Color[];
-  sex: Sex;
-  name: string;
-  lastSeenAt: Date;
-}
-
-/** Radius and date window in which an ACTIVE alert is a candidate for a found report. */
-export const CANDIDATE_RADIUS_M = 30_000;
-export const CANDIDATE_DAYS_BEFORE = 60;
-export const CANDIDATE_DAYS_AFTER = 1;
-
 const pointSql = (p: LatLng) =>
   Prisma.sql`ST_SetSRID(ST_MakePoint(${p.lng}::float8, ${p.lat}::float8), 4326)::geography`;
-
-const matchColumns = Prisma.sql`
-  a.id, a."ownerId", a."lastSeenAt",
-  a.snapshot->>'species' AS species, a.snapshot->>'size' AS size,
-  a.snapshot->'colors' AS colors, a.snapshot->>'sex' AS sex, a.snapshot->>'name' AS name,
-  ST_Y(a."lastSeenLocation"::geometry) AS lat, ST_X(a."lastSeenLocation"::geometry) AS lng`;
-
-function normaliseMatchRow(r: AlertMatchRow): AlertMatchRow {
-  return { ...r, lat: Number(r.lat), lng: Number(r.lng) };
-}
 
 /**
  * Geographic SQL for alerts and sightings. `LostAlert.lastSeenLocation`,
@@ -107,42 +79,6 @@ export class AlertsGeoRepository {
       createdAt: r.createdAt,
       distanceM: Number(r.distanceM),
     }));
-  }
-
-  /** Snapshot + last-seen point of the given alerts (for matching). */
-  async snapshotRows(ids: string[]): Promise<AlertMatchRow[]> {
-    if (ids.length === 0) return [];
-    const rows = await this.prisma.$queryRaw<AlertMatchRow[]>`
-      SELECT ${matchColumns}
-      FROM "LostAlert" a
-      WHERE a.id::text = ANY(${ids}::text[]) AND a."lastSeenLocation" IS NOT NULL`;
-    return rows.map(normaliseMatchRow);
-  }
-
-  /**
-   * ACTIVE alerts of the same species within CANDIDATE_RADIUS_M of a found animal whose
-   * last sighting falls in [foundAt − 60 d, foundAt + 1 d].
-   */
-  async candidatesForFound(found: {
-    species: Species;
-    point: LatLng;
-    foundAt: Date;
-  }): Promise<AlertMatchRow[]> {
-    const day = 86_400_000;
-    const from = new Date(
-      found.foundAt.getTime() - CANDIDATE_DAYS_BEFORE * day,
-    );
-    const to = new Date(found.foundAt.getTime() + CANDIDATE_DAYS_AFTER * day);
-    const rows = await this.prisma.$queryRaw<AlertMatchRow[]>`
-      SELECT ${matchColumns}
-      FROM "LostAlert" a
-      WHERE a.status = 'ACTIVE'
-        AND a."lastSeenLocation" IS NOT NULL
-        AND a.snapshot->>'species' = ${found.species}
-        AND ST_DWithin(a."lastSeenLocation", ${pointSql(found.point)}, ${CANDIDATE_RADIUS_M}::float8)
-        AND a."lastSeenAt" BETWEEN (${from.toISOString()}::timestamptz AT TIME ZONE 'UTC')
-                               AND (${to.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
-    return rows.map(normaliseMatchRow);
   }
 
   // ---------- sightings ----------

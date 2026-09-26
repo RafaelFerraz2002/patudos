@@ -314,9 +314,13 @@ export class ReportsService {
         if (!row.reporterId) throw anonymousSighting();
         return row.reporterId;
       }
-      // Found reports get real handling with their module (phase 3).
-      case 'FOUND_REPORT':
-        throw unsupportedTargetType();
+      case 'FOUND_REPORT': {
+        const row = await db.foundReport.findUnique({
+          where: { id: targetId },
+          select: { reporterId: true },
+        });
+        return row?.reporterId ?? null;
+      }
     }
   }
 
@@ -441,6 +445,26 @@ export class ReportsService {
         });
       }
     }
+
+    const foundIds = [...(ids.get('FOUND_REPORT') ?? [])];
+    if (foundIds.length) {
+      const reports = await this.prisma.foundReport.findMany({
+        where: { id: { in: foundIds } },
+        select: {
+          id: true,
+          species: true,
+          note: true,
+          reporter: { select: userSelect },
+        },
+      });
+      for (const f of reports) {
+        map.set(targetKey('FOUND_REPORT', f.id), {
+          excerpt: excerpt(joinExcerpt(f.species, f.note)),
+          user: this.users.toPublicDto(f.reporter),
+          hidden: f.reporter.status === 'SUSPENDED',
+        });
+      }
+    }
     return map;
   }
 
@@ -486,15 +510,6 @@ function anonymousSighting() {
     HttpStatus.UNPROCESSABLE_ENTITY,
     'Cannot report an anonymous sighting',
     [{ field: 'targetId', constraints: ['anonymousSighting'] }],
-  );
-}
-
-function unsupportedTargetType() {
-  return new AppError(
-    COMMON_ERROR_CODES.VALIDATION_ERROR,
-    HttpStatus.UNPROCESSABLE_ENTITY,
-    'Report target type not supported yet',
-    [{ field: 'targetType', constraints: ['unsupported'] }],
   );
 }
 

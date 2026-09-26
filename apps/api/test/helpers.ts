@@ -3,6 +3,8 @@ import { type INestApplication } from '@nestjs/common';
 import {
   type Alert,
   type AuthTokens,
+  type Match,
+  type FoundReport,
   type OwnerAnimal,
   type Photo,
   type Post,
@@ -266,4 +268,35 @@ export async function createTestSighting(
     })
     .expect(201);
   return res.body as Sighting;
+}
+
+/**
+ * Creates a found report for `auth`'s user through the real endpoint (201). The default
+ * point is a random spot in the mid-Atlantic, so a report created without `location`
+ * never matches the Porto alerts other suites create. Returns `{ report, matches }`.
+ */
+export async function createTestFoundReport(
+  app: INestApplication,
+  auth: { Authorization: string },
+  overrides: Record<string, unknown> = {},
+): Promise<{ report: FoundReport; matches: Match[] }> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/found-reports')
+    .set(auth)
+    .send({
+      species: 'DOG',
+      size: 'MEDIUM',
+      colors: ['BLACK', 'WHITE'],
+      sex: 'MALE',
+      custody: 'WITH_ME',
+      note: 'Encontrado junto ao rio',
+      location: {
+        lat: 30 + Math.random() * 5,
+        lng: -40 + Math.random() * 5,
+      },
+      foundAt: minutesAgo(10),
+      ...overrides,
+    })
+    .expect(201);
+  return res.body as { report: FoundReport; matches: Match[] };
 }
