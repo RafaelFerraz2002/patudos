@@ -112,8 +112,11 @@ export const publicAlertSchema = alertSchema.extend({
 });
 export type PublicAlert = z.infer<typeof publicAlertSchema>;
 
-/** Anonymous "Vi este animal". `website` is a honeypot: humans never fill it. */
-export const publicSightingBodySchema = createSightingBodySchema.extend({
+/**
+ * Anonymous "Vi este animal" (no photo: anonymous callers cannot upload). `website` is a
+ * honeypot: humans never fill it.
+ */
+export const publicSightingBodySchema = createSightingBodySchema.omit({ photoId: true }).extend({
   website: z.string().max(200).optional(),
 });
 export type PublicSightingBody = z.input<typeof publicSightingBodySchema>;

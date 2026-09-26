@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   type PublicAlert,
   type PublicSightingCreated,
@@ -67,8 +67,10 @@ export class PublicSightingCreatedDto implements PublicSightingCreated {
 
 // ---------- input ----------
 
-/** Mirrors `publicSightingBodySchema`: an anonymous "Vi este animal". */
-export class PublicSightingDto extends CreateSightingDto {
+/** Mirrors `publicSightingBodySchema`: an anonymous "Vi este animal" (no photo). */
+export class PublicSightingDto extends OmitType(CreateSightingDto, [
+  'photoId',
+] as const) {
   @Honeypot()
   website?: string;
 }

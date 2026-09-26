@@ -54,6 +54,8 @@ describe('privacy sweep (e2e)', () => {
   );
   const OWNER_PHONE = '+351 911 222 333';
   const HAVE_IT_PHONE = '+351 933 444 555';
+  /** "Have it" sightings are private to the owner: finders type addresses here. */
+  const HAVE_IT_NOTE = 'Está comigo na Rua Secreta 7';
 
   let spot: LatLng;
   let owner: TestUser;
@@ -107,7 +109,7 @@ describe('privacy sweep (e2e)', () => {
         await http()
           .post(`/v1/public/alerts/${alert.publicSlug}/have-it`)
           .send({
-            note: 'Está comigo',
+            note: HAVE_IT_NOTE,
             contactPhone: HAVE_IT_PHONE,
             location: offsetSpot(spot, 0, 700),
           })
@@ -140,6 +142,9 @@ describe('privacy sweep (e2e)', () => {
       owner.email,
       digits(OWNER_PHONE),
       digits(HAVE_IT_PHONE),
+      'Rua Secreta',
+      // The whole HAVE_IT sighting is owner-only: its id never reaches anyone else.
+      sightingIds.haveIt,
       '"ipHash"',
       '"clientRequestId"',
       '"snapshot"',
@@ -191,7 +196,13 @@ describe('privacy sweep (e2e)', () => {
       kind: 'HAVE_IT',
       reporter: null,
       contactPhone: HAVE_IT_PHONE.replace(/\s+/g, ''),
+      note: HAVE_IT_NOTE,
     });
+    // The owner counts every sighting, HAVE_IT included; everyone else only the SEEN ones.
+    const ownAlert = (await get(`/v1/alerts/${alert.id}`, owner)) as Alert;
+    expect(ownAlert.sightingsCount).toBe(3);
+    const theirAlert = (await get(`/v1/alerts/${alert.id}`, other)) as Alert;
+    expect(theirAlert.sightingsCount).toBe(2);
     expect(byId.get(sightingIds.signedIn)?.reporter?.id).toBe(other.user.id);
   });
 
@@ -249,7 +260,11 @@ describe('privacy sweep (e2e)', () => {
       }
     };
     const publicAlert = publicAlertSchema.parse(bodies[0]![1]);
-    expect(publicAlert.sightings).toHaveLength(3);
+    // HAVE_IT sightings are owner-only: the two SEEN ones, and they are all that is counted.
+    expect(publicAlert.sightings.map((s) => s.id).sort()).toEqual(
+      [sightingIds.signedIn, sightingIds.anonymous].sort(),
+    );
+    expect(publicAlert.sightingsCount).toBe(2);
     checkSightings('public alert', publicAlert.sightings);
     checkSightings(
       'sightings as other',
@@ -276,7 +291,6 @@ describe('privacy sweep (e2e)', () => {
       expect(map.items.map((i) => i.type).sort(), label).toEqual([
         'ALERT',
         'FOUND',
-        'SIGHTING',
         'SIGHTING',
         'SIGHTING',
       ]);

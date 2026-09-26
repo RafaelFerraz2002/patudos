@@ -162,6 +162,8 @@ export class SightingsService {
     const hidden = await this.blocks.hiddenUserIds(viewerId);
     const where: Prisma.SightingWhereInput = {
       alertId,
+      // "Have it" sightings (free-text note, contact phone) are private to the owner.
+      ...(isOwner ? {} : { kind: 'SEEN' as const }),
       ...(hidden.length
         ? { OR: [{ reporterId: null }, { reporterId: { notIn: hidden } }] }
         : {}),
@@ -194,12 +196,12 @@ export class SightingsService {
   }
 
   /**
-   * The newest `take` sightings of an alert the caller already resolved (the public page:
-   * anonymous, so approximate points and no contact phones).
+   * The newest `take` SEEN sightings of an alert the caller already resolved (the public
+   * page: anonymous, so approximate points; "have it" sightings are owner-only).
    */
   async latestPublic(alertId: string, take: number): Promise<SightingDto[]> {
     const rows = await this.prisma.sighting.findMany({
-      where: { alertId },
+      where: { alertId, kind: 'SEEN' },
       orderBy: [...cursorOrderBy],
       take,
       include: this.include,

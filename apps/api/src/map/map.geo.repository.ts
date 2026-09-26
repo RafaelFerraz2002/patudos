@@ -27,7 +27,7 @@ export interface MapItemsParams {
 
 /**
  * Map pins in one parameterised query: ACTIVE alerts at their last-seen point (exact by
- * design, PLAN §2), OPEN found reports and sightings of ACTIVE alerts at their public
+ * design, PLAN §2), OPEN found reports and SEEN sightings of ACTIVE alerts at their public
  * (fuzzed) point — never the exact one. Content of users hidden for the viewer (blocked
  * either way) is left out, like in every other list.
  */
@@ -113,6 +113,7 @@ export class MapGeoRepository {
         LEFT JOIN "Photo" p ON p.id = s."photoId", env
         WHERE ${wants('SIGHTING')}
           AND a.status = 'ACTIVE'
+          AND s.kind = 'SEEN'
           AND s."publicLocation" IS NOT NULL
           AND a."ownerId"::text <> ALL(${hiddenUserIds}::text[])
           AND (s."reporterId" IS NULL OR s."reporterId"::text <> ALL(${hiddenUserIds}::text[]))

@@ -74,6 +74,11 @@ function alertRow(): AlertRow {
       { position: 1, photo: photo('66666666-6666-4666-8666-666666666666') },
     ],
     owner: { id: OWNER_ID, displayName: 'Ana', createdAt: created },
+    // 3 SEEN sightings (counted) + 2 HAVE_IT ones (owner-only).
+    sightings: [
+      { id: '77777777-7777-4777-8777-777777777777' },
+      { id: '88888888-8888-4888-8888-888888888888' },
+    ],
     _count: { sightings: 3, matches: 2 },
   } as unknown as AlertRow;
 }
@@ -138,7 +143,7 @@ describe('toAlertDto', () => {
     expect(dto).toMatchObject({
       isMine: true,
       matchesCount: 2,
-      sightingsCount: 3,
+      sightingsCount: 5,
       lastSeenLocation: lastSeen,
       lastSeenAt: '2026-09-20T08:30:00.000Z',
       shareUrl: 'http://localhost:3001/a/bolinhas-abc123',
@@ -169,7 +174,12 @@ describe('toAlertDto', () => {
   it('never exposes the match count, microchip or snapshot to others', () => {
     for (const viewerId of [OTHER_ID, null]) {
       const dto = toAlertDto(alertRow(), { ...base, viewerId });
-      expect(dto).toMatchObject({ isMine: false, matchesCount: 0 });
+      expect(dto).toMatchObject({
+        isMine: false,
+        matchesCount: 0,
+        // "Have it" sightings are private to the owner: not counted for others.
+        sightingsCount: 3,
+      });
       const raw = JSON.stringify(dto);
       expect(raw).not.toContain('620098100123456');
       expect(raw).not.toContain('snapshot');

@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { COMMON_ERROR_CODES } from '@patudos/shared';
 import { AlertsGeoRepository } from '../alerts/alerts.geo.repository.js';
 import { AlertsService } from '../alerts/alerts.service.js';
 import { SightingsService } from '../alerts/sightings.service.js';
 import { hashIp } from '../common/client-ip.js';
+import { AppError } from '../common/errors/app-error.js';
 import { type Env } from '../config/env.js';
 import {
   normalizePhone,
@@ -63,7 +65,6 @@ export class PublicService {
         seenAt: dto.seenAt,
         location: dto.location,
         note: dto.note,
-        photoId: dto.photoId,
       },
       { kind: 'SEEN', ipHash: hashIp(ip, this.ipSecret) },
     );
@@ -86,7 +87,20 @@ export class PublicService {
       ? null
       : (await this.alertsGeo.readLastSeen([alert.id])).get(alert.id);
     const location = dto.location ?? lastSeen;
-    if (!location) throw new Error(`alert ${alert.id} has no last-seen point`);
+    // Never happens for alerts created by the API (lastSeenLocation is required).
+    if (!location) {
+      throw new AppError(
+        COMMON_ERROR_CODES.VALIDATION_ERROR,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Validation failed',
+        [
+          {
+            field: 'location',
+            constraints: ['location is required for this alert'],
+          },
+        ],
+      );
+    }
 
     const { sighting } = await this.sightings.create(
       alert.id,

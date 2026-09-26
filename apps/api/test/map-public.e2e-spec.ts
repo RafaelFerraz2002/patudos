@@ -334,7 +334,13 @@ describe('map & public alert endpoints (e2e)', () => {
       const location = offsetSpot(spot, 600);
       const res = await http()
         .post(`${publicUrl(dog.alert.publicSlug)}/sightings`)
-        .send({ seenAt: minutesAgo(15), location, note: 'Junto à escola' })
+        // photoId is not part of the public body: stripped, not an error.
+        .send({
+          seenAt: minutesAgo(15),
+          location,
+          note: 'Junto à escola',
+          photoId: '00000000-0000-4000-8000-000000000000',
+        })
         .expect(201);
       const { id } = publicSightingCreatedSchema.parse(res.body);
       expect(Object.keys(res.body)).toEqual(['id']);
@@ -355,6 +361,7 @@ describe('map & public alert endpoints (e2e)', () => {
         note: 'Junto à escola',
         approximate: false,
         location,
+        photo: null,
       });
 
       const row = await prisma.sighting.findUniqueOrThrow({ where: { id } });
@@ -467,26 +474,76 @@ describe('map & public alert endpoints (e2e)', () => {
       expect(
         Date.now() - new Date(own.items[0]!.seenAt).getTime(),
       ).toBeLessThan(60_000);
-
-      const other = await registerUser(app);
-      const theirs = await http()
-        .get(`/v1/alerts/${dog.alert.id}/sightings`)
-        .set(other.auth)
-        .expect(200);
-      const publicPage = await http()
-        .get(publicUrl(dog.alert.publicSlug))
-        .expect(200);
-      for (const body of [theirs.body, publicPage.body]) {
-        expect(JSON.stringify(body)).not.toContain('912345678');
-        expect(JSON.stringify(body)).not.toContain('contactPhone');
-      }
-      // The defaulted point was already public (the alert's last-seen point).
-      expect(publicPage.body.sightings[0].location).toEqual(
-        dog.alert.lastSeenLocation,
-      );
+      // The defaulted point is already public: stored as both the exact and public point.
+      const [dist] = await prisma.$queryRaw<{ metres: number }[]>`
+        SELECT ST_Distance(location, "publicLocation") AS metres
+        FROM "Sighting" WHERE id = ${id}::uuid`;
+      expect(Number(dist!.metres)).toBe(0);
     });
 
-    it('have-it with a location stores it exact for the owner and fuzzed for others', async () => {
+    it('keeps HAVE_IT sightings private to the alert owner (lists, counts, public page, map)', async () => {
+      const spot = remoteSpot();
+      const dog = await lostDog(spot);
+      const seenId = await createPublicSighting(app, dog.alert.publicSlug, {
+        location: offsetSpot(spot, 400),
+      });
+      const { body } = await http()
+        .post(`${publicUrl(dog.alert.publicSlug)}/have-it`)
+        .send({
+          note: 'Está na Rua das Flores 12, liga 912345678',
+          contactPhone: '+351 912 345 678',
+          location: offsetSpot(spot, 700),
+        })
+        .expect(201);
+      const haveItId = body.id as string;
+      const other = await registerUser(app);
+      const sightingsUrl = `/v1/alerts/${dog.alert.id}/sightings`;
+
+      // The owner sees both, with the contact phone, in the list, the trail and the count.
+      for (const url of [sightingsUrl, `${sightingsUrl}?order=seenAt`]) {
+        const own = sightingPageSchema.parse(
+          (await http().get(url).set(dog.owner.auth).expect(200)).body,
+        );
+        expect(own.items.map((s) => s.id).sort()).toEqual(
+          [seenId, haveItId].sort(),
+        );
+        expect(own.items.find((s) => s.id === haveItId)).toMatchObject({
+          kind: 'HAVE_IT',
+          contactPhone: '+351912345678',
+        });
+      }
+      const ownAlert = await http()
+        .get(`/v1/alerts/${dog.alert.id}`)
+        .set(dog.owner.auth)
+        .expect(200);
+      expect(ownAlert.body.sightingsCount).toBe(2);
+
+      // Everyone else: only the SEEN sighting, and it is the only one counted.
+      for (const viewer of [other, undefined]) {
+        for (const url of [sightingsUrl, `${sightingsUrl}?order=seenAt`]) {
+          const req = http().get(url);
+          if (viewer) req.set(viewer.auth);
+          const page = sightingPageSchema.parse((await req.expect(200)).body);
+          expect(page.items.map((s) => s.id)).toEqual([seenId]);
+        }
+        const req = http().get(`/v1/alerts/${dog.alert.id}`);
+        if (viewer) req.set(viewer.auth);
+        expect((await req.expect(200)).body.sightingsCount).toBe(1);
+      }
+      const publicPage = publicAlertSchema.parse(
+        (await http().get(publicUrl(dog.alert.publicSlug)).expect(200)).body,
+      );
+      expect(publicPage.sightingsCount).toBe(1);
+      expect(publicPage.sightings.map((s) => s.id)).toEqual([seenId]);
+      for (const viewer of [other, dog.owner, undefined]) {
+        const map = await getMap({ bbox: bboxAround(spot) }, viewer);
+        expect(ids(map.items).sort()).toEqual(
+          [`ALERT:${dog.alert.id}`, `SIGHTING:${seenId}`].sort(),
+        );
+      }
+    });
+
+    it('have-it with a location stores it exact for the owner and a fuzzed public copy', async () => {
       const spot = remoteSpot();
       const dog = await lostDog(spot);
       const location = offsetSpot(spot, 700);
@@ -503,8 +560,10 @@ describe('map & public alert endpoints (e2e)', () => {
         location,
         contactPhone: null,
       });
-      const pub = await http().get(publicUrl(dog.alert.publicSlug)).expect(200);
-      expect(pub.body.sightings[0].location).not.toEqual(location);
+      const [dist] = await prisma.$queryRaw<{ metres: number }[]>`
+        SELECT ST_Distance(location, "publicLocation") AS metres
+        FROM "Sighting" WHERE id = ${body.id}::uuid`;
+      expect(Number(dist!.metres)).toBeGreaterThanOrEqual(95);
     });
 
     it('GET /public/alerts/:slug/poster.pdf renders the poster of ACTIVE alerts only', async () => {

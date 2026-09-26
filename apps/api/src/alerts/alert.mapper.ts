@@ -13,9 +13,11 @@ export function alertInclude(users: UsersService) {
     animal: { include: { breed: true } },
     photos: { include: { photo: true }, orderBy: { position: 'asc' } },
     owner: { select: users.publicSelect },
+    // "Have it" sightings are private to the owner: counted apart so only they include them.
+    sightings: { where: { kind: 'HAVE_IT' }, select: { id: true } },
     _count: {
       select: {
-        sightings: true,
+        sightings: { where: { kind: 'SEEN' } },
         // Mirrors GET /alerts/:id/matches (OPEN reports only). Blocks are not applied
         // here, so the count can be slightly higher than the list.
         matches: {
@@ -91,7 +93,7 @@ export function toAlertDto(row: AlertRow, ctx: AlertMapContext): AlertDto {
       .map((ap) => toPhotoDto(ap.photo, ctx.storage))
       .filter((p): p is PhotoDto => p !== null),
     owner: ctx.users.toPublicDto(row.owner),
-    sightingsCount: row._count.sightings,
+    sightingsCount: row._count.sightings + (isMine ? row.sightings.length : 0),
     matchesCount: isMine ? row._count.matches : 0,
     isMine,
     shareUrl: alertShareUrl(ctx.webBaseUrl, row.publicSlug),
