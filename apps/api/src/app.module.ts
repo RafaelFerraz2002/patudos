@@ -7,6 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AlertsModule } from './alerts/alerts.module.js';
 import { AnimalsModule } from './animals/animals.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ChatModule } from './chat/chat.module.js';
 import { FoundModule } from './found/found.module.js';
 import { JwtAuthGuard, RolesGuard } from './common/auth/index.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -69,6 +70,7 @@ import { UsersModule } from './users/users.module.js';
     PostsModule,
     AlertsModule,
     FoundModule,
+    ChatModule,
     ModerationModule,
     HealthModule,
   ],

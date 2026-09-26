@@ -3,8 +3,10 @@ import { type INestApplication } from '@nestjs/common';
 import {
   type Alert,
   type AuthTokens,
+  type Conversation,
   type Match,
   type FoundReport,
+  type Message,
   type OwnerAnimal,
   type Photo,
   type Post,
@@ -299,4 +301,39 @@ export async function createTestFoundReport(
     })
     .expect(201);
   return res.body as { report: FoundReport; matches: Match[] };
+}
+
+// ---------- chat ----------
+
+/** `auth`'s user starts (or reopens) a conversation about someone else's alert / found report. */
+export async function createTestConversation(
+  app: INestApplication,
+  auth: { Authorization: string },
+  contextType: 'ALERT' | 'FOUND_REPORT',
+  contextId: string,
+): Promise<Conversation> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/conversations')
+    .set(auth)
+    .send({ contextType, contextId })
+    .expect((r) => {
+      if (r.status !== 201 && r.status !== 200)
+        throw new Error(`start conversation: ${r.status} ${r.text}`);
+    });
+  return res.body as Conversation;
+}
+
+/** Sends a message through the real endpoint (201). */
+export async function sendTestMessage(
+  app: INestApplication,
+  auth: { Authorization: string },
+  conversationId: string,
+  body: string,
+): Promise<Message> {
+  const res = await request(app.getHttpServer())
+    .post(`/v1/conversations/${conversationId}/messages`)
+    .set(auth)
+    .send({ body })
+    .expect(201);
+  return res.body as Message;
 }

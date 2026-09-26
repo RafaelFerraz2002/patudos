@@ -5,6 +5,7 @@ import { type Prisma } from '../generated/prisma/client.js';
 import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ExportGeoRepository } from './export.geo.repository.js';
 import {
   type PrivateUserDto,
   type PublicUserDto,
@@ -32,6 +33,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly exportGeo: ExportGeoRepository,
   ) {}
 
   toPublicDto(user: PublicUserRow): PublicUserDto {
@@ -104,14 +106,19 @@ export class UsersService {
 
   /**
    * GDPR erasure: the user row goes away with everything hanging off it (cascades),
-   * then the photo objects are removed from storage.
+   * then the photo objects are removed from storage. Conversations they own go with them;
+   * in conversations they joined, their messages are erased and the owner keeps the
+   * conversation with a deleted counterpart (`otherUserId` set null) — PLAN §2.
    */
   async deleteAccount(userId: string): Promise<void> {
     const photos = await this.prisma.photo.findMany({
       where: { ownerId: userId },
       select: { variants: true, incomingKey: true },
     });
-    await this.prisma.user.delete({ where: { id: userId } });
+    await this.prisma.$transaction([
+      this.prisma.message.deleteMany({ where: { senderId: userId } }),
+      this.prisma.user.delete({ where: { id: userId } }),
+    ]);
 
     const keys = photos.map(photoObjectKeys);
     const publicKeys = keys.flatMap((k) => k.public);
@@ -145,6 +152,57 @@ export class UsersService {
         identities: { select: { provider: true, createdAt: true } },
       },
     });
+    const [
+      alerts,
+      foundReports,
+      sightings,
+      conversations,
+      notifications,
+      alertZone,
+      devices,
+      points,
+    ] = await Promise.all([
+      this.prisma.lostAlert.findMany({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          photos: { select: { photoId: true }, orderBy: { position: 'asc' } },
+          sightings: { orderBy: { createdAt: 'asc' } },
+        },
+      }),
+      this.prisma.foundReport.findMany({
+        where: { reporterId: userId },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          photos: { select: { photoId: true }, orderBy: { position: 'asc' } },
+        },
+      }),
+      this.prisma.sighting.findMany({
+        where: { reporterId: userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.conversation.findMany({
+        where: { OR: [{ ownerId: userId }, { otherUserId: userId }] },
+        orderBy: { createdAt: 'asc' },
+        include: {
+          // Only the user's own messages: the counterpart's are their personal data.
+          messages: {
+            where: { senderId: userId },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
+      }),
+      this.prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.alertZone.findUnique({ where: { userId } }),
+      this.prisma.device.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.exportGeo.readForUser(userId),
+    ]);
     const photoUrls = (p: { id: string; status: string; variants: unknown }) =>
       toPhotoDto(p as never, this.storage);
     return {
@@ -183,6 +241,91 @@ export class UsersService {
         status: p.status,
         createdAt: p.createdAt,
         urls: photoUrls(p),
+      })),
+      alerts: alerts.map((a) => ({
+        id: a.id,
+        animalId: a.animalId,
+        publicSlug: a.publicSlug,
+        status: a.status,
+        lastSeenAt: a.lastSeenAt,
+        lastSeenLocation: points.alerts.get(a.id) ?? null,
+        description: a.description,
+        rewardCents: a.rewardCents,
+        photoIds: a.photos.map((p) => p.photoId),
+        resolvedAt: a.resolvedAt,
+        createdAt: a.createdAt,
+        // Reports others made about the user's animal (no reporter identity or contact).
+        sightings: a.sightings.map((s) => ({
+          id: s.id,
+          kind: s.kind,
+          seenAt: s.seenAt,
+          note: s.note,
+          createdAt: s.createdAt,
+        })),
+      })),
+      foundReports: foundReports.map((r) => ({
+        id: r.id,
+        status: r.status,
+        species: r.species,
+        size: r.size,
+        colors: r.colors,
+        sex: r.sex,
+        custody: r.custody,
+        note: r.note,
+        location: points.foundReports.get(r.id) ?? null,
+        foundAt: r.foundAt,
+        photoIds: r.photos.map((p) => p.photoId),
+        resolvedAt: r.resolvedAt,
+        createdAt: r.createdAt,
+      })),
+      sightings: sightings.map((s) => ({
+        id: s.id,
+        alertId: s.alertId,
+        kind: s.kind,
+        seenAt: s.seenAt,
+        location: points.sightings.get(s.id) ?? null,
+        note: s.note,
+        photoId: s.photoId,
+        contactPhone: s.contactPhone,
+        createdAt: s.createdAt,
+      })),
+      conversations: conversations.map((c) => {
+        const isOwner = c.ownerId === userId;
+        return {
+          id: c.id,
+          role: isOwner ? 'OWNER' : 'OTHER',
+          contextType: c.contextType,
+          contextId: c.contextId,
+          sharesPhone: isOwner ? c.ownerSharesPhone : c.otherSharesPhone,
+          sharesEmail: isOwner ? c.ownerSharesEmail : c.otherSharesEmail,
+          createdAt: c.createdAt,
+          messages: c.messages.map((m) => ({
+            id: m.id,
+            body: m.body,
+            createdAt: m.createdAt,
+          })),
+        };
+      }),
+      notifications: notifications.map((n) => ({
+        id: n.id,
+        type: n.type,
+        payload: n.payload,
+        readAt: n.readAt,
+        createdAt: n.createdAt,
+      })),
+      alertZone: alertZone
+        ? {
+            location: points.alertZone,
+            radiusM: alertZone.radiusM,
+            enabled: alertZone.enabled,
+            updatedAt: alertZone.updatedAt,
+          }
+        : null,
+      devices: devices.map((d) => ({
+        expoPushToken: d.expoPushToken,
+        platform: d.platform,
+        lastSeenAt: d.lastSeenAt,
+        createdAt: d.createdAt,
       })),
     };
   }
