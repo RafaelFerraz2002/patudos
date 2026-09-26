@@ -6,6 +6,8 @@ import { meApi } from '@/api/auth';
 import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
+import { unregisterForPush } from '@/notifications/push';
+import { useOutbox } from '@/offline/outbox-store';
 import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
 
 jest.mock('@/api/auth', () => ({
@@ -18,6 +20,8 @@ jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
   return { ...actual, apiFetch: jest.fn().mockResolvedValue(undefined) };
 });
+
+jest.mock('@/notifications/push', () => ({ unregisterForPush: jest.fn(async () => {}) }));
 
 const api = meApi as jest.Mocked<typeof meApi>;
 
@@ -78,6 +82,30 @@ describe('useDeleteAccount', () => {
     expect(api.delete).toHaveBeenCalledWith('secret123');
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
     expect(removeQueries).toHaveBeenCalled();
+  });
+
+  it("unregisters push and drops the user's offline outbox when the session ends", async () => {
+    api.delete.mockResolvedValue(undefined);
+    useOutbox.getState().enqueue({
+      id: 'k1',
+      kind: 'alert',
+      userId: user.id,
+      body: {
+        animalId: '0b6f0a4e-1d5d-4d7f-9f1a-2c3b4d5e6f70',
+        lastSeenAt: '2026-09-26T10:00:00.000Z',
+        lastSeenLocation: { lat: 41.15, lng: -8.61 },
+      },
+      photoUris: [],
+    });
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate('secret123');
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(unregisterForPush).toHaveBeenCalled();
+    expect(useOutbox.getState().items).toEqual([]);
   });
 
   it('keeps the session when the password is wrong', async () => {

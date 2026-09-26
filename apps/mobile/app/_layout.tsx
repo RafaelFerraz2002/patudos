@@ -8,6 +8,8 @@ import { createQueryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
 import { setStoredLocale } from '@/i18n/locale-storage';
+import { PushBootstrap } from '@/notifications/PushBootstrap';
+import { OutboxBootstrap } from '@/offline/OutboxBootstrap';
 import { useTheme } from '@/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -52,6 +54,8 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <OutboxBootstrap />
+      <PushBootstrap />
       <ThemeProvider value={navTheme}>
         <StatusBar style="auto" />
         <Stack>

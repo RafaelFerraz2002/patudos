@@ -1,0 +1,28 @@
+import { routeForNotification } from './handle-notification';
+
+describe('routeForNotification', () => {
+  it.each([
+    ['ALERT_NEARBY', { alertId: 'a1' }, '/alerts/a1'],
+    ['SIGHTING', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1'],
+    ['HAVE_IT', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1'],
+    ['FOUND_NEARBY', { foundReportId: 'f1' }, '/found/f1'],
+    ['MATCH', { matchId: 'm1', alertId: 'a1', foundReportId: 'f1' }, '/alerts/a1/matches'],
+    ['MESSAGE', { conversationId: 'c1', fromName: 'Rui' }, '/chat/c1'],
+  ])('routes %s', (type, payload, expected) => {
+    expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);
+  });
+
+  it('returns null for unknown types, missing ids and empty data', () => {
+    expect(routeForNotification({ type: 'SOMETHING_NEW', alertId: 'a1' })).toBeNull();
+    expect(routeForNotification({ type: 'ALERT_NEARBY' })).toBeNull();
+    expect(routeForNotification({ type: 'MESSAGE', conversationId: 42 })).toBeNull();
+    expect(routeForNotification({})).toBeNull();
+    expect(routeForNotification(null)).toBeNull();
+  });
+
+  it('never lets a payload inject extra path segments', () => {
+    expect(routeForNotification({ type: 'MESSAGE', conversationId: '../admin' })).toBe(
+      '/chat/..%2Fadmin',
+    );
+  });
+});

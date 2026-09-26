@@ -37,6 +37,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-localization',
     'expo-secure-store',
+    ['expo-notifications', { icon: './assets/images/icon.png', color: '#C2410C' }],
+    '@react-native-community/datetimepicker',
     [
       'expo-location',
       {

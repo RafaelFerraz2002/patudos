@@ -38,9 +38,12 @@ export function fetchMaybeAuthed<T = void>(
   return useSession.getState().tokens ? authedFetch(path, options) : apiFetch(path, options);
 }
 
-function withQuery(path: string, params: Record<string, string | number | undefined>): string {
+export function withQuery(
+  path: string,
+  params: Record<string, string | number | boolean | undefined>,
+): string {
   const query = Object.entries(params)
-    .filter((entry): entry is [string, string | number] => entry[1] !== undefined)
+    .filter((entry): entry is [string, string | number | boolean] => entry[1] !== undefined)
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
     .join('&');
   return query ? `${path}?${query}` : path;

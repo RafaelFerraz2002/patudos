@@ -1,0 +1,147 @@
+import {
+  type CreateAlertBody,
+  type CreateFoundReportBody,
+  type CreateSightingBody,
+} from '@patudos/shared';
+import { type InvalidateQueryFilters, type QueryClient } from '@tanstack/react-query';
+import { alertsApi } from '@/api/alerts';
+import { ApiClientError } from '@/api/client';
+import { foundApi } from '@/api/found';
+import { uploadPhoto } from '@/api/uploads';
+import { useSession } from '@/auth/session-store';
+import { alertKeys } from '@/features/alerts/keys';
+import { foundKeys } from '@/features/found/keys';
+import { dropPhotos } from './outbox-photos';
+import {
+  type OutboxItem,
+  outboxItemsFor,
+  type OutboxSightingBody,
+  useOutbox,
+} from './outbox-store';
+import { isOfflineError } from './submit-or-queue';
+
+export interface OutboxDeps {
+  queryClient: Pick<QueryClient, 'invalidateQueries'>;
+  uploadPhoto?: (uri: string) => Promise<{ id: string }>;
+  alertsApi?: Pick<typeof alertsApi, 'create' | 'addSighting'>;
+  foundApi?: Pick<typeof foundApi, 'create'>;
+}
+
+export interface FlushResult {
+  sent: number;
+  failed: number;
+  /** True when the loop stopped early because the device is (still) offline. */
+  offline: boolean;
+}
+
+/** Server-side trouble worth retrying later, as opposed to a request the API rejected. */
+function isTransient(err: unknown): boolean {
+  if (!(err instanceof ApiClientError)) return false;
+  return err.statusCode >= 500 || err.statusCode === 408 || err.statusCode === 429;
+}
+
+function errorLabel(err: unknown): string {
+  if (err instanceof ApiClientError) return err.code;
+  return err instanceof Error ? err.message : String(err);
+}
+
+let flushing = false;
+
+/** The persisted queue is read asynchronously at start-up; never flush a half-loaded one. */
+function outboxHydrated(): Promise<void> {
+  if (useOutbox.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useOutbox.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Sends the signed-in user's queued creations, oldest first and one at a time, with the item
+ * id as `Idempotency-Key` (a replay after a lost response returns the same resource).
+ * Offline → stop and keep the rest; 5xx/429 → keep for later; any other rejection → `failed`
+ * (the user sees it and can delete it). Overlapping calls are no-ops.
+ */
+export async function flushOutbox(deps: OutboxDeps): Promise<FlushResult> {
+  const result: FlushResult = { sent: 0, failed: 0, offline: false };
+  const { status, user } = useSession.getState();
+  if (flushing || status !== 'signedIn' || !user) return result;
+  flushing = true;
+  try {
+    await outboxHydrated();
+    const pending = outboxItemsFor(useOutbox.getState().items, user.id).filter(
+      (i) => i.status === 'pending',
+    );
+    for (const item of pending) {
+      // The session may end mid-flush (sign-out clears the outbox).
+      if (useSession.getState().user?.id !== user.id) break;
+      const outbox = useOutbox.getState();
+      outbox.markSending(item.id);
+      try {
+        const stale = await send(item, deps);
+        outbox.remove(item.id);
+        dropPhotos(item.id);
+        result.sent += 1;
+        // Not awaited: a refetch that fails must not turn a delivered item into a failure.
+        for (const filters of stale) void deps.queryClient.invalidateQueries(filters);
+      } catch (err) {
+        if (isOfflineError(err)) {
+          outbox.markPending(item.id);
+          result.offline = true;
+          break;
+        }
+        const isAuth = err instanceof ApiClientError && err.statusCode === 401;
+        if (isAuth || isTransient(err)) {
+          outbox.markPending(item.id);
+          if (isAuth) break;
+          continue;
+        }
+        outbox.markFailed(item.id, errorLabel(err));
+        result.failed += 1;
+      }
+    }
+  } finally {
+    flushing = false;
+  }
+  return result;
+}
+
+async function uploadAll(item: OutboxItem, deps: OutboxDeps): Promise<string[]> {
+  const upload = deps.uploadPhoto ?? uploadPhoto;
+  const ids: string[] = [];
+  for (const uri of item.photoUris) ids.push((await upload(uri)).id);
+  return ids;
+}
+
+/** Sends one item and returns the query filters its success makes stale. */
+async function send(item: OutboxItem, deps: OutboxDeps): Promise<InvalidateQueryFilters[]> {
+  const alerts = deps.alertsApi ?? alertsApi;
+  const found = deps.foundApi ?? foundApi;
+
+  switch (item.kind) {
+    case 'alert': {
+      // Alert photos come from the animal, so there is nothing to upload.
+      await alerts.create(item.body as CreateAlertBody, item.id);
+      return [{ queryKey: alertKeys.mine() }];
+    }
+    case 'found': {
+      const body = item.body as CreateFoundReportBody;
+      const photoIds = item.photoUris.length ? await uploadAll(item, deps) : body.photoIds;
+      await found.create({ ...body, photoIds }, item.id);
+      return [{ queryKey: foundKeys.mine() }];
+    }
+    case 'sighting': {
+      const { alertId, ...rest } = item.body as OutboxSightingBody;
+      const body: CreateSightingBody = rest;
+      const photoId = item.photoUris.length ? (await uploadAll(item, deps))[0] : body.photoId;
+      await alerts.addSighting(alertId, { ...body, photoId }, item.id);
+      // The detail too (exact: its prefix would refetch the matches as well): sightingsCount.
+      return [
+        { queryKey: alertKeys.sightings(alertId) },
+        { queryKey: alertKeys.detail(alertId), exact: true },
+      ];
+    }
+  }
+}
