@@ -3,19 +3,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { meApi } from '@/api/auth';
 import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
-import { unregisterForPush } from '@/notifications/push';
 import { clearOutbox } from '@/offline/outbox-actions';
 
 /**
- * Ends the session: unregisters this device from push (best-effort, while the token still
- * works), drops the queued offline creations (and their local photos) and every cached server response.
+ * Ends the session: drops the queued offline creations (and their local photos), signs out
+ * (the logout also removes this device's push token from the account) and clears every
+ * cached server response.
  */
 export function useEndSession() {
   const queryClient = useQueryClient();
   return async () => {
-    // Not awaited (offline it would stall sign-out); the request is built with the current
-    // access token synchronously, before signOut clears it.
-    void unregisterForPush();
     clearOutbox();
     await useSession.getState().signOut();
     queryClient.removeQueries();

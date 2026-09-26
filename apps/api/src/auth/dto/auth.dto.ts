@@ -62,6 +62,17 @@ export class RefreshDto {
   refreshToken!: string;
 }
 
+export class LogoutDto extends RefreshDto {
+  @ApiPropertyOptional({
+    description:
+      "This device's Expo push token: removed from the refresh token's user so a signed-out phone stops getting pushes",
+  })
+  @IsOptional()
+  @IsString()
+  @Length(10, 200)
+  expoPushToken?: string;
+}
+
 export class ForgotPasswordDto {
   @ApiProperty()
   @normalizeEmail()

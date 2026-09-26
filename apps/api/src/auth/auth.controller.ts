@@ -13,6 +13,7 @@ import {
   AuthResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LogoutDto,
   RefreshDto,
   RegisterDto,
   ResetPasswordDto,
@@ -48,8 +49,8 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  async logout(@Body() dto: RefreshDto) {
-    await this.auth.logout(dto.refreshToken);
+  async logout(@Body() dto: LogoutDto) {
+    await this.auth.logout(dto.refreshToken, dto.expoPushToken);
   }
 
   @Post('password/forgot')

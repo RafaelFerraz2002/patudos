@@ -1,6 +1,7 @@
-import { type AuthTokens, type PrivateUser } from '@patudos/shared';
+import { type AuthTokens, type LogoutBody, type PrivateUser } from '@patudos/shared';
 import { create } from 'zustand';
 import { apiFetch } from '@/api/client';
+import { getRegisteredPushToken, setRegisteredPushToken } from '@/notifications/push-token';
 import { tokenStorage } from './token-storage';
 import { userStorage } from './user-storage';
 
@@ -19,7 +20,10 @@ interface SessionState {
   signIn: (session: { user: PrivateUser; tokens: AuthTokens }) => Promise<void>;
   setTokens: (tokens: AuthTokens) => Promise<void>;
   setUser: (user: PrivateUser | null) => void;
-  /** Clears local state first, then best-effort revokes the refresh token server-side. */
+  /**
+   * Clears local state first, then best-effort revokes the refresh token server-side and
+   * removes this device's push token from the account (also on a forced sign-out).
+   */
   signOut: () => Promise<void>;
 }
 
@@ -67,13 +71,18 @@ export const useSession = create<SessionState>((set, get) => ({
 
   signOut: async () => {
     const { tokens } = get();
+    const expoPushToken = getRegisteredPushToken();
+    setRegisteredPushToken(null);
     await Promise.all([tokenStorage.clear(), persistUser(null)]);
     set({ user: null, tokens: null, status: 'signedOut' });
     if (tokens) {
-      apiFetch('/v1/auth/logout', {
-        method: 'POST',
-        body: { refreshToken: tokens.refreshToken },
-      }).catch(() => {});
+      // The refresh token identifies the user even when the access token has expired, so
+      // the device is removed without needing an authenticated request.
+      const body: LogoutBody = {
+        refreshToken: tokens.refreshToken,
+        ...(expoPushToken ? { expoPushToken } : {}),
+      };
+      apiFetch('/v1/auth/logout', { method: 'POST', body }).catch(() => {});
     }
   },
 }));

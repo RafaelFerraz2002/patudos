@@ -1,5 +1,6 @@
 import type { AuthTokens, PrivateUser } from '@patudos/shared';
 import { apiFetch } from '@/api/client';
+import { getRegisteredPushToken, setRegisteredPushToken } from '@/notifications/push-token';
 import { useSession } from './session-store';
 import { tokenStorage } from './token-storage';
 import { userStorage } from './user-storage';
@@ -30,6 +31,7 @@ const user: PrivateUser = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setRegisteredPushToken(null);
   useSession.setState({ status: 'loading', tokens: null, user: null });
 });
 
@@ -91,5 +93,27 @@ describe('session store', () => {
       '/v1/auth/logout',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it("signOut sends this device's push token with the logout, then forgets it", async () => {
+    apiFetchMock.mockResolvedValue(undefined);
+    await useSession.getState().signIn({ user, tokens });
+    setRegisteredPushToken('ExponentPushToken[device-1]');
+    await useSession.getState().signOut();
+    expect(apiFetchMock).toHaveBeenCalledWith('/v1/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: tokens.refreshToken, expoPushToken: 'ExponentPushToken[device-1]' },
+    });
+    expect(getRegisteredPushToken()).toBeNull();
+  });
+
+  it('signOut without a registered push token sends only the refresh token', async () => {
+    apiFetchMock.mockResolvedValue(undefined);
+    await useSession.getState().signIn({ user, tokens });
+    await useSession.getState().signOut();
+    expect(apiFetchMock).toHaveBeenCalledWith('/v1/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: tokens.refreshToken },
+    });
   });
 });

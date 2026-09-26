@@ -4,27 +4,17 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { notificationsApi } from '@/api/notifications';
 import { i18n } from '@/i18n';
+import { setRegisteredPushToken } from './push-token';
 
 /** Expo sends pushes without a channelId, so Android uses this one. */
 const ANDROID_CHANNEL_ID = 'default';
 
-let registeredToken: string | null = null;
 let warned = false;
 
 function warnOnce(message: string, err?: unknown) {
   if (warned) return;
   warned = true;
   console.warn(`[push] ${message}`, err ?? '');
-}
-
-/** The Expo push token this device registered with the API in this session, if any. */
-export function getRegisteredPushToken(): string | null {
-  return registeredToken;
-}
-
-/** Forgets the registered token (after unregistering it on sign-out). */
-export function clearRegisteredPushToken(): void {
-  registeredToken = null;
 }
 
 function pushSupported(): boolean {
@@ -63,7 +53,7 @@ export async function registerForPush(): Promise<string | null> {
       expoPushToken: token,
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
     });
-    registeredToken = token;
+    setRegisteredPushToken(token);
     return token;
   } catch (err) {
     warnOnce('could not register for push notifications', err);
@@ -86,17 +76,5 @@ export async function requestPushPermission(): Promise<boolean> {
   } catch (err) {
     warnOnce('could not request the notification permission', err);
     return false;
-  }
-}
-
-/** Best-effort removal of this device from the signed-in account (call before signing out). */
-export async function unregisterForPush(): Promise<void> {
-  const token = registeredToken;
-  if (!token) return;
-  registeredToken = null;
-  try {
-    await notificationsApi.unregisterDevice(token);
-  } catch {
-    // The API also drops tokens Expo reports as invalid; nothing else to do offline.
   }
 }

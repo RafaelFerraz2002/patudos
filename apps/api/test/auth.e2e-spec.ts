@@ -5,6 +5,7 @@ import {
   privateUserSchema,
 } from '@patudos/shared';
 import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import {
   latestMailText,
@@ -133,6 +134,58 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/logout')
       .send({ refreshToken: tokens.refreshToken })
       .expect(204);
+  });
+
+  it("logout with expoPushToken drops that device when it is the caller's, ignores foreign ones", async () => {
+    const prisma = app.get(PrismaService);
+    const me = await registerUser(app);
+    const other = await registerUser(app);
+    const suffix = me.user.id.slice(0, 8);
+    const mine = `ExponentPushToken[logout-mine-${suffix}]`;
+    const theirs = `ExponentPushToken[logout-theirs-${suffix}]`;
+    for (const [auth, token] of [
+      [me.auth, mine],
+      [other.auth, theirs],
+    ] as const) {
+      await http()
+        .post('/v1/me/devices')
+        .set(auth)
+        .send({ expoPushToken: token, platform: 'android' })
+        .expect(201);
+    }
+
+    // Someone else's token is left alone (and the logout still succeeds).
+    await http()
+      .post('/v1/auth/logout')
+      .send({ refreshToken: me.tokens.refreshToken, expoPushToken: theirs })
+      .expect(204);
+    expect(
+      await prisma.device.findUnique({ where: { expoPushToken: theirs } }),
+    ).not.toBeNull();
+
+    // After the refresh token was revoked (the forced sign-out path sends it too) the
+    // caller's own device still goes, identified by the refresh token's user.
+    await http()
+      .post('/v1/auth/logout')
+      .send({ refreshToken: me.tokens.refreshToken, expoPushToken: mine })
+      .expect(204);
+    expect(
+      await prisma.device.findUnique({ where: { expoPushToken: mine } }),
+    ).toBeNull();
+
+    // An unknown refresh token deletes nothing.
+    await http()
+      .post('/v1/auth/logout')
+      .send({ refreshToken: 'x'.repeat(40), expoPushToken: theirs })
+      .expect(204);
+    expect(
+      await prisma.device.findUnique({ where: { expoPushToken: theirs } }),
+    ).not.toBeNull();
+
+    await http()
+      .post('/v1/auth/logout')
+      .send({ refreshToken: other.tokens.refreshToken, expoPushToken: 'short' })
+      .expect(422);
   });
 
   it('resets the password with the emailed code and invalidates old sessions', async () => {

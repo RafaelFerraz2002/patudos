@@ -3,10 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { meApi } from '@/api/auth';
-import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
-import { unregisterForPush } from '@/notifications/push';
+import { apiFetch, ApiClientError } from '@/api/client';
+import { setRegisteredPushToken } from '@/notifications/push-token';
 import { dropPhotos } from '@/offline/outbox-photos';
 import { useOutbox } from '@/offline/outbox-store';
 import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
@@ -30,7 +30,6 @@ jest.mock('@/api/client', () => {
 });
 
 jest.mock('@/offline/outbox-photos', () => ({ dropPhotos: jest.fn(), stashPhotos: jest.fn() }));
-jest.mock('@/notifications/push', () => ({ unregisterForPush: jest.fn(async () => {}) }));
 
 const api = meApi as jest.Mocked<typeof meApi>;
 
@@ -93,8 +92,9 @@ describe('useDeleteAccount', () => {
     expect(removeQueries).toHaveBeenCalled();
   });
 
-  it('unregisters push and drops the offline outbox and its photos when the session ends', async () => {
+  it('drops the offline outbox and its photos and logs out with the push token when the session ends', async () => {
     api.delete.mockResolvedValue(undefined);
+    setRegisteredPushToken('ExponentPushToken[device-1]');
     useOutbox.getState().enqueue({
       id: 'k1',
       kind: 'alert',
@@ -113,7 +113,12 @@ describe('useDeleteAccount', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(unregisterForPush).toHaveBeenCalled();
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/v1/auth/logout',
+      expect.objectContaining({
+        body: expect.objectContaining({ expoPushToken: 'ExponentPushToken[device-1]' }),
+      }),
+    );
     expect(useOutbox.getState().items).toEqual([]);
     expect(dropPhotos).toHaveBeenCalledWith('k1');
   });

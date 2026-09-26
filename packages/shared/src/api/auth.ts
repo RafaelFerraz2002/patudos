@@ -25,6 +25,11 @@ export const loginBodySchema = z.object({ email: emailSchema, password: z.string
 export type LoginBody = z.infer<typeof loginBodySchema>;
 
 export const refreshBodySchema = z.object({ refreshToken: z.string().min(20) });
+/** `expoPushToken`: this device, removed from the account on sign-out. */
+export const logoutBodySchema = refreshBodySchema.extend({
+  expoPushToken: z.string().min(10).max(200).optional(),
+});
+export type LogoutBody = z.infer<typeof logoutBodySchema>;
 export const forgotPasswordBodySchema = z.object({ email: emailSchema });
 export const resetPasswordBodySchema = z.object({
   email: emailSchema,

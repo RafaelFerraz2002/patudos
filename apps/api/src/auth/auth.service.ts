@@ -94,8 +94,17 @@ export class AuthService {
     return { user, tokens };
   }
 
-  logout(refreshToken: string): Promise<void> {
-    return this.tokens.revokeByToken(refreshToken);
+  /**
+   * Revokes the refresh token's family and, with `expoPushToken`, removes that device from the
+   * token's user (never someone else's). A token already revoked or expired still identifies
+   * its user: the app's forced sign-out (refresh rejected) sends it too.
+   */
+  async logout(refreshToken: string, expoPushToken?: string): Promise<void> {
+    const userId = await this.tokens.ownerOf(refreshToken);
+    await this.tokens.revokeByToken(refreshToken);
+    if (userId && expoPushToken) {
+      await this.prisma.device.deleteMany({ where: { expoPushToken, userId } });
+    }
   }
 
   /** Always resolves, so the endpoint cannot be used to discover which emails exist. */
