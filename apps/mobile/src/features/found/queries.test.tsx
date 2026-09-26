@@ -118,6 +118,7 @@ describe('useCreateFoundReport', () => {
       pageParams: [undefined],
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: foundKeys.mine() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['found', 'nearby'] });
     expect(useOutbox.getState().items).toEqual([]);
   });
 

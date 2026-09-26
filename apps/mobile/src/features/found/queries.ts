@@ -115,6 +115,7 @@ export function useCreateFoundReport() {
         { pages: [{ items: matches, nextCursor: null }], pageParams: [undefined] },
       );
       void queryClient.invalidateQueries({ queryKey: foundKeys.mine() });
+      void queryClient.invalidateQueries({ queryKey: NEARBY_PREFIX });
     },
   });
 }

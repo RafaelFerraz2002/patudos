@@ -34,6 +34,9 @@ export function useConversations(poll: boolean) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: ConversationPage) => last.nextCursor ?? undefined,
     refetchInterval: poll ? LIST_POLL_MS : false,
+    // Paused while the app is in the background (focusManager ← AppState, see focus-manager.ts).
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     enabled: session === 'signedIn',
   });
 }
@@ -67,6 +70,9 @@ export function useMessages(id: string | undefined, poll: boolean) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: MessagePage) => last.nextCursor ?? undefined,
     refetchInterval: poll ? MESSAGES_POLL_MS : false,
+    // Never poll in the background: each fetch marks the counterpart's messages as read.
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     enabled: !!id,
   });
 }
@@ -87,6 +93,21 @@ function mapFirstPage(
   }
   const [first, ...rest] = data.pages;
   return { ...data, pages: [{ ...first!, items: update(first!.items) }, ...rest] };
+}
+
+/**
+ * Swaps the optimistic copy for the confirmed message. A poll may have replaced the page in
+ * the meantime (dropping the temp copy, with or without the real one): insert it if absent,
+ * never twice.
+ */
+export function confirmMessage(items: Message[], tempId: string, message: Message): Message[] {
+  const hasReal = items.some((m) => m.id === message.id);
+  if (items.some((m) => m.id === tempId)) {
+    return hasReal
+      ? items.filter((m) => m.id !== tempId)
+      : items.map((m) => (m.id === tempId ? message : m));
+  }
+  return hasReal ? items : [message, ...items];
 }
 
 /** Sends a message, showing it straight away (temp id) until the API confirms it. */
@@ -112,7 +133,7 @@ export function useSendMessage(id: string) {
     },
     onSuccess: (message, _body, context) => {
       queryClient.setQueryData<MessagePages>(key, (data) =>
-        mapFirstPage(data, (items) => items.map((m) => (m.id === context.tempId ? message : m))),
+        mapFirstPage(data, (items) => confirmMessage(items, context.tempId, message)),
       );
       void queryClient.invalidateQueries({ queryKey: key });
       void queryClient.invalidateQueries({ queryKey: chatKeys.list() });

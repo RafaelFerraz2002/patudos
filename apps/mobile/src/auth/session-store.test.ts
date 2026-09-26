@@ -63,6 +63,7 @@ describe('session store', () => {
   });
 
   it('setUser persists the fresh profile, and clears it when set to null', async () => {
+    useSession.setState({ status: 'signedIn', tokens, user });
     const renamed = { ...user, displayName: 'Ana Silva' };
     useSession.getState().setUser(renamed);
     expect(useSession.getState().user).toEqual(renamed);
@@ -70,6 +71,13 @@ describe('session store', () => {
 
     useSession.getState().setUser(null);
     expect(users.clear).toHaveBeenCalled();
+  });
+
+  it('setUser after sign-out (a late profile fetch) neither stores nor persists the user', async () => {
+    useSession.setState({ status: 'signedOut', tokens: null, user: null });
+    useSession.getState().setUser(user);
+    expect(useSession.getState().user).toBeNull();
+    expect(users.set).not.toHaveBeenCalled();
   });
 
   it('signOut clears local state first and revokes the refresh token best-effort', async () => {

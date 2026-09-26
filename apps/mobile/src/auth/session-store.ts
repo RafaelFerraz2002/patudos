@@ -59,6 +59,8 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   setUser: (user) => {
+    // A profile fetch that resolves after sign-out must not write the user back to storage.
+    if (!get().tokens) return;
     set({ user });
     void persistUser(user);
   },

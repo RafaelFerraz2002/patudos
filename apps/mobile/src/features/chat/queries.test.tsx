@@ -7,6 +7,7 @@ import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { chatKeys } from './keys';
 import {
+  confirmMessage,
   useConversations,
   useMessages,
   useSendMessage,
@@ -82,6 +83,8 @@ beforeEach(() => {
   });
 });
 
+const queryOptions = (queryKey: readonly unknown[]) =>
+  client.getQueryCache().find({ queryKey })?.options as Record<string, unknown> | undefined;
 const refetchInterval = (queryKey: readonly unknown[]) =>
   (client.getQueryCache().find({ queryKey })?.options as { refetchInterval?: unknown })
     ?.refetchInterval;
@@ -99,6 +102,10 @@ describe('useConversations', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.list).toHaveBeenCalledWith(undefined);
     expect(refetchInterval(chatKeys.list())).toBe(8000);
+    expect(queryOptions(chatKeys.list())).toMatchObject({
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+    });
 
     await act(async () => {
       await result.current.fetchNextPage();
@@ -121,6 +128,10 @@ describe('useMessages', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(api.messages).toHaveBeenCalledWith(CONV, undefined);
     expect(refetchInterval(chatKeys.messages(CONV))).toBe(4000);
+    expect(queryOptions(chatKeys.messages(CONV))).toMatchObject({
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+    });
 
     await act(async () => {
       await result.current.fetchNextPage();
@@ -180,6 +191,51 @@ describe('useSendMessage', () => {
 
     const items = client.getQueryData<MessagePages>(chatKeys.messages(CONV))!.pages[0]!.items;
     expect(items).toEqual([older]);
+  });
+});
+
+describe('confirmMessage', () => {
+  const sent = message('7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', ME, '2026-09-26T11:00:00.000Z');
+  const temp = { ...sent, id: 'temp-1' };
+
+  it('swaps the optimistic copy in place', () => {
+    expect(confirmMessage([temp, older], 'temp-1', sent)).toEqual([sent, older]);
+  });
+
+  it('inserts the confirmed message when a poll dropped the optimistic copy', () => {
+    expect(confirmMessage([older], 'temp-1', sent)).toEqual([sent, older]);
+  });
+
+  it('never duplicates a message the poll already brought', () => {
+    expect(confirmMessage([sent, older], 'temp-1', sent)).toEqual([sent, older]);
+    expect(confirmMessage([temp, sent, older], 'temp-1', sent)).toEqual([sent, older]);
+  });
+});
+
+describe('useSendMessage when a poll lands first', () => {
+  it('keeps the sent message visible after a refetch replaced the page', async () => {
+    client.setQueryData<MessagePages>(chatKeys.messages(CONV), {
+      pages: [{ items: [older], nextCursor: null }],
+      pageParams: [undefined],
+    });
+    const sent = message('7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d', ME, '2026-09-26T11:00:00.000Z');
+    api.send.mockImplementation(async () => {
+      // A poll response without the new message arrives while the POST is in flight.
+      client.setQueryData<MessagePages>(chatKeys.messages(CONV), {
+        pages: [{ items: [older], nextCursor: null }],
+        pageParams: [undefined],
+      });
+      return sent;
+    });
+    const { result } = await renderHook(() => useSendMessage(CONV), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(sent.body);
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const items = client.getQueryData<MessagePages>(chatKeys.messages(CONV))!.pages[0]!.items;
+    expect(items.map((m) => m.id)).toEqual([sent.id, older.id]);
   });
 });
 

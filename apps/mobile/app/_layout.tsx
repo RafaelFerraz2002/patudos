@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { InteractionManager, useColorScheme } from 'react-native';
 import 'react-native-reanimated';
+import { installAppStateFocus } from '@/api/focus-manager';
 import { createQueryClient } from '@/api/query-client';
 import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
@@ -17,6 +18,8 @@ export { ErrorBoundary } from 'expo-router';
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
 initI18n();
+// Pauses polling (chat) while the app is in the background; refetches when it comes back.
+installAppStateFocus();
 
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
