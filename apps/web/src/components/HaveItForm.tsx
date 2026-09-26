@@ -1,16 +1,15 @@
 'use client';
 
 import { SIGHTING_NOTE_MAX } from '@patudos/shared';
-import { useRef, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { copy } from '@/lib/copy';
 import { t } from '@/lib/i18n';
-import { submitPublicForm } from '@/lib/submit';
 import type { MapPoint } from './AlertMapClient';
-import { failureMessage } from './form-messages';
+import { FormStatus, Honeypot } from './FormStatus';
 import { LocationPicker } from './LocationPicker';
+import { usePublicForm, type FieldErrors } from './use-public-form';
 
 type Field = 'note' | 'contactPhone' | 'location';
-type Errors = Partial<Record<Field, string>>;
 
 const PHONE_RE = /^\+?[0-9 ]{9,20}$/;
 const FIELD_MESSAGES: Record<Field, string> = {
@@ -22,69 +21,47 @@ const FIELD_ORDER: Field[] = ['note', 'contactPhone', 'location'];
 
 /** "Tenho este animal": anonymous message to the owner, optional phone and location. */
 export function HaveItForm({ slug, initialCenter }: { slug: string; initialCenter: MapPoint }) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const statusRef = useRef<HTMLParagraphElement>(null);
   const [location, setLocation] = useState<MapPoint | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    fieldErrors: errors,
+    status,
+    submitting,
+    onSubmit,
+    statusRef,
+  } = usePublicForm<Field>({
+    url: `/api/alerts/${encodeURIComponent(slug)}/have-it`,
+    idPrefix: 'haveit',
+    fieldOrder: FIELD_ORDER,
+    fieldMessages: FIELD_MESSAGES,
+    successMessage: copy.form.haveItThanks,
+    fallbackMessage: t('sightings.form.errors.generic'),
+    onSuccess: () => setLocation(null),
+    prepare: (data) => {
+      const note = String(data.get('note') ?? '').trim();
+      const phone = String(data.get('contactPhone') ?? '').trim();
 
-  function focusFirst(errs: Errors) {
-    const first = FIELD_ORDER.find((f) => errs[f]);
-    if (first) document.getElementById(`haveit-${first}`)?.focus();
-  }
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const note = String(data.get('note') ?? '').trim();
-    const phone = String(data.get('contactPhone') ?? '').trim();
-
-    const errs: Errors = {};
-    if (note.length < 3) errs.note = copy.form.noteTooShort;
-    else if (note.length > SIGHTING_NOTE_MAX) {
-      errs.note = t('sightings.form.errors.note', { max: SIGHTING_NOTE_MAX });
-    }
-    if (phone && !PHONE_RE.test(phone)) errs.contactPhone = copy.form.phoneInvalid;
-    setErrors(errs);
-    setStatus(null);
-    if (Object.keys(errs).length > 0) {
-      focusFirst(errs);
-      return;
-    }
-
-    setSubmitting(true);
-    const result = await submitPublicForm(`/api/alerts/${encodeURIComponent(slug)}/have-it`, {
-      note,
-      contactPhone: phone || null,
-      location,
-      website: String(data.get('website') ?? '') || undefined,
-    });
-    setSubmitting(false);
-
-    if (result.kind === 'ok') {
-      formRef.current?.reset();
-      setLocation(null);
-      setStatus({ ok: true, text: copy.form.haveItThanks });
-    } else if (result.kind === 'invalid' && result.fields.length > 0) {
-      const serverErrs: Errors = {};
-      for (const f of result.fields) {
-        if (f in FIELD_MESSAGES) serverErrs[f as Field] = FIELD_MESSAGES[f as Field];
+      const errors: FieldErrors<Field> = {};
+      if (note.length < 3) errors.note = copy.form.noteTooShort;
+      else if (note.length > SIGHTING_NOTE_MAX) {
+        errors.note = t('sightings.form.errors.note', { max: SIGHTING_NOTE_MAX });
       }
-      setErrors(serverErrs);
-      setStatus({ ok: false, text: copy.form.fixErrors });
-      focusFirst(serverErrs);
-      return;
-    } else {
-      setStatus({ ok: false, text: failureMessage(result, t('sightings.form.errors.generic')) });
-    }
-    statusRef.current?.focus();
-  }
+      if (phone && !PHONE_RE.test(phone)) errors.contactPhone = copy.form.phoneInvalid;
+      if (Object.keys(errors).length > 0) return { errors };
+      return {
+        body: {
+          note,
+          contactPhone: phone || null,
+          location,
+          website: String(data.get('website') ?? '') || undefined,
+        },
+      };
+    },
+  });
 
   return (
     <details className="card disclosure">
       <summary>{copy.form.haveItTitle}</summary>
-      <form ref={formRef} onSubmit={onSubmit} noValidate aria-label={copy.form.haveItTitle}>
+      <form onSubmit={onSubmit} noValidate aria-label={copy.form.haveItTitle}>
         <p className="hint">{copy.form.haveItIntro}</p>
 
         <div className="field">
@@ -141,22 +118,15 @@ export function HaveItForm({ slug, initialCenter }: { slug: string; initialCente
           error={errors.location}
         />
 
-        <div className="hp" aria-hidden="true">
-          <label htmlFor="haveit-website">{copy.form.honeypot}</label>
-          <input id="haveit-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
-        </div>
+        <Honeypot id="haveit-website" label={copy.form.honeypot} />
 
-        <button type="submit" className="button" disabled={submitting}>
-          {submitting ? copy.form.haveItSubmitting : copy.form.haveItSubmit}
-        </button>
-        <p
-          ref={statusRef}
-          tabIndex={-1}
-          aria-live="polite"
-          className={status ? (status.ok ? 'notice notice--ok' : 'notice notice--error') : 'notice'}
-        >
-          {status?.text}
-        </p>
+        <FormStatus
+          submitting={submitting}
+          label={copy.form.haveItSubmit}
+          submittingLabel={copy.form.haveItSubmitting}
+          status={status}
+          statusRef={statusRef}
+        />
       </form>
     </details>
   );

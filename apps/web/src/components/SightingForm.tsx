@@ -1,16 +1,17 @@
 'use client';
 
 import { SIGHTING_NOTE_MAX } from '@patudos/shared';
-import { useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { copy } from '@/lib/copy';
 import { t } from '@/lib/i18n';
-import { nowForDateTimeInput, submitPublicForm } from '@/lib/submit';
+import { nowForDateTimeInput } from '@/lib/submit';
 import type { MapPoint } from './AlertMapClient';
-import { failureMessage } from './form-messages';
+import { FormStatus, Honeypot } from './FormStatus';
 import { LocationPicker } from './LocationPicker';
+import { usePublicForm, type FieldErrors } from './use-public-form';
 
 type Field = 'seenAt' | 'location' | 'note';
-type Errors = Partial<Record<Field, string>>;
+const FIELD_ORDER: Field[] = ['seenAt', 'location', 'note'];
 
 const FIELD_MESSAGES: Record<Field, string> = {
   seenAt: t('sightings.form.errors.seenAt'),
@@ -20,13 +21,42 @@ const FIELD_MESSAGES: Record<Field, string> = {
 
 /** "Vi este animal": anonymous sighting with time, map pin and an optional note. */
 export function SightingForm({ slug, initialCenter }: { slug: string; initialCenter: MapPoint }) {
-  const formRef = useRef<HTMLFormElement>(null);
   const seenAtRef = useRef<HTMLInputElement>(null);
-  const statusRef = useRef<HTMLParagraphElement>(null);
   const [location, setLocation] = useState<MapPoint | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    fieldErrors: errors,
+    status,
+    submitting,
+    onSubmit,
+    statusRef,
+  } = usePublicForm<Field>({
+    url: `/api/alerts/${encodeURIComponent(slug)}/sightings`,
+    idPrefix: 'sighting',
+    fieldOrder: FIELD_ORDER,
+    fieldMessages: FIELD_MESSAGES,
+    successMessage: copy.form.sightingThanks,
+    fallbackMessage: t('sightings.form.errors.generic'),
+    onSuccess: () => setLocation(null),
+    prepare: (data) => {
+      const seenAtRaw = String(data.get('seenAt') ?? '');
+      const note = String(data.get('note') ?? '').trim();
+      const seenAt = seenAtRaw ? new Date(seenAtRaw) : null;
+
+      const errors: FieldErrors<Field> = {};
+      if (!seenAt || Number.isNaN(seenAt.getTime())) errors.seenAt = FIELD_MESSAGES.seenAt;
+      if (!location) errors.location = FIELD_MESSAGES.location;
+      if (note.length > SIGHTING_NOTE_MAX) errors.note = FIELD_MESSAGES.note;
+      if (Object.keys(errors).length > 0 || !seenAt || !location) return { errors };
+      return {
+        body: {
+          seenAt: seenAt.toISOString(),
+          location,
+          note: note || null,
+          website: String(data.get('website') ?? '') || undefined,
+        },
+      };
+    },
+  });
 
   /** "Now" is set when the form is opened (not at render time, which would differ from SSR). */
   function onToggle(e: SyntheticEvent<HTMLDetailsElement>) {
@@ -38,61 +68,10 @@ export function SightingForm({ slug, initialCenter }: { slug: string; initialCen
     }
   }
 
-  function focusFirst(errs: Errors) {
-    const first = (['seenAt', 'location', 'note'] as const).find((f) => errs[f]);
-    if (first) document.getElementById(`sighting-${first}`)?.focus();
-  }
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const seenAtRaw = String(data.get('seenAt') ?? '');
-    const note = String(data.get('note') ?? '').trim();
-    const seenAt = seenAtRaw ? new Date(seenAtRaw) : null;
-
-    const errs: Errors = {};
-    if (!seenAt || Number.isNaN(seenAt.getTime())) errs.seenAt = FIELD_MESSAGES.seenAt;
-    if (!location) errs.location = FIELD_MESSAGES.location;
-    if (note.length > SIGHTING_NOTE_MAX) errs.note = FIELD_MESSAGES.note;
-    setErrors(errs);
-    setStatus(null);
-    if (Object.keys(errs).length > 0 || !seenAt || !location) {
-      focusFirst(errs);
-      return;
-    }
-
-    setSubmitting(true);
-    const result = await submitPublicForm(`/api/alerts/${encodeURIComponent(slug)}/sightings`, {
-      seenAt: seenAt.toISOString(),
-      location,
-      note: note || null,
-      website: String(data.get('website') ?? '') || undefined,
-    });
-    setSubmitting(false);
-
-    if (result.kind === 'ok') {
-      formRef.current?.reset();
-      setLocation(null);
-      setStatus({ ok: true, text: copy.form.sightingThanks });
-    } else if (result.kind === 'invalid' && result.fields.length > 0) {
-      const serverErrs: Errors = {};
-      for (const f of result.fields) {
-        if (f in FIELD_MESSAGES) serverErrs[f as Field] = FIELD_MESSAGES[f as Field];
-      }
-      setErrors(serverErrs);
-      setStatus({ ok: false, text: copy.form.fixErrors });
-      focusFirst(serverErrs);
-      return;
-    } else {
-      setStatus({ ok: false, text: failureMessage(result, t('sightings.form.errors.generic')) });
-    }
-    statusRef.current?.focus();
-  }
-
   return (
     <details className="card disclosure" onToggle={onToggle}>
       <summary>{t('alerts.detail.iSawIt')}</summary>
-      <form ref={formRef} onSubmit={onSubmit} noValidate aria-label={t('sightings.form.title')}>
+      <form onSubmit={onSubmit} noValidate aria-label={t('sightings.form.title')}>
         <p className="hint">{t('sightings.form.anonymous')}</p>
 
         <div className="field">
@@ -140,28 +119,15 @@ export function SightingForm({ slug, initialCenter }: { slug: string; initialCen
           )}
         </div>
 
-        <div className="hp" aria-hidden="true">
-          <label htmlFor="sighting-website">{copy.form.honeypot}</label>
-          <input
-            id="sighting-website"
-            name="website"
-            type="text"
-            tabIndex={-1}
-            autoComplete="off"
-          />
-        </div>
+        <Honeypot id="sighting-website" label={copy.form.honeypot} />
 
-        <button type="submit" className="button" disabled={submitting}>
-          {submitting ? t('sightings.form.submitting') : t('sightings.form.submit')}
-        </button>
-        <p
-          ref={statusRef}
-          tabIndex={-1}
-          aria-live="polite"
-          className={status ? (status.ok ? 'notice notice--ok' : 'notice notice--error') : 'notice'}
-        >
-          {status?.text}
-        </p>
+        <FormStatus
+          submitting={submitting}
+          label={t('sightings.form.submit')}
+          submittingLabel={t('sightings.form.submitting')}
+          status={status}
+          statusRef={statusRef}
+        />
       </form>
     </details>
   );

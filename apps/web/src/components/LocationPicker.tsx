@@ -79,7 +79,7 @@ export function LocationPicker({ id, legend, initialCenter, value, onChange, err
         onClick={locateMe}
         disabled={locating}
       >
-        {t('common.common.useMyLocation')}
+        {t('common.useMyLocation')}
       </button>
       <p id={`${id}-status`} className="hint" aria-live="polite">
         {status}

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-// Only pure lib code and route handlers are unit-tested, so the node environment is enough.
+// Node by default; DOM tests opt in with a `// @vitest-environment jsdom` comment.
 export default defineConfig({
   resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
