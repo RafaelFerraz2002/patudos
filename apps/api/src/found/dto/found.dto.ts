@@ -61,7 +61,7 @@ export class FoundReportDto implements FoundReport {
   @ApiProperty({
     type: LatLngDto,
     description:
-      'Exact for the reporter and for owners of an alert with a live match; fuzzed 100–300 m otherwise (approximate: true)',
+      'Exact for the reporter and for the owner of an ACTIVE matched alert once the reporter has replied in their chat; fuzzed 100–300 m otherwise (approximate: true)',
   })
   location!: LatLngDto;
   @ApiProperty() approximate!: boolean;

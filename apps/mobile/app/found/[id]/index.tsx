@@ -34,7 +34,12 @@ import { radius, spacing, useTheme } from '@/theme';
 
 export default function FoundDetailScreen() {
   const { t } = useTranslation();
-  const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
+  const { id, fresh, fromMatch } = useLocalSearchParams<{
+    id: string;
+    fresh?: string;
+    /** Opened from one of my alert's matches (alerts/[id]/matches). */
+    fromMatch?: string;
+  }>();
   const report = useFoundReport(id);
   const notFound =
     report.error instanceof ApiClientError &&
@@ -65,6 +70,7 @@ export default function FoundDetailScreen() {
           <FoundDetail
             report={report.data}
             fresh={fresh === '1'}
+            fromMatch={fromMatch === '1'}
             refreshing={report.isRefetching}
             onRefresh={() => void report.refetch()}
           />
@@ -79,11 +85,13 @@ type Sheet = 'reunited' | 'close' | 'report' | null;
 function FoundDetail({
   report,
   fresh,
+  fromMatch,
   refreshing,
   onRefresh,
 }: {
   report: FoundReport;
   fresh: boolean;
+  fromMatch: boolean;
   refreshing: boolean;
   onRefresh: () => void;
 }) {
@@ -251,6 +259,9 @@ function FoundDetail({
             markerLabel={t('found.detail.marker')}
             note={report.approximate ? t('found.detail.approximateLocation') : undefined}
           />
+          {fromMatch && !isMine && report.approximate ? (
+            <Notice kind="info" text={t('found.detail.exactAfterChat')} />
+          ) : null}
         </View>
 
         <View style={styles.block}>

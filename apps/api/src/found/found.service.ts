@@ -30,7 +30,7 @@ import {
   type UpdateFoundReportDto,
 } from './dto/found.dto.js';
 import {
-  exactLocationMatchWhere,
+  exactLocationReportIds,
   foundVisibleWhere,
   seesExactLocation,
 } from './found-visibility.js';
@@ -95,7 +95,7 @@ export class FoundService {
 
   /**
    * Maps rows to DTOs with one query for the points and, for a signed-in viewer, one for
-   * the live matches that entitle them to exact points (found-visibility.ts).
+   * the matches + replies that entitle them to exact points (found-visibility.ts).
    */
   async toDtos(
     rows: FoundRow[],
@@ -108,15 +108,9 @@ export class FoundService {
     const needMatchCheck = rows
       .filter((r) => viewerId !== null && r.reporterId !== viewerId)
       .map((r) => r.id);
-    const matched = new Set<string>();
-    if (viewerId && needMatchCheck.length > 0) {
-      const hits = await this.prisma.match.findMany({
-        where: exactLocationMatchWhere(viewerId, needMatchCheck),
-        select: { foundReportId: true },
-        distinct: ['foundReportId'],
-      });
-      for (const h of hits) matched.add(h.foundReportId);
-    }
+    const matched = viewerId
+      ? await exactLocationReportIds(this.prisma, viewerId, needMatchCheck)
+      : new Set<string>();
     return rows.flatMap((row) => {
       const p = points.get(row.id);
       if (!p) return [];

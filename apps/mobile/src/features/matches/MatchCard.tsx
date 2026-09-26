@@ -49,6 +49,7 @@ export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Pr
   let photo: Photo | undefined;
   let title: string | null = null;
   let meta: string[] = [];
+  let locationHint: string | null = null;
   if (variant === 'alert') {
     const alert = match.alert;
     photo = alert?.photos[0];
@@ -69,12 +70,16 @@ export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Pr
           t(`found.form.custody${report.custody}`),
         ]
       : [];
+    // The owner gets the exact point only after the finder replies in the chat (PLAN §2).
+    if (report?.approximate) locationHint = t('found.detail.exactAfterChat');
   }
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[score, title, ...meta, ...reasons].filter(Boolean).join(', ')}
+      accessibilityLabel={[score, title, ...meta, ...reasons, locationHint]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityHint={t(
         variant === 'alert' ? 'matches.actionsHintAlert' : 'matches.actionsHint',
       )}
@@ -130,6 +135,9 @@ export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Pr
             </View>
           ))}
         </View>
+      ) : null}
+      {locationHint ? (
+        <Text style={[styles.meta, { color: colors.muted }]}>{locationHint}</Text>
       ) : null}
     </Pressable>
   );

@@ -216,6 +216,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       contactReporter: 'Message the finder',
       report: 'Report',
       approximateLocation: 'Approximate location',
+      exactAfterChat: 'The exact spot appears once the finder replies to you in the chat.',
       reporterLine: 'Reported by {{name}}',
       foundAtValue: '{{relative}} · {{date}}',
       matchesCount_one: '{{count}} similar alert',

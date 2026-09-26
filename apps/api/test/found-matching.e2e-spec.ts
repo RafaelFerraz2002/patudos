@@ -19,10 +19,12 @@ import {
   createReadyPhotoRow,
   createTestAlert,
   createTestAnimal,
+  createTestConversation,
   createTestFoundReport,
   makeAdmin,
   minutesAgo,
   registerUser,
+  sendTestMessage,
   type TestUser,
 } from './helpers.js';
 
@@ -349,7 +351,29 @@ describe('found reports & matching (e2e)', () => {
         }),
       ).toBe(1);
 
-      // The alert owner sees the match with the exact found point.
+      // The match alone does not reveal the exact point to the owner, nor does the owner
+      // writing first: only once the finder has replied in their chat (PLAN §2).
+      const ownerSeesExact = async () =>
+        foundReportSchema.parse(
+          (await getReport(report.id, owner.auth).expect(200)).body,
+        ).approximate === false;
+      expect(await ownerSeesExact()).toBe(false);
+      const conv = await createTestConversation(
+        app,
+        owner.auth,
+        'FOUND_REPORT',
+        report.id,
+      );
+      await sendTestMessage(app, owner.auth, conv.id, 'É o meu cão?');
+      expect(await ownerSeesExact()).toBe(false);
+      await sendTestMessage(
+        app,
+        finder.auth,
+        conv.id,
+        'Pode ser, está comigo.',
+      );
+
+      // Now the alert owner sees the match with the exact found point.
       const ownerPage = matchPageSchema.parse(
         (
           await http()
@@ -560,6 +584,20 @@ describe('found reports & matching (e2e)', () => {
         ).items;
 
       expect(await alertMatchesCount()).toBe(1);
+
+      // The finder has replied in the chat, so the owner sees the exact point for now.
+      const conv = await createTestConversation(
+        app,
+        finder.auth,
+        'ALERT',
+        alert.id,
+      );
+      await sendTestMessage(app, finder.auth, conv.id, 'Encontrei-o!');
+      expect(
+        foundReportSchema.parse(
+          (await getReport(report.id, owner.auth).expect(200)).body,
+        ).approximate,
+      ).toBe(false);
 
       const stranger = await registerUser(app);
       const foreign = await http()

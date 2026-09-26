@@ -329,4 +329,83 @@ describe('privacy sweep (e2e)', () => {
     for (const [label, body] of bodies) assertNoLeak(label, body, forbidden);
     expect(publicAlertSchema.parse(bodies[2]![1]).status).toBe('FOUND');
   });
+  it('a fake alert owner with a match only gets the exact found point after the finder replies, and loses it on cancel', async () => {
+    const where = remoteSpot();
+    const finder2 = await registerUser(app, { displayName: 'Achadora' });
+    const { report: found } = await createTestFoundReport(app, finder2.auth, {
+      location: offsetSpot(where, 300),
+      foundAt: minutesAgo(30),
+    });
+    const mine = (await get(`/v1/found-reports/${found.id}`, finder2)) as {
+      location: LatLng;
+      approximate: boolean;
+    };
+    expect(mine.approximate).toBe(false);
+
+    // Anyone can create an alert with the same traits next to the report: it matches.
+    const faker = await registerUser(app, { displayName: 'Falso Dono' });
+    const fakeAnimal = await createTestAnimal(app, faker.auth, {
+      name: 'Isco',
+    });
+    const fakeAlert = await createTestAlert(app, faker.auth, fakeAnimal.id, {
+      lastSeenLocation: where,
+      lastSeenAt: minutesAgo(120),
+    });
+    await flushBackgroundJobs();
+    expect(
+      await prisma.match.count({
+        where: { alertId: fakeAlert.id, foundReportId: found.id },
+      }),
+    ).toBe(1);
+
+    const fakerView = async () => {
+      const dto = (await get(`/v1/found-reports/${found.id}`, faker)) as {
+        location: LatLng;
+        approximate: boolean;
+      };
+      const matches = (await get(
+        `/v1/alerts/${fakeAlert.id}/matches`,
+        faker,
+      )) as {
+        items: { foundReport: { location: LatLng; approximate: boolean } }[];
+      };
+      expect(matches.items).toHaveLength(1);
+      expect(matches.items[0]!.foundReport.approximate).toBe(dto.approximate);
+      return dto;
+    };
+
+    // The match alone reveals nothing.
+    let seen = await fakerView();
+    expect(seen.approximate).toBe(true);
+    expectFuzzed('fake owner, no chat', seen.location, mine.location);
+
+    // Writing to the finder is not enough either.
+    const conv = await createTestConversation(
+      app,
+      faker.auth,
+      'FOUND_REPORT',
+      found.id,
+    );
+    await sendTestMessage(app, faker.auth, conv.id, 'É o meu!');
+    seen = await fakerView();
+    expect(seen.approximate).toBe(true);
+    expectFuzzed('fake owner, only his message', seen.location, mine.location);
+
+    // The finder chose to reply: now the exact point is shared.
+    await sendTestMessage(app, finder2.auth, conv.id, 'Tem alguma foto?');
+    seen = await fakerView();
+    expect(seen).toMatchObject({ approximate: false, location: mine.location });
+
+    // Cancelling the alert takes it away again.
+    await http()
+      .post(`/v1/alerts/${fakeAlert.id}/cancel`)
+      .set(faker.auth)
+      .expect(200);
+    seen = (await get(`/v1/found-reports/${found.id}`, faker)) as {
+      location: LatLng;
+      approximate: boolean;
+    };
+    expect(seen.approximate).toBe(true);
+    expectFuzzed('fake owner, alert cancelled', seen.location, mine.location);
+  });
 });

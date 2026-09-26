@@ -216,6 +216,7 @@ const found = {
     contactReporter: 'Falar com quem o encontrou',
     report: 'Denunciar',
     approximateLocation: 'Localização aproximada',
+    exactAfterChat: 'O local exato aparece quando quem o encontrou te responder no chat.',
     reporterLine: 'Registado por {{name}}',
     foundAtValue: '{{relative}} · {{date}}',
     matchesCount_one: '{{count}} alerta parecido',

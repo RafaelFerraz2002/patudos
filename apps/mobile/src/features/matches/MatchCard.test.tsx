@@ -51,6 +51,22 @@ describe('MatchCard', () => {
 
     await fireEvent.press(screen.getByRole('button'));
     expect(onPress).toHaveBeenCalled();
+    expect(screen.queryByText(/responder no chat/)).toBeNull();
+  });
+
+  it('tells the owner the exact spot comes after the finder replies when it is approximate', async () => {
+    const approximate = {
+      ...match,
+      foundReport: { ...match.foundReport, approximate: true },
+    } as unknown as Match;
+    await render(
+      <I18nextProvider i18n={i18n}>
+        <MatchCard match={approximate} onPress={jest.fn()} onLongPress={jest.fn()} />
+      </I18nextProvider>,
+    );
+    expect(
+      screen.getByText('O local exato aparece quando quem o encontrou te responder no chat.'),
+    ).toBeTruthy();
   });
 });
 

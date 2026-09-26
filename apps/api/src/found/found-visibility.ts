@@ -1,4 +1,4 @@
-import { type Prisma } from '../generated/prisma/client.js';
+import { type Prisma, type PrismaClient } from '../generated/prisma/client.js';
 
 /**
  * The single definition of "can this viewer see this found report":
@@ -21,29 +21,51 @@ export function foundVisibleWhere(
 }
 
 /**
- * Matches that entitle `viewerId` to the exact found point (PLAN §2): a live
- * (non-dismissed) match between the report and an alert the viewer owns.
+ * Ids (among `foundReportIds`) whose exact point `viewerId` may see without being the
+ * reporter (PLAN §2: "exato só para o dono de um alerta com correspondência, dentro do
+ * chat"). All of these must hold:
+ *  - a non-dismissed match links the report to an alert the viewer owns;
+ *  - that alert is ACTIVE (cancelling or resolving it takes the point away again);
+ *  - the viewer and the reporter share a conversation about that report or that alert,
+ *    in which the reporter has sent at least one message (the finder chose to talk).
+ * A fake alert created to trigger a match therefore reveals nothing on its own.
  */
-export function exactLocationMatchWhere(
+export async function exactLocationReportIds(
+  prisma: PrismaClient,
   viewerId: string,
   foundReportIds: string[],
-): Prisma.MatchWhereInput {
-  return {
-    foundReportId: { in: foundReportIds },
-    dismissedAt: null,
-    alert: { ownerId: viewerId },
-  };
+): Promise<Set<string>> {
+  if (foundReportIds.length === 0) return new Set();
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT f.id::text AS id
+    FROM "Match" m
+    JOIN "LostAlert" a ON a.id = m."alertId"
+    JOIN "FoundReport" f ON f.id = m."foundReportId"
+    WHERE f.id::text = ANY(${foundReportIds}::text[])
+      AND m."dismissedAt" IS NULL
+      AND a."ownerId" = ${viewerId}::uuid
+      AND a.status = 'ACTIVE'
+      AND EXISTS (
+        SELECT 1
+        FROM "Conversation" c
+        JOIN "Message" msg ON msg."conversationId" = c.id AND msg."senderId" = f."reporterId"
+        WHERE ((c."contextType" = 'FOUND_REPORT' AND c."contextId" = f.id)
+            OR (c."contextType" = 'ALERT' AND c."contextId" = a.id))
+          AND ((c."ownerId" = a."ownerId" AND c."otherUserId" = f."reporterId")
+            OR (c."ownerId" = f."reporterId" AND c."otherUserId" = a."ownerId"))
+      )`;
+  return new Set(rows.map((r) => r.id));
 }
 
 /**
  * Whether the viewer gets the exact point of a report: they reported it, or it is in
- * `matchedIds` (reports with a live match to one of the viewer's alerts).
+ * `entitledIds` (from exactLocationReportIds).
  */
 export function seesExactLocation(
   viewerId: string | null,
   report: { id: string; reporterId: string },
-  matchedIds: ReadonlySet<string>,
+  entitledIds: ReadonlySet<string>,
 ): boolean {
   if (!viewerId) return false;
-  return report.reporterId === viewerId || matchedIds.has(report.id);
+  return report.reporterId === viewerId || entitledIds.has(report.id);
 }

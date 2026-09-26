@@ -61,7 +61,10 @@ export default function AlertMatchesScreen() {
           <MatchCard
             match={item}
             onPress={() =>
-              router.push({ pathname: '/found/[id]', params: { id: item.foundReportId } })
+              router.push({
+                pathname: '/found/[id]',
+                params: { id: item.foundReportId, fromMatch: '1' },
+              })
             }
             onLongPress={() => setSelected(item)}
           />
@@ -110,7 +113,10 @@ export default function AlertMatchesScreen() {
               const target = selected;
               setSelected(null);
               if (target) {
-                router.push({ pathname: '/found/[id]', params: { id: target.foundReportId } });
+                router.push({
+                  pathname: '/found/[id]',
+                  params: { id: target.foundReportId, fromMatch: '1' },
+                });
               }
             },
           },

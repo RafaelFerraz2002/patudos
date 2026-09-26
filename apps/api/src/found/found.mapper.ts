@@ -29,7 +29,7 @@ export interface FoundMapContext {
   storage: StorageService;
   viewerId: string | null;
   points: FoundPoints;
-  /** Reporter, or owner of an alert with a live match (found-visibility.ts). */
+  /** Reporter, or entitled matched alert owner (found-visibility.ts exactLocationReportIds). */
   exact: boolean;
   /** Only the nearby list sets it. */
   distanceKm?: number;
