@@ -29,8 +29,8 @@ export interface MapItemsParams {
  * Map pins in one parameterised query: ACTIVE alerts at their last-seen point (exact by
  * design, PLAN §2; every ACTIVE alert, whatever `since` — an animal missing for months is
  * still missing), OPEN found reports and SEEN sightings of ACTIVE alerts at their public
- * (fuzzed) point — never the exact one; `since` applies to those two. Content of users hidden for the viewer (blocked
- * either way) is left out, like in every other list.
+ * (fuzzed) point — never the exact one; `since` applies to those two. Content of users
+ * hidden for the viewer (blocked either way) is left out, like in every other list.
  */
 @Injectable()
 export class MapGeoRepository {

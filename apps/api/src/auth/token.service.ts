@@ -92,7 +92,6 @@ export class TokenService {
     return { userId: stored.user.id, tokens };
   }
 
-  /** Logout: revokes the family the token belongs to. Silent if the token is unknown. */
   /** User a refresh token was issued to (revoked or expired included), or null if unknown. */
   async ownerOf(refreshToken: string): Promise<string | null> {
     const stored = await this.prisma.refreshToken.findUnique({
@@ -102,6 +101,7 @@ export class TokenService {
     return stored?.userId ?? null;
   }
 
+  /** Logout: revokes the family the token belongs to. Silent if the token is unknown. */
   async revokeByToken(refreshToken: string): Promise<void> {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashToken(refreshToken) },
