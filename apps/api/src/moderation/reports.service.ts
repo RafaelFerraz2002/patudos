@@ -297,6 +297,11 @@ export class ReportsService {
         });
         return row?.ownerId ?? null;
       }
+      // Lost & found targets get real handling with their modules (phase 3).
+      case 'ALERT':
+      case 'SIGHTING':
+      case 'FOUND_REPORT':
+        throw unsupportedTargetType();
     }
   }
 
@@ -413,6 +418,15 @@ function reportNotFound() {
     MODERATION_ERROR_CODES.REPORT_NOT_FOUND,
     HttpStatus.NOT_FOUND,
     'Report not found',
+  );
+}
+
+function unsupportedTargetType() {
+  return new AppError(
+    COMMON_ERROR_CODES.VALIDATION_ERROR,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'Report target type not supported yet',
+    [{ field: 'targetType', constraints: ['unsupported'] }],
   );
 }
 

@@ -54,6 +54,15 @@ model User {
   blocksReceived     Block[]             @relation("Blocked")
   reports            Report[]            @relation("Reporter")
   reviewedReports    Report[]            @relation("Reviewer")
+  lostAlerts         LostAlert[]         @relation("AlertOwner")
+  sightings          Sighting[]          @relation("SightingReporter")
+  foundReports       FoundReport[]       @relation("FoundReporter")
+  ownedConversations Conversation[]      @relation("ConversationOwner")
+  otherConversations Conversation[]      @relation("ConversationOther")
+  sentMessages       Message[]           @relation("MessageSender")
+  alertZone          AlertZone?
+  devices            Device[]
+  notifications      Notification[]
 }
 
 /// Prepared for Google/Apple Sign-In (not MVP).
@@ -119,10 +128,13 @@ model Photo {
   height      Int?
   createdAt   DateTime    @default(now())
 
-  animalPhotos AnimalPhoto[]
-  postPhotos   PostPhoto[]
-  avatarOf     User[]          @relation("UserAvatar")
-  embedding    PhotoEmbedding?
+  animalPhotos      AnimalPhoto[]
+  postPhotos        PostPhoto[]
+  avatarOf          User[]             @relation("UserAvatar")
+  embedding         PhotoEmbedding?
+  alertPhotos       AlertPhoto[]
+  foundReportPhotos FoundReportPhoto[]
+  sightings         Sighting[]
 
   @@index([ownerId])
 }
@@ -214,6 +226,7 @@ model Animal {
   photos    AnimalPhoto[]
   followers Follow[]
   posts     PostAnimal[]
+  alerts    LostAlert[]
 
   @@index([ownerId])
 }
@@ -255,6 +268,9 @@ model Post {
   commentsCount Int                                   @default(0)
   /// Set by moderation; hidden posts disappear from every feed.
   hiddenAt      DateTime?
+  /// Set on REUNION posts: the alert that was resolved.
+  alertId       String?                               @db.Uuid
+  alert         LostAlert?                            @relation(fields: [alertId], references: [id], onDelete: SetNull)
   createdAt     DateTime                              @default(now())
   updatedAt     DateTime                              @updatedAt
 
@@ -342,6 +358,9 @@ enum ReportTargetType {
   COMMENT
   USER
   ANIMAL
+  ALERT
+  SIGHTING
+  FOUND_REPORT
 }
 
 enum ReportReason {
@@ -378,4 +397,254 @@ model Report {
 
   @@unique([reporterId, targetType, targetId])
   @@index([status, createdAt(sort: Desc)])
+}
+
+// ---------- Lost & Found ----------
+
+enum AlertStatus {
+  ACTIVE
+  FOUND
+  CANCELLED
+}
+
+enum FoundReportStatus {
+  OPEN
+  REUNITED
+  CLOSED
+}
+
+enum Custody {
+  WITH_ME
+  SEEN_ON_STREET
+}
+
+enum SightingKind {
+  SEEN
+  HAVE_IT
+}
+
+enum ConversationContext {
+  ALERT
+  FOUND_REPORT
+  QR_SCAN
+}
+
+enum NotificationType {
+  ALERT_NEARBY
+  FOUND_NEARBY
+  SIGHTING
+  HAVE_IT
+  MATCH
+  MESSAGE
+}
+
+enum DevicePlatform {
+  android
+  ios
+}
+
+model LostAlert {
+  id               String                                @id @default(uuid()) @db.Uuid
+  animalId         String                                @db.Uuid
+  animal           Animal                                @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  ownerId          String                                @db.Uuid
+  owner            User                                  @relation("AlertOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Used in public URLs (/a/:slug).
+  publicSlug       String                                @unique
+  status           AlertStatus                           @default(ACTIVE)
+  lastSeenAt       DateTime
+  /// Exact last-seen point (owner-chosen). GiST index in migration SQL.
+  lastSeenLocation Unsupported("geography(Point,4326)")?
+  description      String?
+  rewardCents      Int?
+  /// Frozen copy of the animal's matching attributes at creation.
+  snapshot         Json
+  /// Idempotency-Key of the creating request (replays return this alert).
+  clientRequestId  String?                               @db.Uuid
+  resolvedAt       DateTime?
+  createdAt        DateTime                              @default(now())
+  updatedAt        DateTime                              @updatedAt
+
+  photos       AlertPhoto[]
+  sightings    Sighting[]
+  matches      Match[]
+  reunionPosts Post[]
+
+  @@unique([ownerId, clientRequestId])
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([animalId])
+}
+
+model AlertPhoto {
+  alertId  String    @db.Uuid
+  alert    LostAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  photoId  String    @db.Uuid
+  photo    Photo     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  position Int
+
+  @@id([alertId, photoId])
+  @@unique([alertId, position])
+}
+
+/// "I saw it" / "I have it" on an alert. Anonymous (web) sightings have no reporter and an ipHash.
+model Sighting {
+  id              String                                @id @default(uuid()) @db.Uuid
+  alertId         String                                @db.Uuid
+  alert           LostAlert                             @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  reporterId      String?                               @db.Uuid
+  reporter        User?                                 @relation("SightingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  kind            SightingKind                          @default(SEEN)
+  seenAt          DateTime
+  /// Exact point: only the alert owner sees it. GiST index in migration SQL.
+  location        Unsupported("geography(Point,4326)")?
+  /// Deterministically fuzzed point shown publicly. GiST index in migration SQL.
+  publicLocation  Unsupported("geography(Point,4326)")?
+  note            String?
+  photoId         String?                               @db.Uuid
+  photo           Photo?                                @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  /// Private: only the alert owner sees it.
+  contactPhone    String?
+  /// Hash of the client IP for anonymous sightings (rate limiting / abuse), never the raw IP.
+  ipHash          String?
+  clientRequestId String?                               @db.Uuid
+  createdAt       DateTime                              @default(now())
+
+  @@unique([reporterId, clientRequestId])
+  @@index([alertId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+/// "I found an animal" without a known owner.
+model FoundReport {
+  id              String                                @id @default(uuid()) @db.Uuid
+  reporterId      String                                @db.Uuid
+  reporter        User                                  @relation("FoundReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  status          FoundReportStatus                     @default(OPEN)
+  species         Species
+  size            AnimalSize
+  colors          Color[]
+  sex             Sex
+  custody         Custody
+  note            String?
+  /// Exact point: only the reporter and matched owners see it. GiST index in migration SQL.
+  location        Unsupported("geography(Point,4326)")?
+  /// Deterministically fuzzed point shown publicly. GiST index in migration SQL.
+  publicLocation  Unsupported("geography(Point,4326)")?
+  foundAt         DateTime
+  clientRequestId String?                               @db.Uuid
+  resolvedAt      DateTime?
+  createdAt       DateTime                              @default(now())
+  updatedAt       DateTime                              @updatedAt
+
+  photos  FoundReportPhoto[]
+  matches Match[]
+
+  @@unique([reporterId, clientRequestId])
+  @@index([status, species])
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([reporterId, createdAt(sort: Desc)])
+}
+
+model FoundReportPhoto {
+  foundReportId String      @db.Uuid
+  foundReport   FoundReport @relation(fields: [foundReportId], references: [id], onDelete: Cascade)
+  photoId       String      @db.Uuid
+  photo         Photo       @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  position      Int
+
+  @@id([foundReportId, photoId])
+  @@unique([foundReportId, position])
+}
+
+/// Candidate pairing produced by a MatchStrategy (v1: rules).
+model Match {
+  id            String      @id @default(uuid()) @db.Uuid
+  alertId       String      @db.Uuid
+  alert         LostAlert   @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  foundReportId String      @db.Uuid
+  foundReport   FoundReport @relation(fields: [foundReportId], references: [id], onDelete: Cascade)
+  strategy      String
+  score         Int
+  reasons       Json
+  dismissedAt   DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@unique([alertId, foundReportId, strategy])
+  @@index([foundReportId])
+  @@index([alertId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+/// Private chat between the owner of a context (alert / found report / QR animal) and another user.
+model Conversation {
+  id               String              @id @default(uuid()) @db.Uuid
+  ownerId          String              @db.Uuid
+  owner            User                @relation("ConversationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  otherUserId      String?             @db.Uuid
+  otherUser        User?               @relation("ConversationOther", fields: [otherUserId], references: [id], onDelete: SetNull)
+  contextType      ConversationContext
+  /// Id of the alert / found report / animal. Not a FK: it depends on contextType.
+  contextId        String              @db.Uuid
+  ownerSharesPhone Boolean             @default(false)
+  ownerSharesEmail Boolean             @default(false)
+  otherSharesPhone Boolean             @default(false)
+  otherSharesEmail Boolean             @default(false)
+  lastMessageAt    DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  messages Message[]
+
+  @@unique([contextType, contextId, otherUserId])
+  @@index([ownerId, lastMessageAt(sort: Desc)])
+  @@index([otherUserId, lastMessageAt(sort: Desc)])
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String?      @db.Uuid
+  sender         User?        @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  body           String
+  createdAt      DateTime     @default(now())
+  readAt         DateTime?
+
+  @@index([conversationId, createdAt(sort: Desc), id(sort: Desc)])
+}
+
+/// Where a user wants proximity alerts. The point is stored already fuzzed. GiST index in migration SQL.
+model AlertZone {
+  userId    String                                @id @db.Uuid
+  user      User                                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location  Unsupported("geography(Point,4326)")?
+  radiusM   Int                                   @default(5000)
+  enabled   Boolean                               @default(true)
+  updatedAt DateTime                              @updatedAt
+}
+
+/// Expo push token of one installed app.
+model Device {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String         @db.Uuid
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expoPushToken String         @unique
+  platform      DevicePlatform
+  lastSeenAt    DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  payload   Json
+  readAt    DateTime?
+  pushedAt  DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, type, createdAt])
 }

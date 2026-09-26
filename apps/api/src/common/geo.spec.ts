@@ -1,6 +1,7 @@
 import {
   FUZZ_MAX_M,
   FUZZ_MIN_M,
+  fuzzDeterministic,
   fuzzLatLng,
   haversineM,
   metresToKm1,
@@ -79,5 +80,55 @@ describe('haversineM / metresToKm1', () => {
     expect(metresToKm1(149)).toBe(0.1);
     expect(metresToKm1(250)).toBe(0.3);
     expect(metresToKm1(273_960)).toBe(274);
+  });
+});
+
+describe('fuzzDeterministic', () => {
+  const latStep = 100 / 111_320;
+  const lngStep = (lat: number) =>
+    100 / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const isMultiple = (value: number, step: number) =>
+    Math.abs(value / step - Math.round(value / step)) < 1e-9;
+
+  it('returns the same point for the same input and seed', () => {
+    const a = fuzzDeterministic(PORTO, 'alert-1');
+    const b = fuzzDeterministic(PORTO, 'alert-1');
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(PORTO);
+  });
+
+  it('gives different seeds different points', () => {
+    const outs = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const out = fuzzDeterministic(PORTO, `seed-${i}`);
+      outs.add(`${out.lat},${out.lng}`);
+    }
+    expect(outs.size).toBeGreaterThan(10);
+  });
+
+  it('lands 100–350 m away for 500 seeds (150–250 m offset plus grid snapping)', () => {
+    for (let i = 0; i < 500; i++) {
+      const d = haversineM(PORTO, fuzzDeterministic(PORTO, `seed-${i}`));
+      expect(d).toBeGreaterThanOrEqual(100);
+      expect(d).toBeLessThanOrEqual(350);
+    }
+  });
+
+  it('snaps latitude and longitude to integer multiples of the grid step', () => {
+    for (let i = 0; i < 100; i++) {
+      const out = fuzzDeterministic(LISBOA, `seed-${i}`);
+      expect(isMultiple(out.lat, latStep)).toBe(true);
+      expect(isMultiple(out.lng, lngStep(out.lat))).toBe(true);
+    }
+  });
+
+  it('honours custom options', () => {
+    const out = fuzzDeterministic(PORTO, 'custom', {
+      minM: 1000,
+      maxM: 1000,
+      gridM: 1,
+    });
+    expect(haversineM(PORTO, out)).toBeGreaterThan(995);
+    expect(haversineM(PORTO, out)).toBeLessThan(1005);
   });
 });

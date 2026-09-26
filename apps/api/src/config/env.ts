@@ -31,6 +31,26 @@ export const envSchema = z.object({
   /** Rate limits for creating posts / comments (requests per minute per IP). */
   THROTTLE_POSTS_LIMIT: z.coerce.number().int().positive().default(20),
   THROTTLE_COMMENTS_LIMIT: z.coerce.number().int().positive().default(30),
+  /** Lost & found creation limits (requests per hour per user). */
+  THROTTLE_ALERTS_LIMIT: z.coerce.number().int().positive().default(10),
+  THROTTLE_FOUND_LIMIT: z.coerce.number().int().positive().default(10),
+  THROTTLE_SIGHTINGS_LIMIT: z.coerce.number().int().positive().default(20),
+  /** Chat messages (requests per minute per user). */
+  THROTTLE_MESSAGES_LIMIT: z.coerce.number().int().positive().default(30),
+  /** Anonymous web submissions: sightings / "I found this animal" (requests per hour per IP). */
+  THROTTLE_PUBLIC_LIMIT: z.coerce.number().int().positive().default(5),
+  /** Push device registration (requests per minute per user). */
+  THROTTLE_DEVICES_LIMIT: z.coerce.number().int().positive().default(10),
+  /**
+   * Honour X-Forwarded-For (Express `trust proxy` = 1 hop). Only enable behind a reverse proxy
+   * that overwrites the header, otherwise clients can spoof their IP.
+   */
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Secret for hashing anonymous submitters' IPs. Falls back to JWT_ACCESS_SECRET. */
+  IP_HASH_SECRET: z.string().min(16).optional(),
 
   // --- Auth ---
   JWT_ACCESS_SECRET: z.string().min(32),
@@ -66,6 +86,21 @@ export const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   MAIL_FROM: z.string().min(3).default('Patudos <no-reply@patudos.local>'),
+
+  // --- Push notifications (Expo) ---
+  /** false disables sending (notifications are still stored in the inbox). */
+  PUSH_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** Optional Expo access token (only needed with "enhanced push security"). */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Max proximity pushes (ALERT_NEARBY / FOUND_NEARBY) per user per day. */
+  PROXIMITY_PUSH_DAILY_MAX: z.coerce.number().int().positive().default(5),
+
+  // --- Lost & found ---
+  /** Seed secret for the deterministic public-location fuzz. Falls back to JWT_ACCESS_SECRET. */
+  GEO_FUZZ_SECRET: z.string().min(16).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -20,6 +20,51 @@ describe('validateEnv', () => {
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
   });
 
+  it('applies the lost & found defaults', () => {
+    const env = validateEnv(valid);
+    expect(env.THROTTLE_ALERTS_LIMIT).toBe(10);
+    expect(env.THROTTLE_FOUND_LIMIT).toBe(10);
+    expect(env.THROTTLE_SIGHTINGS_LIMIT).toBe(20);
+    expect(env.THROTTLE_MESSAGES_LIMIT).toBe(30);
+    expect(env.THROTTLE_PUBLIC_LIMIT).toBe(5);
+    expect(env.THROTTLE_DEVICES_LIMIT).toBe(10);
+    expect(env.PROXIMITY_PUSH_DAILY_MAX).toBe(5);
+    expect(env.PUSH_ENABLED).toBe(true);
+    expect(env.TRUST_PROXY).toBe(false);
+    expect(env.EXPO_ACCESS_TOKEN).toBeUndefined();
+    expect(env.GEO_FUZZ_SECRET).toBeUndefined();
+    expect(env.IP_HASH_SECRET).toBeUndefined();
+  });
+
+  it('parses the PUSH_ENABLED and TRUST_PROXY booleans', () => {
+    const env = validateEnv({
+      ...valid,
+      PUSH_ENABLED: 'false',
+      TRUST_PROXY: 'true',
+    });
+    expect(env.PUSH_ENABLED).toBe(false);
+    expect(env.TRUST_PROXY).toBe(true);
+    expect(() => validateEnv({ ...valid, TRUST_PROXY: 'yes' })).toThrow(
+      /TRUST_PROXY/,
+    );
+  });
+
+  it('requires the optional hashing secrets to be at least 16 chars', () => {
+    expect(() => validateEnv({ ...valid, GEO_FUZZ_SECRET: 'short' })).toThrow(
+      /GEO_FUZZ_SECRET/,
+    );
+    expect(() => validateEnv({ ...valid, IP_HASH_SECRET: 'short' })).toThrow(
+      /IP_HASH_SECRET/,
+    );
+    const env = validateEnv({
+      ...valid,
+      GEO_FUZZ_SECRET: 'g'.repeat(16),
+      IP_HASH_SECRET: 'i'.repeat(16),
+    });
+    expect(env.GEO_FUZZ_SECRET).toBe('g'.repeat(16));
+    expect(env.IP_HASH_SECRET).toBe('i'.repeat(16));
+  });
+
   it('parses CORS_ORIGINS as a trimmed list', () => {
     const env = validateEnv({
       ...valid,
