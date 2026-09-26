@@ -36,6 +36,16 @@ describe('availableActions', () => {
     expect(availableActions(report())).toEqual(['DISMISS', 'HIDE_CONTENT', 'SUSPEND_USER']);
   });
 
+  it('offers HIDE_CONTENT for alerts, sightings and found reports', () => {
+    for (const targetType of ['ALERT', 'SIGHTING', 'FOUND_REPORT'] as const) {
+      expect(availableActions(report({ targetType }))).toEqual([
+        'DISMISS',
+        'HIDE_CONTENT',
+        'SUSPEND_USER',
+      ]);
+    }
+  });
+
   it('never offers HIDE_CONTENT for users or animals', () => {
     expect(availableActions(report({ targetType: 'USER' }))).toEqual(['DISMISS', 'SUSPEND_USER']);
     expect(availableActions(report({ targetType: 'ANIMAL' }))).toEqual(['DISMISS', 'SUSPEND_USER']);

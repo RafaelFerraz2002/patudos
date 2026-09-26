@@ -142,11 +142,10 @@ export class ReportsService {
     }
     if (
       dto.action === 'HIDE_CONTENT' &&
-      report.targetType !== 'POST' &&
-      report.targetType !== 'COMMENT'
+      (report.targetType === 'USER' || report.targetType === 'ANIMAL')
     ) {
       throw invalidAction(
-        `HIDE_CONTENT only applies to posts and comments, not ${report.targetType}`,
+        `HIDE_CONTENT does not apply to ${report.targetType}`,
       );
     }
 
@@ -164,6 +163,7 @@ export class ReportsService {
           report.targetType,
           report.targetId,
         );
+        await this.takeDownLostAndFound(tx, suspended, now);
       }
       await tx.report.updateMany({
         where: {
@@ -236,7 +236,56 @@ export class ReportsService {
       }
       return;
     }
+    if (type === 'ALERT') {
+      // Same end state as the owner cancelling it: off the map, lists and public page.
+      const alert = await tx.lostAlert.findUnique({
+        where: { id: targetId },
+        select: { id: true },
+      });
+      if (!alert) throw targetGone();
+      await tx.lostAlert.updateMany({
+        where: { id: targetId, status: 'ACTIVE' },
+        data: { status: 'CANCELLED', resolvedAt: now },
+      });
+      return;
+    }
+    if (type === 'FOUND_REPORT') {
+      const found = await tx.foundReport.findUnique({
+        where: { id: targetId },
+        select: { id: true },
+      });
+      if (!found) throw targetGone();
+      await tx.foundReport.updateMany({
+        where: { id: targetId, status: 'OPEN' },
+        data: { status: 'CLOSED', resolvedAt: now },
+      });
+      return;
+    }
+    if (type === 'SIGHTING') {
+      // Sightings have no status: the row goes (it is also the owner's trail point).
+      const { count } = await tx.sighting.deleteMany({
+        where: { id: targetId },
+      });
+      if (count === 0) throw targetGone();
+      return;
+    }
     throw invalidAction(`HIDE_CONTENT does not apply to ${type}`);
+  }
+
+  /** A suspended user's live alerts and found reports stop showing up for everyone. */
+  private async takeDownLostAndFound(
+    tx: Db,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    await tx.lostAlert.updateMany({
+      where: { ownerId: userId, status: 'ACTIVE' },
+      data: { status: 'CANCELLED', resolvedAt: now },
+    });
+    await tx.foundReport.updateMany({
+      where: { reporterId: userId, status: 'OPEN' },
+      data: { status: 'CLOSED', resolvedAt: now },
+    });
   }
 
   /** Suspends the user behind the target and returns their id. */
@@ -412,6 +461,7 @@ export class ReportsService {
         where: { id: { in: alertIds } },
         select: {
           id: true,
+          status: true,
           description: true,
           animal: { select: { name: true } },
           owner: { select: userSelect },
@@ -421,7 +471,8 @@ export class ReportsService {
         map.set(targetKey('ALERT', a.id), {
           excerpt: excerpt(joinExcerpt(a.animal.name, a.description)),
           user: this.users.toPublicDto(a.owner),
-          hidden: a.owner.status === 'SUSPENDED',
+          // No longer live (cancelled, found or taken down): nothing left to hide.
+          hidden: a.status !== 'ACTIVE' || a.owner.status === 'SUSPENDED',
         });
       }
     }
@@ -452,6 +503,7 @@ export class ReportsService {
         where: { id: { in: foundIds } },
         select: {
           id: true,
+          status: true,
           species: true,
           note: true,
           reporter: { select: userSelect },
@@ -461,7 +513,7 @@ export class ReportsService {
         map.set(targetKey('FOUND_REPORT', f.id), {
           excerpt: excerpt(joinExcerpt(f.species, f.note)),
           user: this.users.toPublicDto(f.reporter),
-          hidden: f.reporter.status === 'SUSPENDED',
+          hidden: f.status !== 'OPEN' || f.reporter.status === 'SUSPENDED',
         });
       }
     }

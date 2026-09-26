@@ -10,9 +10,15 @@ import request from 'supertest';
 import { type PrismaService } from '../src/prisma/prisma.service.js';
 import {
   type TestUser,
+  createTestAlert,
   createTestAnimal,
+  createTestFoundReport,
+  createTestSighting,
   makeAdmin,
+  minutesAgo,
+  offsetSpot,
   registerUser,
+  remoteSpot,
 } from './helpers.js';
 
 // POST /reports is throttled per IP (10/min by default) and this suite files far more than that
@@ -497,6 +503,119 @@ describe('reports & admin moderation (e2e)', () => {
         .commentsCount,
     ).toBe(0);
     expect((await getReport(commentReport.id)).target?.hidden).toBe(true);
+  });
+
+  /** An owner with an ACTIVE alert at a remote spot. */
+  async function activeAlert(name = 'Tareco') {
+    const owner = await registerUser(app);
+    const animal = await createTestAnimal(app, owner.auth, { name });
+    const spot = remoteSpot();
+    const alert = await createTestAlert(app, owner.auth, animal.id, {
+      lastSeenLocation: spot,
+      lastSeenAt: minutesAgo(120),
+    });
+    return { owner, alert, spot };
+  }
+
+  it('HIDE_CONTENT takes down a reported alert, found report and sighting', async () => {
+    const reporter = await registerUser(app);
+
+    const { alert } = await activeAlert();
+    const alertReport = await report(reporter.auth, {
+      targetType: 'ALERT',
+      targetId: alert.id,
+      reason: 'SCAM',
+    });
+    // The snapshot shows it as hidden (no longer live), so the queue offers nothing more.
+    expect(
+      reportSchema.parse(
+        (await resolve(alertReport.id, { action: 'HIDE_CONTENT' })).body,
+      ),
+    ).toMatchObject({ status: 'ACTIONED', target: { hidden: true } });
+    const cancelled = await prisma.lostAlert.findUniqueOrThrow({
+      where: { id: alert.id },
+    });
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(cancelled.resolvedAt).not.toBeNull();
+    await http().get(`/v1/public/alerts/${alert.publicSlug}`).expect(404);
+
+    const finder = await registerUser(app);
+    const { report: found } = await createTestFoundReport(app, finder.auth, {
+      location: remoteSpot(),
+    });
+    const foundReport = await report(reporter.auth, {
+      targetType: 'FOUND_REPORT',
+      targetId: found.id,
+      reason: 'SCAM',
+    });
+    await resolve(foundReport.id, { action: 'HIDE_CONTENT' });
+    const closed = await prisma.foundReport.findUniqueOrThrow({
+      where: { id: found.id },
+    });
+    expect(closed.status).toBe('CLOSED');
+    expect(closed.resolvedAt).not.toBeNull();
+    await http().get(`/v1/found-reports/${found.id}`).expect(404);
+
+    const other = await activeAlert('Pantufa');
+    const seer = await registerUser(app);
+    const sighting = await createTestSighting(app, seer.auth, other.alert.id, {
+      location: offsetSpot(other.spot, 200),
+      seenAt: minutesAgo(30),
+    });
+    const sightingReport = await report(reporter.auth, {
+      targetType: 'SIGHTING',
+      targetId: sighting.id,
+      reason: 'ABUSE',
+    });
+    const resolved = reportSchema.parse(
+      (await resolve(sightingReport.id, { action: 'HIDE_CONTENT' })).body,
+    );
+    expect(resolved).toMatchObject({ status: 'ACTIONED', target: null });
+    expect(
+      await prisma.sighting.findUnique({ where: { id: sighting.id } }),
+    ).toBeNull();
+    // The alert itself stays up.
+    expect(
+      (
+        await prisma.lostAlert.findUniqueOrThrow({
+          where: { id: other.alert.id },
+        })
+      ).status,
+    ).toBe('ACTIVE');
+  });
+
+  it("SUSPEND_USER also cancels the user's ACTIVE alerts and closes their OPEN found reports", async () => {
+    const reporter = await registerUser(app);
+    const { owner: bad, alert } = await activeAlert();
+    const { report: found } = await createTestFoundReport(app, bad.auth, {
+      location: remoteSpot(),
+    });
+    const bystander = await activeAlert('Inocente');
+
+    const created = await report(reporter.auth, {
+      targetType: 'USER',
+      targetId: bad.user.id,
+      reason: 'SCAM',
+    });
+    await resolve(created.id, { action: 'SUSPEND_USER' });
+
+    const alertRow = await prisma.lostAlert.findUniqueOrThrow({
+      where: { id: alert.id },
+    });
+    expect(alertRow.status).toBe('CANCELLED');
+    expect(alertRow.resolvedAt).not.toBeNull();
+    const foundRow = await prisma.foundReport.findUniqueOrThrow({
+      where: { id: found.id },
+    });
+    expect(foundRow.status).toBe('CLOSED');
+    expect(foundRow.resolvedAt).not.toBeNull();
+    expect(
+      (
+        await prisma.lostAlert.findUniqueOrThrow({
+          where: { id: bystander.alert.id },
+        })
+      ).status,
+    ).toBe('ACTIVE');
   });
 
   it('HIDE_CONTENT does not apply to users or animals', async () => {

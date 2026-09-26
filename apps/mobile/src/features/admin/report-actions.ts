@@ -6,7 +6,8 @@ export type ReportAction = (typeof REPORT_ACTIONS)[number];
 /**
  * Which resolutions make sense for a report:
  * - DISMISS is always possible while the report is OPEN;
- * - HIDE_CONTENT only for posts/comments that still exist and are not hidden yet;
+ * - HIDE_CONTENT for posts, comments, alerts, sightings and found reports that still exist
+ *   and are not hidden (or resolved) yet — never for users or animals;
  * - SUSPEND_USER only when the target still has an identifiable user.
  * Resolved reports get no actions.
  */
@@ -15,7 +16,7 @@ export function availableActions(
 ): ReportAction[] {
   if (report.status !== 'OPEN') return [];
   const actions: ReportAction[] = ['DISMISS'];
-  const isContent = report.targetType === 'POST' || report.targetType === 'COMMENT';
+  const isContent = report.targetType !== 'USER' && report.targetType !== 'ANIMAL';
   if (isContent && report.target && !report.target.hidden) actions.push('HIDE_CONTENT');
   if (report.target?.user) actions.push('SUSPEND_USER');
   return actions;
