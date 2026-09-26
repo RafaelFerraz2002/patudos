@@ -5,13 +5,28 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { type NotificationType } from '@patudos/shared';
 import sharp from 'sharp';
+import { AlertsService } from '../src/alerts/alerts.service.js';
+import { SightingsService } from '../src/alerts/sightings.service.js';
 import { AppModule } from '../src/app.module.js';
 import { PasswordService } from '../src/auth/password.service.js';
+import { ConversationsService } from '../src/chat/conversations.service.js';
+import { MessagesService } from '../src/chat/messages.service.js';
+import { FoundService } from '../src/found/found.service.js';
 import { processImage } from '../src/media/image-processor.js';
 import { MediaService } from '../src/media/media.service.js';
+import { AlertZoneService } from '../src/notifications/alert-zone.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { BREEDS } from './data/breeds.js';
+import {
+  SEED_ALERTS,
+  SEED_CONVERSATIONS,
+  SEED_FOUND,
+  SEED_SIGHTINGS,
+  SEED_ZONES,
+} from './data/seed-lost-found.js';
 import { SEED_FOLLOWS, SEED_POSTS } from './data/seed-social.js';
 import {
   SEED_PASSWORD,
@@ -136,6 +151,11 @@ async function main() {
     console.log(
       `seed: ${SEED_USERS.length} users (password "${SEED_PASSWORD}"), ${animalsCreated} new animals, ${social.follows} follows, ${social.posts} new posts`,
     );
+
+    const lostFound = await seedLostFound();
+    console.log(
+      `seed: ${lostFound.zones} alert zones, ${lostFound.alerts} new alerts, ${lostFound.sightings} new sightings, ${lostFound.found} new found reports, ${lostFound.matches} matches, ${lostFound.conversations} conversations, ${lostFound.messages} new messages`,
+    );
   } finally {
     await app.close();
   }
@@ -238,6 +258,267 @@ async function main() {
     await prisma.$executeRaw`UPDATE "Animal" a SET "followersCount" = (SELECT count(*) FROM "Follow" f WHERE f."animalId" = a.id)`;
     await prisma.$executeRaw`UPDATE "Animal" a SET "postsCount" = (SELECT count(*) FROM "PostAnimal" pa JOIN "Post" p ON p.id = pa."postId" WHERE pa."animalId" = a.id AND p."hiddenAt" IS NULL)`;
     return { follows, posts };
+  }
+
+  /**
+   * Phase 3 seed: alert zones, lost alerts (+ one already FOUND with a REUNION post),
+   * sightings, found reports (matched against the alerts via MatchingService), a chat
+   * conversation and a couple of top-up notifications for Ana. Idempotent by natural keys
+   * (see prisma/data/seed-lost-found.ts): alerts by (animal, final status); sightings and
+   * found reports by (reporter, note) rather than the recomputed "N hours ago" timestamp,
+   * which would drift between two runs and defeat an exact-timestamp key; conversations by
+   * context (DB unique constraint); messages by (conversation, sender, body).
+   */
+  async function seedLostFound() {
+    const alertsService = app.get(AlertsService);
+    const sightingsService = app.get(SightingsService);
+    // Matching runs synchronously inside FoundService.create (awaited below), so found
+    // reports created after their matching alerts are guaranteed a Match row without a
+    // separate MatchingService call.
+    const foundService = app.get(FoundService);
+    const conversationsService = app.get(ConversationsService);
+    const messagesService = app.get(MessagesService);
+    const alertZoneService = app.get(AlertZoneService);
+    const notificationsService = app.get(NotificationsService);
+
+    const users = await prisma.user.findMany({
+      select: { id: true, email: true },
+    });
+    const userId = (email: string) => {
+      const u = users.find((x) => x.email === email);
+      if (!u) throw new Error(`seed: unknown user ${email}`);
+      return u.id;
+    };
+    const animals = await prisma.animal.findMany({
+      select: { id: true, name: true, ownerId: true },
+    });
+    const animalOf = (ownerEmail: string, name: string) => {
+      const a = animals.find(
+        (x) => x.ownerId === userId(ownerEmail) && x.name === name,
+      );
+      if (!a) throw new Error(`seed: unknown animal ${name} of ${ownerEmail}`);
+      return a;
+    };
+
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
+
+    // ---------- alert zones ----------
+    for (const z of SEED_ZONES) {
+      await alertZoneService.put(userId(z.email), {
+        location: { lat: z.lat, lng: z.lng },
+        radiusM: z.radiusM,
+        enabled: z.enabled,
+      });
+    }
+
+    // ---------- lost alerts ----------
+    let alertsCreated = 0;
+    const alertIdOf = new Map<string, string>(); // `${ownerEmail}:${animalName}` -> alert id
+
+    for (const a of SEED_ALERTS) {
+      const animal = animalOf(a.ownerEmail, a.animalName);
+      const key = `${a.ownerEmail}:${a.animalName}`;
+      const finalStatus = a.foundDaysAgo !== undefined ? 'FOUND' : 'ACTIVE';
+      const existing = await prisma.lostAlert.findFirst({
+        where: { animalId: animal.id, status: finalStatus },
+        select: { id: true },
+      });
+      if (existing) {
+        alertIdOf.set(key, existing.id);
+        continue;
+      }
+
+      const lastSeenAt = hoursAgo(a.lastSeenHoursAgo);
+      const { alert } = await alertsService.create(
+        userId(a.ownerEmail),
+        {
+          animalId: animal.id,
+          lastSeenAt: lastSeenAt.toISOString(),
+          lastSeenLocation: a.lastSeenLocation,
+          description: a.description,
+          rewardCents: a.rewardCents,
+        },
+        null,
+      );
+
+      let resolvedAt: Date | undefined;
+      if (a.foundDaysAgo !== undefined) {
+        await alertsService.markFound(userId(a.ownerEmail), alert.id, {
+          createPost: true,
+          caption: a.reunionCaption ?? '',
+        });
+        resolvedAt = daysAgo(a.foundDaysAgo);
+        await prisma.post.updateMany({
+          where: { alertId: alert.id },
+          data: { createdAt: resolvedAt },
+        });
+      }
+      await prisma.lostAlert.update({
+        where: { id: alert.id },
+        data: { createdAt: lastSeenAt, ...(resolvedAt ? { resolvedAt } : {}) },
+      });
+
+      alertIdOf.set(key, alert.id);
+      alertsCreated++;
+    }
+
+    // ---------- sightings ----------
+    let sightingsCreated = 0;
+    for (const s of SEED_SIGHTINGS) {
+      const alertId = alertIdOf.get(`${s.ownerEmail}:${s.animalName}`);
+      if (!alertId) throw new Error(`seed: no alert for ${s.animalName}`);
+      const reporterId = s.reporterEmail ? userId(s.reporterEmail) : null;
+      const existing = await prisma.sighting.findFirst({
+        where: { alertId, reporterId, note: s.note },
+        select: { id: true },
+      });
+      if (existing) continue;
+
+      const seenAt = hoursAgo(s.hoursAgo);
+      const { sighting } = await sightingsService.create(
+        alertId,
+        reporterId,
+        { seenAt: seenAt.toISOString(), location: s.location, note: s.note },
+        { kind: 'SEEN', ipHash: reporterId ? null : 'seed-anonymous-ip-hash' },
+      );
+      await prisma.sighting.update({
+        where: { id: sighting.id },
+        data: { createdAt: seenAt },
+      });
+      sightingsCreated++;
+    }
+
+    // ---------- found reports (matching runs synchronously inside FoundService.create) ----------
+    let foundCreated = 0;
+    const foundIdOf = new Map<string, string>(); // reporterEmail -> found report id
+    for (const f of SEED_FOUND) {
+      const reporterId = userId(f.reporterEmail);
+      const existing = await prisma.foundReport.findFirst({
+        where: { reporterId, note: f.note },
+        select: { id: true },
+      });
+      if (existing) {
+        foundIdOf.set(f.reporterEmail, existing.id);
+        continue;
+      }
+
+      const foundAt = hoursAgo(f.hoursAgo);
+      const { report } = await foundService.create(
+        reporterId,
+        {
+          species: f.species,
+          size: f.size,
+          colors: f.colors,
+          sex: f.sex,
+          custody: f.custody,
+          note: f.note,
+          location: f.location,
+          foundAt: foundAt.toISOString(),
+          photoIds: [],
+        },
+        null,
+      );
+      await prisma.foundReport.update({
+        where: { id: report.id },
+        data: { createdAt: foundAt },
+      });
+      foundIdOf.set(f.reporterEmail, report.id);
+      foundCreated++;
+    }
+    const matches = await prisma.match.count({
+      where: { foundReportId: { in: [...foundIdOf.values()] } },
+    });
+
+    // ---------- chat ----------
+    let conversationsCreated = 0;
+    let messagesCreated = 0;
+    for (const c of SEED_CONVERSATIONS) {
+      const alertId = alertIdOf.get(`${c.ownerEmail}:${c.animalName}`);
+      if (!alertId) throw new Error(`seed: no alert for ${c.animalName}`);
+      const { conversation, created } = await conversationsService.start(
+        userId(c.starterEmail),
+        { contextType: 'ALERT', contextId: alertId },
+      );
+      if (created) conversationsCreated++;
+
+      for (const m of c.messages) {
+        const senderId = userId(m.by);
+        const existing = await prisma.message.findFirst({
+          where: { conversationId: conversation.id, senderId, body: m.body },
+          select: { id: true },
+        });
+        if (existing) continue;
+
+        const message = await messagesService.send(
+          senderId,
+          conversation.id,
+          m.body,
+        );
+        const sentAt = minutesAgo(m.minutesAgo);
+        await prisma.message.update({
+          where: { id: message.id },
+          data: { createdAt: sentAt },
+        });
+        await prisma.conversation.update({
+          where: { id: conversation.id },
+          data: { lastMessageAt: sentAt },
+        });
+        messagesCreated++;
+      }
+    }
+
+    // ---------- notifications for Ana ----------
+    // SIGHTING and MATCH notifications are already created by the services above via
+    // afterResponse (fire-and-forget, no devices registered so no real push is attempted);
+    // give them a moment, then only top up if that natural flow left Ana under 2.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const anaId = userId('ana.silva@patudos.dev');
+    let anaNotifications = await prisma.notification.count({
+      where: { userId: anaId },
+    });
+    const bolinhasAlertId = alertIdOf.get('ana.silva@patudos.dev:Bolinhas');
+    const bolinhasSighting = await prisma.sighting.findFirst({
+      where: { alertId: bolinhasAlertId },
+      select: { id: true },
+    });
+    const miguelFoundId = foundIdOf.get('miguel.santos@patudos.dev');
+    const topUps: { type: NotificationType; payload: Record<string, unknown> }[] =
+      [
+        {
+          type: 'SIGHTING',
+          payload: {
+            alertId: bolinhasAlertId,
+            sightingId: bolinhasSighting?.id ?? null,
+            animalName: 'Bolinhas',
+          },
+        },
+        {
+          type: 'MATCH',
+          payload: {
+            alertId: bolinhasAlertId,
+            foundReportId: miguelFoundId,
+            score: 90,
+            animalName: 'Bolinhas',
+          },
+        },
+      ];
+    for (const t of topUps) {
+      if (anaNotifications >= 2) break;
+      await notificationsService.notifyUser(anaId, t.type, t.payload);
+      anaNotifications++;
+    }
+
+    return {
+      zones: SEED_ZONES.length,
+      alerts: alertsCreated,
+      sightings: sightingsCreated,
+      found: foundCreated,
+      matches,
+      conversations: conversationsCreated,
+      messages: messagesCreated,
+    };
   }
 
   async function createPhotos(
