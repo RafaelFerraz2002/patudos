@@ -15,11 +15,13 @@ import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { type Env, validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { MapModule } from './map/map.module.js';
 import { MediaModule } from './media/media.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PublicModule } from './public/public.module.js';
 import { BlocksModule } from './social/blocks.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -71,6 +73,8 @@ import { UsersModule } from './users/users.module.js';
     AlertsModule,
     FoundModule,
     ChatModule,
+    MapModule,
+    PublicModule,
     ModerationModule,
     HealthModule,
   ],

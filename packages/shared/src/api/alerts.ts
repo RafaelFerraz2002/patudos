@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ALERT_STATUS, COLORS, SEX, SIGHTING_KIND, SIZE, SPECIES } from '../enums.js';
 import { breedSchema } from './animals.js';
+import { phoneSchema } from './auth.js';
 import { photoSchema } from './media.js';
 import { cursorPageSchema } from './pagination.js';
 import { latLngSchema, nearbyFeedQuerySchema } from './social.js';
@@ -102,6 +103,35 @@ export const createSightingBodySchema = z.object({
   photoId: z.uuid().nullable().optional(),
 });
 export type CreateSightingBody = z.input<typeof createSightingBodySchema>;
+
+// ---------- public (web, anonymous) ----------
+
+/** `GET /public/alerts/:slug`: the alert (ACTIVE or FOUND) plus its latest sightings (approximate). */
+export const publicAlertSchema = alertSchema.extend({
+  sightings: z.array(sightingSchema),
+});
+export type PublicAlert = z.infer<typeof publicAlertSchema>;
+
+/** Anonymous "Vi este animal". `website` is a honeypot: humans never fill it. */
+export const publicSightingBodySchema = createSightingBodySchema.extend({
+  website: z.string().max(200).optional(),
+});
+export type PublicSightingBody = z.input<typeof publicSightingBodySchema>;
+
+/**
+ * Anonymous "Encontrei este animal". Without `location` the alert's last-seen point is used.
+ * `contactPhone` is only ever shown to the alert owner. `website` is a honeypot.
+ */
+export const publicHaveItBodySchema = z.object({
+  note: z.string().trim().min(3).max(SIGHTING_NOTE_MAX),
+  contactPhone: phoneSchema.nullable().optional(),
+  location: latLngSchema.nullable().optional(),
+  website: z.string().max(200).optional(),
+});
+export type PublicHaveItBody = z.input<typeof publicHaveItBodySchema>;
+
+export const publicSightingCreatedSchema = z.object({ id: z.uuid() });
+export type PublicSightingCreated = z.infer<typeof publicSightingCreatedSchema>;
 
 export const ALERT_ERROR_CODES = {
   ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',

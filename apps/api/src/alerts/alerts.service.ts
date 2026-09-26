@@ -218,6 +218,19 @@ export class AlertsService {
   }
 
   /**
+   * The public web page `/a/:slug` (always anonymous): ACTIVE alerts and FOUND ones (the
+   * happy ending stays shareable). CANCELLED and unknown slugs → 404 ALERT_NOT_FOUND.
+   */
+  async findPublicBySlug(slug: string): Promise<AlertRow> {
+    const row = await this.prisma.lostAlert.findFirst({
+      where: { publicSlug: slug, status: { in: ['ACTIVE', 'FOUND'] } },
+      include: this.include,
+    });
+    if (!row) throw alertNotFound();
+    return row;
+  }
+
+  /**
    * For actions of non-owners (sightings): the alert exists and its owner is not blocked
    * either way (else 404), and it is ACTIVE (else 422 ALERT_NOT_ACTIVE).
    */
@@ -446,9 +459,25 @@ export class AlertsService {
     ownerId: string,
     id: string,
   ): Promise<{ pdf: Buffer; slug: string }> {
-    const row = await this.findOwnOrThrow(id, ownerId);
+    return this.renderPoster(await this.findOwnOrThrow(id, ownerId));
+  }
+
+  /** The same poster for anyone, from the public page; ACTIVE alerts only (else 404). */
+  async publicPoster(slug: string): Promise<{ pdf: Buffer; slug: string }> {
+    const row = await this.prisma.lostAlert.findFirst({
+      where: { publicSlug: slug, status: 'ACTIVE' },
+      include: this.include,
+    });
+    if (!row) throw alertNotFound();
+    return this.renderPoster(row);
+  }
+
+  /** Rendered in the owner's language, whoever downloads it. */
+  private async renderPoster(
+    row: AlertRow,
+  ): Promise<{ pdf: Buffer; slug: string }> {
     const owner = await this.prisma.user.findUniqueOrThrow({
-      where: { id: ownerId },
+      where: { id: row.ownerId },
       select: { locale: true },
     });
     const pdf = await this.posters.forAlert(

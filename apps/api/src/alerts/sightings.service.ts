@@ -8,7 +8,7 @@ import {
 import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
-import { fuzzLatLng } from '../common/geo.js';
+import { fuzzLatLng, type LatLng } from '../common/geo.js';
 import {
   cursorOrderBy,
   cursorWhere,
@@ -44,6 +44,12 @@ export interface CreateSightingOptions {
   /** Anonymous (web) sightings: hash of the client IP. */
   ipHash?: string | null;
   idemKey?: string | null;
+  /**
+   * Store this as the public point instead of fuzzing `dto.location` — only for a point that
+   * is already public (the web "have it" form without a location uses the alert's
+   * last-seen point).
+   */
+  publicLocation?: LatLng;
 }
 
 @Injectable()
@@ -109,7 +115,7 @@ export class SightingsService {
         });
         await this.geo.setSightingPoints(tx, row.id, {
           exact: dto.location,
-          public: fuzzLatLng(dto.location),
+          public: opts.publicLocation ?? fuzzLatLng(dto.location),
         });
         return row.id;
       });
@@ -185,6 +191,20 @@ export class SightingsService {
       items: page.items.filter((d): d is SightingDto => d !== undefined),
       nextCursor: page.nextCursor,
     };
+  }
+
+  /**
+   * The newest `take` sightings of an alert the caller already resolved (the public page:
+   * anonymous, so approximate points and no contact phones).
+   */
+  async latestPublic(alertId: string, take: number): Promise<SightingDto[]> {
+    const rows = await this.prisma.sighting.findMany({
+      where: { alertId },
+      orderBy: [...cursorOrderBy],
+      take,
+      include: this.include,
+    });
+    return this.toDtos(rows, false);
   }
 
   // ---------- helpers ----------

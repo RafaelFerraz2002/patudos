@@ -337,3 +337,57 @@ export async function sendTestMessage(
     .expect(201);
   return res.body as Message;
 }
+
+// ---------- map & public ----------
+
+/**
+ * A random spot north of 55°N, far from the Portuguese fixtures (Porto/Lisboa) and from the
+ * matching suite's spots (south of 30°N), so map and nearby queries around it only see the
+ * fixtures the calling test created — even with E2E_KEEP_DB leftovers from earlier runs.
+ */
+export function remoteSpot(): { lat: number; lng: number } {
+  return { lat: 55 + Math.random() * 10, lng: -150 + Math.random() * 300 };
+}
+
+/** A point `metres` north and `eastMetres` east of `p` (approximate; fine for fixtures). */
+export function offsetSpot(
+  p: { lat: number; lng: number },
+  metres: number,
+  eastMetres = 0,
+): { lat: number; lng: number } {
+  const lat = p.lat + metres / 111_320;
+  const lng =
+    p.lng + eastMetres / (111_320 * Math.cos((p.lat * Math.PI) / 180));
+  return { lat, lng };
+}
+
+/** `bbox` query value ("minLng,minLat,maxLng,maxLat") of `halfDeg`° around `p`. */
+export function bboxAround(
+  p: { lat: number; lng: number },
+  halfDeg = 0.1,
+): string {
+  return [
+    p.lng - halfDeg,
+    p.lat - halfDeg,
+    p.lng + halfDeg,
+    p.lat + halfDeg,
+  ].join(',');
+}
+
+/** An anonymous "Vi este animal" through the public web endpoint (201). Returns the new id. */
+export async function createPublicSighting(
+  app: INestApplication,
+  slug: string,
+  overrides: Record<string, unknown> = {},
+): Promise<string> {
+  const res = await request(app.getHttpServer())
+    .post(`/v1/public/alerts/${slug}/sightings`)
+    .send({
+      seenAt: minutesAgo(20),
+      location: { lat: 41.16, lng: -8.63 },
+      note: 'Vi-o a correr na rua',
+      ...overrides,
+    })
+    .expect(201);
+  return (res.body as { id: string }).id;
+}

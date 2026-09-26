@@ -1,0 +1,318 @@
+import { type INestApplication } from '@nestjs/common';
+import {
+  type Alert,
+  type FoundReport,
+  type LatLng,
+  mapResponseSchema,
+  publicAlertSchema,
+  sightingPageSchema,
+} from '@patudos/shared';
+import request from 'supertest';
+import { flushBackgroundJobs } from '../src/common/after-response.js';
+import { haversineM } from '../src/common/geo.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createTestApp } from './create-app.js';
+import {
+  bboxAround,
+  createPublicSighting,
+  createReadyPhotoRow,
+  createTestAlert,
+  createTestAnimal,
+  createTestConversation,
+  createTestFoundReport,
+  createTestSighting,
+  minutesAgo,
+  offsetSpot,
+  registerUser,
+  remoteSpot,
+  sendTestMessage,
+  type TestUser,
+} from './helpers.js';
+
+/** Fuzzed points are 100–300 m away (≥ 150 m for found reports); allow some slack. */
+const MIN_FUZZ_M = 95;
+
+/** Fails when the serialized body contains any of `forbidden`. */
+function assertNoLeak(label: string, body: unknown, forbidden: string[]) {
+  const json = JSON.stringify(body);
+  for (const needle of forbidden) {
+    expect(json.includes(needle), `${label} leaks ${needle}`).toBe(false);
+  }
+}
+
+/**
+ * Privacy sweep (PLAN §2): builds one world with every kind of private data, then fetches
+ * every public / other-user endpoint and checks none of it leaks.
+ */
+describe('privacy sweep (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const http = () => request(app.getHttpServer());
+
+  const MICROCHIP = String(
+    900_000_000_000_000 + Math.floor(Math.random() * 1e9),
+  );
+  const OWNER_PHONE = '+351 911 222 333';
+  const HAVE_IT_PHONE = '+351 933 444 555';
+
+  let spot: LatLng;
+  let owner: TestUser;
+  let other: TestUser;
+  let finder: TestUser;
+  let animalId: string;
+  let alert: Alert;
+  let report: FoundReport;
+  let conversationId: string;
+  let sightingIds: { signedIn: string; anonymous: string; haveIt: string };
+  let forbidden: string[];
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    spot = remoteSpot();
+
+    owner = await registerUser(app, { displayName: 'Dona Privada' });
+    await http()
+      .patch('/v1/me')
+      .set(owner.auth)
+      .send({ phone: OWNER_PHONE })
+      .expect(200);
+    const photoId = await createReadyPhotoRow(app, owner.user.id);
+    const animal = await createTestAnimal(app, owner.auth, {
+      name: 'Segredo',
+      microchip: MICROCHIP,
+      photoIds: [photoId],
+    });
+    expect(animal.microchip).toBe(MICROCHIP);
+    animalId = animal.id;
+    alert = await createTestAlert(app, owner.auth, animalId, {
+      lastSeenLocation: spot,
+      lastSeenAt: minutesAgo(120),
+    });
+    await flushBackgroundJobs();
+
+    other = await registerUser(app, { displayName: 'Outro' });
+    sightingIds = {
+      signedIn: (
+        await createTestSighting(app, other.auth, alert.id, {
+          location: offsetSpot(spot, 400),
+          seenAt: minutesAgo(60),
+        })
+      ).id,
+      anonymous: await createPublicSighting(app, alert.publicSlug, {
+        location: offsetSpot(spot, -600),
+        seenAt: minutesAgo(40),
+      }),
+      haveIt: (
+        await http()
+          .post(`/v1/public/alerts/${alert.publicSlug}/have-it`)
+          .send({
+            note: 'Está comigo',
+            contactPhone: HAVE_IT_PHONE,
+            location: offsetSpot(spot, 0, 700),
+          })
+          .expect(201)
+      ).body.id,
+    };
+
+    // A found report that matches the alert (same traits, 300 m away).
+    finder = await registerUser(app, { displayName: 'Achador' });
+    ({ report } = await createTestFoundReport(app, finder.auth, {
+      location: offsetSpot(spot, 300),
+      foundAt: minutesAgo(30),
+    }));
+    await flushBackgroundJobs();
+    expect(
+      await prisma.match.count({
+        where: { alertId: alert.id, foundReportId: report.id },
+      }),
+    ).toBe(1);
+
+    conversationId = (
+      await createTestConversation(app, other.auth, 'ALERT', alert.id)
+    ).id;
+    await sendTestMessage(app, other.auth, conversationId, 'Acho que o vi');
+    await sendTestMessage(app, owner.auth, conversationId, 'Obrigada!');
+
+    const digits = (phone: string) => phone.replace(/\D/g, '').slice(3);
+    forbidden = [
+      MICROCHIP,
+      owner.email,
+      digits(OWNER_PHONE),
+      digits(HAVE_IT_PHONE),
+      '"ipHash"',
+      '"clientRequestId"',
+      '"snapshot"',
+      '"passwordHash"',
+    ];
+  });
+  afterAll(async () => {
+    await flushBackgroundJobs();
+    await app.close();
+  });
+
+  const get = async (url: string, viewer?: TestUser) => {
+    const req = http().get(url);
+    if (viewer) req.set(viewer.auth);
+    return (await req.expect(200)).body as unknown;
+  };
+
+  /** Exact points, as their entitled viewers see them. */
+  async function exactPoints() {
+    const own = sightingPageSchema.parse(
+      await get(`/v1/alerts/${alert.id}/sightings`, owner),
+    );
+    const sightings = new Map(own.items.map((s) => [s.id, s.location]));
+    const mine = (await get(`/v1/found-reports/${report.id}`, finder)) as {
+      location: LatLng;
+      approximate: boolean;
+    };
+    expect(mine.approximate).toBe(false);
+    return { sightings, found: mine.location };
+  }
+
+  function expectFuzzed(label: string, seen: LatLng, exact: LatLng) {
+    const metres = haversineM(seen, exact);
+    expect(metres, `${label}: ${metres.toFixed(0)} m`).toBeGreaterThanOrEqual(
+      MIN_FUZZ_M,
+    );
+  }
+
+  it('the owner sees the anonymous sightings with reporter null, and the contact phone', async () => {
+    const own = sightingPageSchema.parse(
+      await get(`/v1/alerts/${alert.id}/sightings`, owner),
+    );
+    const byId = new Map(own.items.map((s) => [s.id, s]));
+    expect(byId.get(sightingIds.anonymous)).toMatchObject({
+      kind: 'SEEN',
+      reporter: null,
+    });
+    expect(byId.get(sightingIds.haveIt)).toMatchObject({
+      kind: 'HAVE_IT',
+      reporter: null,
+      contactPhone: HAVE_IT_PHONE.replace(/\s+/g, ''),
+    });
+    expect(byId.get(sightingIds.signedIn)?.reporter?.id).toBe(other.user.id);
+  });
+
+  it('no public or other-user response leaks private data, and non-owner points are fuzzed', async () => {
+    const exact = await exactPoints();
+    const near = `lat=${spot.lat}&lng=${spot.lng}&radiusKm=5`;
+    const bbox = encodeURIComponent(bboxAround(spot));
+
+    const bodies: [string, unknown][] = [
+      ['public alert', await get(`/v1/public/alerts/${alert.publicSlug}`)],
+      ['alert as other', await get(`/v1/alerts/${alert.id}`, other)],
+      ['alert as anon', await get(`/v1/alerts/${alert.id}`)],
+      ['nearby alerts', await get(`/v1/alerts/nearby?${near}`, other)],
+      ['nearby alerts anon', await get(`/v1/alerts/nearby?${near}`)],
+      [
+        'sightings as other',
+        await get(`/v1/alerts/${alert.id}/sightings`, other),
+      ],
+      ['sightings anon', await get(`/v1/alerts/${alert.id}/sightings`)],
+      ['found as other', await get(`/v1/found-reports/${report.id}`, other)],
+      ['found anon', await get(`/v1/found-reports/${report.id}`)],
+      ['nearby found', await get(`/v1/found-reports/nearby?${near}`, other)],
+      ['map as other', await get(`/v1/map?bbox=${bbox}`, other)],
+      ['map anon', await get(`/v1/map?bbox=${bbox}`)],
+      ['animal as other', await get(`/v1/animals/${animalId}`, other)],
+      ['animal anon', await get(`/v1/animals/${animalId}`)],
+      [
+        'matches as finder',
+        await get(`/v1/found-reports/${report.id}/matches`, finder),
+      ],
+      [
+        'conversation as other',
+        await get(`/v1/conversations/${conversationId}`, other),
+      ],
+      ['conversations as other', await get('/v1/conversations', other)],
+      [
+        'messages as other',
+        await get(`/v1/conversations/${conversationId}/messages`, other),
+      ],
+    ];
+    for (const [label, body] of bodies) assertNoLeak(label, body, forbidden);
+
+    // ---- locations of sightings and found reports seen by non-owners ----
+    const checkSightings = (
+      label: string,
+      items: { id: string; location: LatLng }[],
+    ) => {
+      expect(items.length, label).toBeGreaterThan(0);
+      for (const s of items) {
+        expectFuzzed(
+          `${label} ${s.id}`,
+          s.location,
+          exact.sightings.get(s.id)!,
+        );
+      }
+    };
+    const publicAlert = publicAlertSchema.parse(bodies[0]![1]);
+    expect(publicAlert.sightings).toHaveLength(3);
+    checkSightings('public alert', publicAlert.sightings);
+    checkSightings(
+      'sightings as other',
+      sightingPageSchema.parse(bodies[5]![1]).items,
+    );
+    checkSightings(
+      'sightings anon',
+      sightingPageSchema.parse(bodies[6]![1]).items,
+    );
+
+    for (const [label, body] of [bodies[7]!, bodies[8]!]) {
+      expectFuzzed(label, (body as { location: LatLng }).location, exact.found);
+    }
+    const nearbyFound = (
+      bodies[9]![1] as { items: { id: string; location: LatLng }[] }
+    ).items;
+    expect(nearbyFound.map((f) => f.id)).toContain(report.id);
+    for (const f of nearbyFound.filter((x) => x.id === report.id)) {
+      expectFuzzed('nearby found', f.location, exact.found);
+    }
+
+    for (const [label, body] of [bodies[10]!, bodies[11]!]) {
+      const map = mapResponseSchema.parse(body);
+      expect(map.items.map((i) => i.type).sort(), label).toEqual([
+        'ALERT',
+        'FOUND',
+        'SIGHTING',
+        'SIGHTING',
+        'SIGHTING',
+      ]);
+      for (const item of map.items) {
+        const point = { lat: item.lat, lng: item.lng };
+        if (item.type === 'FOUND')
+          expectFuzzed(`${label} found`, point, exact.found);
+        if (item.type === 'SIGHTING') {
+          expectFuzzed(
+            `${label} ${item.id}`,
+            point,
+            exact.sightings.get(item.id)!,
+          );
+        }
+      }
+    }
+  });
+
+  it('after the reunion, the post and the FOUND public page leak nothing either', async () => {
+    const found = await http()
+      .post(`/v1/alerts/${alert.id}/found`)
+      .set(owner.auth)
+      .send({ createPost: true, caption: 'Voltou a casa!' })
+      .expect(200);
+    const postId = found.body.reunionPostId as string;
+    expect(postId).toBeTruthy();
+
+    const bodies: [string, unknown][] = [
+      ['reunion post as other', await get(`/v1/posts/${postId}`, other)],
+      ['reunion post anon', await get(`/v1/posts/${postId}`)],
+      [
+        'found public alert',
+        await get(`/v1/public/alerts/${alert.publicSlug}`),
+      ],
+    ];
+    for (const [label, body] of bodies) assertNoLeak(label, body, forbidden);
+    expect(publicAlertSchema.parse(bodies[2]![1]).status).toBe('FOUND');
+  });
+});
