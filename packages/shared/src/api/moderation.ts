@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { cursorPageSchema, cursorQuerySchema } from './pagination.js';
 import { publicUserSchema } from './users.js';
 
-export const REPORT_TARGET_TYPES = ['POST', 'COMMENT', 'USER', 'ANIMAL'] as const;
+export const REPORT_TARGET_TYPES = [
+  'POST',
+  'COMMENT',
+  'USER',
+  'ANIMAL',
+  'ALERT',
+  'SIGHTING',
+  'FOUND_REPORT',
+] as const;
 export const REPORT_REASONS = [
   'SPAM',
   'ABUSE',

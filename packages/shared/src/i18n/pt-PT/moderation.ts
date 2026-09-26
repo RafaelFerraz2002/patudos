@@ -13,6 +13,9 @@ export const moderation = {
     COMMENT: 'Comentário',
     USER: 'Utilizador',
     ANIMAL: 'Animal',
+    ALERT: 'Alerta',
+    SIGHTING: 'Avistamento',
+    FOUND_REPORT: 'Animal encontrado',
   },
   menu: {
     open: 'Mais opções',

@@ -1,8 +1,21 @@
 import { animals } from './animals.js';
 import { auth } from './auth.js';
+import { chat } from './chat.js';
 import { common } from './common.js';
+import { lostFoundDicts } from './lost-found.js';
 import { moderation } from './moderation.js';
+import { notifications, zone } from './notifications.js';
 import { social } from './social.js';
 
 /** Source-of-truth dictionary. Every other locale must have exactly these keys. */
-export const ptPT = { ...common, auth, animals, moderation, social } as const;
+export const ptPT = {
+  ...common,
+  auth,
+  animals,
+  moderation,
+  social,
+  ...lostFoundDicts,
+  chat,
+  notifications,
+  zone,
+} as const;

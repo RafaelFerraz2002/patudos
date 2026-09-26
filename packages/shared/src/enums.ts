@@ -25,3 +25,42 @@ export type Color = (typeof COLORS)[number];
 export const LOCALES = ['pt-PT', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'pt-PT';
+
+export const ALERT_STATUS = ['ACTIVE', 'FOUND', 'CANCELLED'] as const;
+export type AlertStatus = (typeof ALERT_STATUS)[number];
+
+export const FOUND_REPORT_STATUS = ['OPEN', 'REUNITED', 'CLOSED'] as const;
+export type FoundReportStatus = (typeof FOUND_REPORT_STATUS)[number];
+
+export const CUSTODY = ['WITH_ME', 'SEEN_ON_STREET'] as const;
+export type Custody = (typeof CUSTODY)[number];
+
+export const SIGHTING_KIND = ['SEEN', 'HAVE_IT'] as const;
+export type SightingKind = (typeof SIGHTING_KIND)[number];
+
+export const CONVERSATION_CONTEXT = ['ALERT', 'FOUND_REPORT', 'QR_SCAN'] as const;
+export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
+
+/**
+ * In-app notification types and the `payload` each one carries:
+ * - `ALERT_NEARBY` `{ alertId, animalName, species, distanceKm }`
+ * - `FOUND_NEARBY` `{ foundReportId, species, distanceKm }`
+ * - `SIGHTING` `{ alertId, sightingId, animalName }`
+ * - `HAVE_IT` `{ alertId, sightingId, animalName }`
+ * - `MATCH` `{ matchId, alertId, foundReportId, score, animalName }`
+ * - `MESSAGE` `{ conversationId, fromName, preview }`
+ */
+export const NOTIFICATION_TYPES = [
+  'ALERT_NEARBY',
+  'FOUND_NEARBY',
+  'SIGHTING',
+  'HAVE_IT',
+  'MATCH',
+  'MESSAGE',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const MAP_ITEM_TYPES = ['ALERT', 'FOUND', 'SIGHTING'] as const;
+export type MapItemType = (typeof MAP_ITEM_TYPES)[number];
+
+export const DEVICE_PLATFORMS = ['android', 'ios'] as const;

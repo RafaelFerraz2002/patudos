@@ -2,8 +2,21 @@ import { type DeepStringify } from '../types.js';
 import { type ptPT } from '../pt-PT/index.js';
 import { animals } from './animals.js';
 import { auth } from './auth.js';
+import { chat } from './chat.js';
 import { common } from './common.js';
+import { lostFoundDicts } from './lost-found.js';
 import { moderation } from './moderation.js';
+import { notifications, zone } from './notifications.js';
 import { social } from './social.js';
 
-export const en: DeepStringify<typeof ptPT> = { ...common, auth, animals, moderation, social };
+export const en: DeepStringify<typeof ptPT> = {
+  ...common,
+  auth,
+  animals,
+  moderation,
+  social,
+  ...lostFoundDicts,
+  chat,
+  notifications,
+  zone,
+};

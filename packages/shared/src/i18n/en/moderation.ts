@@ -15,6 +15,9 @@ export const moderation: DeepStringify<typeof ptModeration> = {
     COMMENT: 'Comment',
     USER: 'User',
     ANIMAL: 'Animal',
+    ALERT: 'Alert',
+    SIGHTING: 'Sighting',
+    FOUND_REPORT: 'Found animal',
   },
   menu: {
     open: 'More options',
