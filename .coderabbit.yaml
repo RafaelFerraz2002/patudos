@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit PR reviews. Reviews stay in English (like the code); the rules below come from CLAUDE.md.
+language: en-US
+early_access: false
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!**/dist/**'
+    - '!**/dist-seed/**'
+    - '!**/.next/**'
+    - '!apps/api/src/generated/**'
+    - '!apps/mobile/android/**'
+    - '!apps/mobile/ios/**'
+    - '!**/*.tsbuildinfo'
+    - '!**/next-env.d.ts'
+    - '!**/expo-env.d.ts'
+  path_instructions:
+    - path: 'apps/api/src/**'
+      instructions: |
+        NestJS 12 ESM API. Enforce the project's privacy and architecture rules:
+        - Never return Prisma entities from controllers; responses must use explicit output DTOs/mappers.
+        - `microchip`, `email`, `phone` and exact locations may only appear in DTOs for the owner or an
+          entitled viewer (e.g. the alert owner with a match); public DTOs use the fuzzed/approximate point.
+        - Geographic SQL only in `*.geo.repository.ts` with parameterised `$queryRaw`; never
+          `$queryRawUnsafe` with user input.
+        - Authorisation always in the backend (guards/policies, `assertOwner`); every new resource needs an
+          e2e test for access by another user (403/404).
+        - Errors are thrown as `AppError(code, status, message, details?)`; lists use cursor pagination
+          from `common/pagination/cursor.ts`; post visibility only via `posts/post-visibility.ts`;
+          blocked users via `BlocksService.hiddenUserIds`.
+        - Injected classes are imported as values (never `import type`); relative imports end in `.js`.
+        - X-Forwarded-For is only trusted with the proxy shared secret (`common/proxy-ip.ts`); flag any
+          other use of client-supplied IP headers.
+    - path: 'apps/api/prisma/**'
+      instructions: |
+        Every schema change needs a migration. Hand-written SQL (GiST indexes, partial unique indexes) must
+        be listed in scripts/check-migration-drift.sh KNOWN_DRIFT. Flag destructive changes without a plan.
+    - path: 'apps/mobile/src/**'
+      instructions: |
+        Expo SDK 57 app. Check:
+        - All UI text through i18n keys (`packages/shared/src/i18n`, pt-PT and en); no hard-coded strings.
+        - Accessibility: touch targets >= 44 pt (`MIN_TOUCH`), `accessibilityLabel` on every icon/button,
+          AA contrast via theme tokens.
+        - Server state only in TanStack Query; Zustand only for session, offline outbox and preferences.
+        - API access only through `apiFetch` (`src/api/client.ts`); errors as `ApiClientError`.
+        - Every screen handles empty, loading and error states (`StateView`).
+        - Location permission requested only when needed, after a pt-PT explanation.
+    - path: 'apps/mobile/app/**'
+      instructions: |
+        Expo Router screens: same rules as apps/mobile/src (i18n, accessibility, StateView, TanStack Query).
+    - path: 'apps/web/src/**'
+      instructions: |
+        Next.js 16 App Router, public pages only. Server-only env (`API_URL`, `PROXY_SHARED_SECRET`,
+        `IP_FORWARD_ENABLED`) must never be read in client components or files imported by them; only
+        `NEXT_PUBLIC_*` may reach the browser. Public pages must not render owner-only data (exact
+        locations, contact details, microchip). UI text through the shared i18n dictionary.
+    - path: 'packages/shared/src/i18n/**'
+      instructions: |
+        `en` must have exactly the keys of `pt-PT`; pt-PT is European Portuguese (not pt-BR).
+    - path: '{docker-compose*.yml,docker/**,.github/**}'
+      instructions: |
+        No secrets in the repository: only documented dev-only defaults. Production values come from
+        .env.prod or GitHub secrets. Pin actions to a major version and keep permissions minimal.
+chat:
+  auto_reply: true
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - CLAUDE.md
