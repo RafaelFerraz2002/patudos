@@ -44,6 +44,8 @@ Notas do emulador: nunca arrancar o Metro com `CI=1` (desliga o watch mode e as 
 **Rotas tipadas** (`typedRoutes`): o `pnpm --filter mobile typecheck` depende de `apps/mobile/.expo/types/router.d.ts` (gerado, fora do git); arrancar o Metro (`pnpm --filter mobile dev`) regenera-o — depois de criar ecrãs novos, arrancá-lo uma vez antes do typecheck.
 **Web local**: com `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` (emulador) as fotos da página `/a/[slug]` e a imagem OG ficam partidas no browser do desktop — para testar a web usar `localhost:9000`. As pré-visualizações OG no WhatsApp/Facebook precisam de um túnel (ngrok/cloudflared).
 
+**Operações** (CI, deploy, produção, backups, segredos do GitHub, Renovate/CodeRabbit): [docs/operacoes.md](docs/operacoes.md). Hooks locais (Husky): gitleaks + lint-staged no pre-commit, commitlint no commit-msg; `pnpm ci` corre lint + typecheck + testes.
+
 URLs locais: API `http://localhost:3000` (emulador Android: `http://10.0.2.2:3000`), Swagger `/docs`,
 web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / patudos-dev), Mailpit `http://localhost:8025`.
 
