@@ -1,7 +1,7 @@
 'use client';
 
 import { SIGHTING_NOTE_MAX } from '@patudos/shared';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copy } from '@/lib/copy';
 import { t } from '@/lib/i18n';
 import { nowForDateTimeInput } from '@/lib/submit';
@@ -22,6 +22,7 @@ const FIELD_MESSAGES: Record<Field, string> = {
 /** "Vi este animal": anonymous sighting with time, map pin and an optional note. */
 export function SightingForm({ slug, initialCenter }: { slug: string; initialCenter: MapPoint }) {
   const seenAtRef = useRef<HTMLInputElement>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [location, setLocation] = useState<MapPoint | null>(null);
   const {
     fieldErrors: errors,
@@ -59,17 +60,20 @@ export function SightingForm({ slug, initialCenter }: { slug: string; initialCen
   });
 
   /** "Now" is set when the form is opened (not at render time, which would differ from SSR). */
-  function onToggle(e: SyntheticEvent<HTMLDetailsElement>) {
+  function prefillSeenAt() {
     const input = seenAtRef.current;
-    if (e.currentTarget.open && input) {
+    if (detailsRef.current?.open && input) {
       const now = nowForDateTimeInput();
       input.max = now;
       if (!input.value) input.value = now;
     }
   }
 
+  // A tap before hydration opens <details> natively and onToggle never fires for it.
+  useEffect(prefillSeenAt, []);
+
   return (
-    <details className="card disclosure" onToggle={onToggle}>
+    <details ref={detailsRef} className="card disclosure" onToggle={prefillSeenAt}>
       <summary>{t('alerts.detail.iSawIt')}</summary>
       <form onSubmit={onSubmit} noValidate aria-label={t('sightings.form.title')}>
         <p className="hint">{t('sightings.form.anonymous')}</p>
