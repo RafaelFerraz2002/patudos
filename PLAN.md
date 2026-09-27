@@ -112,7 +112,7 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 - `Match` id, alertId, foundReportId, strategy ('rules-v1' | futuro 'image-v2'), score (0–100), reasons jsonb [{code, params}], dismissedAt?, createdAt — unique(alertId, foundReportId, strategy)
 - `Conversation` id, ownerId, otherUserId?, contextType(ALERT|FOUND_REPORT|QR_SCAN), contextId, ownerSharesPhone, ownerSharesEmail, otherSharesPhone, otherSharesEmail, lastMessageAt? — unique(contextType, contextId, otherUserId) — `contextId` = id do alerta (ALERT), do encontrado (FOUND_REPORT) ou da própria leitura `QrScan` de quem inicia (QR_SCAN)
 - `Message` id, conversationId, senderId? (as mensagens de quem apaga a conta são apagadas), body, createdAt, readAt?
-- `QrScan` id, animalId, location?, message?, contactPhone? (se a pessoa quiser deixar), ipHash, createdAt
+- `QrScan` id, animalId, scannerId? (leitor autenticado; null = anónimo), location? (exato, só para o dono), message?, contactPhone? (só para o dono), ipHash? (anónimos), sightingId? (avistamento HAVE_IT criado quando havia alerta ATIVO; sem FK), createdAt
 
 Índices: GiST em todas as colunas geography; `(status, species)` em LostAlert/FoundReport; cursor `(createdAt DESC, id DESC)` em listas.
 
@@ -148,7 +148,7 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Auth**: `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
 - **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `GET /me/notifications/unread-count` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts?status=` · `GET /me/found-reports?status=` · `GET /me/blocks`
 - **Media**: `POST /uploads` · `POST /uploads/:id/complete`
-- **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · _(Fase 4)_ `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate`
+- **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · _(Fase 4)_ `GET /animals/:id/qr` · `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate` · `GET /animals/:id/qr/scans`
 - **Social**: `POST /posts` · `GET|DELETE /posts/:id` · `GET /feed/following` · `GET /feed/nearby?lat&lng&radiusKm` · `POST|DELETE /posts/:id/like` · `GET|POST /posts/:id/comments` · `DELETE /comments/:id`
 - **Moderação**: `POST /reports` · `POST|DELETE /users/:id/block` · `GET /admin/reports` · `PATCH /admin/reports/:id` (dismiss | hide | suspend)
 - **Alertas**: `POST /alerts` (Idempotency-Key) · `GET /alerts/nearby?lat&lng&radiusKm` · `GET|PATCH /alerts/:id` · `POST /alerts/:id/found` · `POST /alerts/:id/cancel` · `GET|POST /alerts/:id/sightings` (POST com Idempotency-Key; GET `?order=createdAt|seenAt`) · `GET /alerts/:id/matches` · `GET /alerts/:id/poster.pdf`
@@ -156,7 +156,7 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Correspondências**: `POST /matches/:id/dismiss` · `POST /matches/:id/restore` (`?includeDismissed=true` nas listas)
 - **Mapa**: `GET /map?bbox=&species=&types=&since=` (bbox ≤ 2°×2°, máx. 500 itens + `truncated`; clustering no cliente com supercluster)
 - **Chat**: `POST /conversations` · `GET /conversations` · `GET /conversations/:id` · `GET|POST /conversations/:id/messages` · `PATCH /conversations/:id/sharing`
-- **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/animals/:slug` · `GET /public/qr/:token` · `POST /public/qr/:token/found`
+- **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/qr/:token` · `POST /public/qr/:token/found`
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
 Web: `/a/[slug]` (alerta), `/p/[slug]` (perfil público), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`.
@@ -209,10 +209,10 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 
 ### Fase 4 — Coleira QR
 
-- [ ] QR único por animal (token regenerável), PNG + PDF para chapa
-- [ ] Web `/q/[token]`: foto, nome, alerta em destaque, “Encontrei este animal” com localização opcional → push ao dono
-- [ ] Mobile: ecrã “Coleira QR” + inbox de leituras do QR
-- [ ] Verificação completa da definição de “concluído” num emulador Android
+- [x] QR único por animal (token regenerável), PNG + PDF para chapa
+- [x] Web `/q/[token]`: foto, nome, alerta em destaque, “Encontrei este animal” com localização opcional → push ao dono
+- [x] Mobile: ecrã “Coleira QR” + inbox de leituras do QR
+- [ ] Verificação completa da definição de “concluído” num emulador Android (pendente — ver Task 5 do plano)
 
 ### Fora do MVP (espaço reservado)
 
@@ -263,6 +263,14 @@ WebSockets para chat, cache/CDN de imagens.
 32. **Correspondência ao editar o alerta** — mudar `lastSeenLocation` ou `lastSeenAt` num `PATCH /alerts/:id` volta a correr `runForAlert` depois da resposta (as correspondências existentes mantêm o `dismissedAt`; as que deixaram de fazer sentido não são apagadas).
 33. **Mapa e trilho** — o `since` do `GET /map` só filtra encontrados e avistamentos: um alerta ATIVO aparece sempre, por muito tempo que tenha passado. O trilho (`order=seenAt`) devolve os 500 avistamentos mais recentes, por ordem crescente.
 34. **Testes e observabilidade (baseline DevOps)** — teste de contrato OpenAPI ↔ zod no e2e da API (`test/contract.e2e-spec.ts`), Playwright na página pública da web (job `web-e2e` na CI), fluxos Maestro dos caminhos de emergência (fora da CI), smoke test k6 dos endpoints públicos (à mão). Sentry opcional nas três apps (sem DSN não inicializa); só 5xx na API, sem dados de utilizadores, cabeçalhos, corpos nem query strings. Detalhe em [docs/operacoes.md](docs/operacoes.md) §6–8.
+
+35. **Coleira QR — "encontrei" e alerta ativo** (Fase 4) — ler o QR e submeter "Encontrei este animal" grava sempre um `QrScan` (mensagem, telefone de contacto, localização exata — tudo só para o dono); se o animal tiver um alerta ATIVO, o mesmo pedido cria também um avistamento `HAVE_IT` nesse alerta (sem notificação própria) e liga-o ao `QrScan` (`sightingId`); o dono recebe sempre **uma só** notificação `QR_SCAN`, nunca duas. O próprio dono a ler a sua coleira fica registado mas não gera avistamento nem notificação.
+36. **Chat a partir de uma leitura do QR** — `POST /conversations` com `contextType=QR_SCAN` usa como `contextId` o id do **próprio `QrScan`** de quem inicia a conversa (nunca o id do animal): a API confirma que quem pede é o dono desse `QrScan` (404 `CONTEXT_NOT_FOUND` caso contrário), o que impede qualquer utilizador autenticado de abrir conversas com o dono de um animal só por conhecer o seu id (anti-spam).
+37. **Token do QR regenerável** — `POST /animals/:id/qr/regenerate` troca o token na hora; o URL antigo (e todas as chapas já impressas) passam a devolver 404 de imediato — a página pública e o PNG/PDF nunca ficam em cache (`Cache-Control: no-store` / `private, no-store`).
+38. **"Encontrei" anónimo sem idempotência** — ao contrário dos avistamentos/alertas com `Idempotency-Key`, o formulário anónimo do QR não tem `clientRequestId`: um duplo toque cria dois `QrScan`. Mitiga-se com o `PublicThrottle` (5/hora/IP) e o honeypot `website`, tal como os outros formulários públicos anónimos.
+39. **Página `/q/[token]`** — `noindex, nofollow` (é um URL privado partilhado por QR/chapa, não para motores de busca) e imagem OG em `force-dynamic` (nunca em cache), para um token regenerado deixar de resolver na pré-visualização de imediato.
+40. **Deep link da coleira** — o `appUrl` da página pública é sempre `patudos://q/<token>`; é o único sítio onde o token viaja fora do URL (o resto da resposta pública nunca serializa `qrToken`). A app abre `/q/[token]` a partir do link; autenticado mostra "Contactar dono" (decisão 36), anónimo só o formulário.
+41. **Chave do Google Maps em falta** — sem `GOOGLE_MAPS_ANDROID_API_KEY` o SDK de mapas do Android rebentava em todos os `MapView` ("API key not found"); `app.config.ts` usa um valor de reserva (`missing-google-maps-key`) e avisa na consola, para um build sem esse segredo (CI, emulador de terceiros) continuar utilizável, com o mapa em branco.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 

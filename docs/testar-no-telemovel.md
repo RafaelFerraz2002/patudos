@@ -204,7 +204,23 @@ Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3
 - [ ] **Sentry** (se `EXPO_PUBLIC_SENTRY_DSN` estiver definido): um erro JS forçado aparece no projeto
       `patudos-mobile`.
 
-## 9. Limitações conhecidas
+## 9. Checklist da Fase 4 no telemóvel (coleira QR)
+
+- [ ] **Chapa QR**: num animal teu, **Coleira QR** → aparece o PNG e o URL; **Partilhar/Imprimir chapa (PDF)** abre
+      a folha de partilha do Android (como o cartaz da Fase 3).
+- [ ] **Ler o código**: mostra o PNG noutro ecrã (outro telemóvel, o portátil, ou a chapa impressa) e aponta a
+      câmara do S24 para ele — o Android reconhece o QR e sugere abrir o link; toca para abrir `/q/<token>` no
+      browser (funciona sem a app instalada).
+- [ ] **"Encontrei este animal"**: na página do browser, preenche a mensagem (e opcionalmente o telefone e a
+      localização) e submete — mensagem de agradecimento; no telemóvel do dono (com a app aberta ou em segundo
+      plano) chega uma notificação push "Alguém leu o QR de `<nome>`".
+- [ ] **Inbox e deep link**: no telemóvel do dono, tocar nessa notificação (sino ou push) abre diretamente o ecrã
+      **Coleira QR** desse animal, com a leitura no topo da lista.
+- [ ] **Regenerar código**: no ecrã **Coleira QR**, **Regenerar código** → confirmar no aviso (código antigo deixa
+      de funcionar) → voltar a apontar a câmara para o QR/chapa antigos (ou abrir o URL antigo guardado) dá 404 de
+      imediato; o novo PNG/PDF já tem o URL novo.
+
+## 10. Limitações conhecidas
 
 - **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas
   vezes não aparecem; a foto só aparece no cartão em baixo (PLAN.md §9).
