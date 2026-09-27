@@ -28,6 +28,7 @@ export const copy = {
     pickerHint: 'Clica no mapa para marcar o local.',
     pinSet: 'Local marcado ({{lat}}, {{lng}}).',
     locating: 'A obter a tua localização…',
+    pickOnMap: 'Escolher no mapa',
     locationUnavailable: 'Não foi possível obter a tua localização. Marca o local no mapa.',
     locationPrivacy:
       'A tua localização só é usada para pôr o marcador no mapa. O dono vê o local que marcares; os outros visitantes veem um local aproximado.',
@@ -46,6 +47,23 @@ export const copy = {
     noteTooShort: 'Escreve pelo menos 3 caracteres.',
     phoneInvalid: 'Indica um número de telefone válido (9 a 20 dígitos).',
     fixErrors: 'Corrige os campos assinalados.',
+  },
+  qr: {
+    title: '{{name}} — Coleira Patudos',
+    description:
+      'Encontraste {{name}}? Avisa o dono por esta página, sem precisares da app. O teu contacto só é mostrado ao dono.',
+    descriptionMissing:
+      '{{name}} está dado/a como desaparecido/a. Se o encontraste, avisa o dono por esta página.',
+    owner: 'Dono/a: {{name}}',
+    viewAlert: 'Ver o alerta',
+    submitting: 'A avisar o dono…',
+    failed: 'Não foi possível avisar o dono. Tenta outra vez.',
+    locationPrivacy:
+      'A tua localização só é usada para pôr o marcador no mapa. Só o dono vê o local que marcares.',
+    messageTooLong: 'A mensagem pode ter no máximo {{max}} caracteres.',
+    appTitle: 'Tens a app Patudos?',
+    ogBody: 'Avisa o meu dono por esta página.',
+    shareTitle: 'Partilha para ajudar {{name}} a voltar para casa',
   },
   share: {
     whatsapp: 'Partilhar no WhatsApp',

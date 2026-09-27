@@ -9,19 +9,86 @@ import { FormStatus, Honeypot } from './FormStatus';
 import { LocationPicker } from './LocationPicker';
 import { usePublicForm, type FieldErrors } from './use-public-form';
 
-type Field = 'note' | 'contactPhone' | 'location';
+/** Name of the free-text field in the API body: `note` (alert have-it) or `message` (QR find). */
+export type NoteField = 'note' | 'message';
+type Field = NoteField | 'contactPhone' | 'location';
+
+/** Every visible string of the form; the defaults are the alert page's "Tenho este animal". */
+export interface HaveItFormFields {
+  title: string;
+  intro: string;
+  note: string;
+  notePlaceholder: string;
+  /** Shown when the note is longer than `noteMax`. */
+  noteTooLong: string;
+  phone: string;
+  phoneHint: string;
+  where: string;
+  /** Who sees the location the visitor marks. */
+  wherePrivacy: string;
+  submit: string;
+  submitting: string;
+  thanks: string;
+  /** Shown when a failure has no more specific translation. */
+  failed: string;
+}
+
+const DEFAULT_FIELDS: HaveItFormFields = {
+  title: copy.form.haveItTitle,
+  intro: copy.form.haveItIntro,
+  note: copy.form.haveItNote,
+  notePlaceholder: copy.form.haveItNotePlaceholder,
+  noteTooLong: t('sightings.form.errors.note', { max: SIGHTING_NOTE_MAX }),
+  phone: copy.form.haveItPhone,
+  phoneHint: copy.form.haveItPhoneHint,
+  where: copy.form.haveItWhere,
+  wherePrivacy: copy.form.locationPrivacy,
+  submit: copy.form.haveItSubmit,
+  submitting: copy.form.haveItSubmitting,
+  thanks: copy.form.haveItThanks,
+  failed: t('sightings.form.errors.generic'),
+};
 
 const PHONE_RE = /^\+?[0-9 ]{9,20}$/;
-const FIELD_MESSAGES: Record<Field, string> = {
-  note: copy.form.noteTooShort,
-  contactPhone: copy.form.phoneInvalid,
-  location: t('sightings.form.errors.location'),
-};
-const FIELD_ORDER: Field[] = ['note', 'contactPhone', 'location'];
+const NOTE_MIN = 3;
 
-/** "Tenho este animal": anonymous message to the owner, optional phone and location. */
-export function HaveItForm({ slug, initialCenter }: { slug: string; initialCenter: MapPoint }) {
+interface Props {
+  /** This site's route handler the form posts to. */
+  url: string;
+  /**
+   * Where the location map opens. Without it the map only loads when the visitor asks for it
+   * (or shares their location), centred on Portugal.
+   */
+  initialCenter?: MapPoint;
+  /** Label overrides; anything left out keeps the alert page's copy. */
+  fields?: Partial<HaveItFormFields>;
+  /** Alert have-it: at least 3 characters (default). QR find: the message may be empty. */
+  noteRequired?: boolean;
+  noteField?: NoteField;
+  noteMax?: number;
+  /** Prefix of the input ids (`<prefix>-note`, `<prefix>-website`, …). */
+  idPrefix?: string;
+  /** Render the disclosure already open (the form is the page's main action). */
+  defaultOpen?: boolean;
+}
+
+/**
+ * "Tenho este animal" (alert page) / "Encontrei este animal" (collar QR page): message to the
+ * owner, optional phone and location, anonymous.
+ */
+export function HaveItForm({
+  url,
+  initialCenter,
+  fields: overrides,
+  noteRequired = true,
+  noteField = 'note',
+  noteMax = SIGHTING_NOTE_MAX,
+  idPrefix = 'haveit',
+  defaultOpen = false,
+}: Props) {
+  const fields = { ...DEFAULT_FIELDS, ...overrides };
   const [location, setLocation] = useState<MapPoint | null>(null);
+  const noteMessage = noteRequired ? copy.form.noteTooShort : fields.noteTooLong;
   const {
     fieldErrors: errors,
     status,
@@ -29,27 +96,30 @@ export function HaveItForm({ slug, initialCenter }: { slug: string; initialCente
     onSubmit,
     statusRef,
   } = usePublicForm<Field>({
-    url: `/api/alerts/${encodeURIComponent(slug)}/have-it`,
-    idPrefix: 'haveit',
-    fieldOrder: FIELD_ORDER,
-    fieldMessages: FIELD_MESSAGES,
-    successMessage: copy.form.haveItThanks,
-    fallbackMessage: t('sightings.form.errors.generic'),
+    url,
+    idPrefix,
+    fieldOrder: [noteField, 'contactPhone', 'location'],
+    fieldMessages: {
+      note: noteMessage,
+      message: noteMessage,
+      contactPhone: copy.form.phoneInvalid,
+      location: t('sightings.form.errors.location'),
+    },
+    successMessage: fields.thanks,
+    fallbackMessage: fields.failed,
     onSuccess: () => setLocation(null),
     prepare: (data) => {
-      const note = String(data.get('note') ?? '').trim();
+      const note = String(data.get(noteField) ?? '').trim();
       const phone = String(data.get('contactPhone') ?? '').trim();
 
       const errors: FieldErrors<Field> = {};
-      if (note.length < 3) errors.note = copy.form.noteTooShort;
-      else if (note.length > SIGHTING_NOTE_MAX) {
-        errors.note = t('sightings.form.errors.note', { max: SIGHTING_NOTE_MAX });
-      }
+      if (noteRequired && note.length < NOTE_MIN) errors[noteField] = copy.form.noteTooShort;
+      else if (note.length > noteMax) errors[noteField] = fields.noteTooLong;
       if (phone && !PHONE_RE.test(phone)) errors.contactPhone = copy.form.phoneInvalid;
       if (Object.keys(errors).length > 0) return { errors };
       return {
         body: {
-          note,
+          [noteField]: noteRequired ? note : note || null,
           contactPhone: phone || null,
           location,
           website: String(data.get('website') ?? '') || undefined,
@@ -58,72 +128,75 @@ export function HaveItForm({ slug, initialCenter }: { slug: string; initialCente
     },
   });
 
+  const noteId = `${idPrefix}-${noteField}`;
+  const phoneId = `${idPrefix}-contactPhone`;
+  const noteError = errors[noteField];
+
   return (
-    <details className="card disclosure">
-      <summary>{copy.form.haveItTitle}</summary>
-      <form onSubmit={onSubmit} noValidate aria-label={copy.form.haveItTitle}>
-        <p className="hint">{copy.form.haveItIntro}</p>
+    <details className="card disclosure" open={defaultOpen || undefined}>
+      <summary>{fields.title}</summary>
+      <form onSubmit={onSubmit} noValidate aria-label={fields.title}>
+        <p className="hint">{fields.intro}</p>
 
         <div className="field">
-          <label htmlFor="haveit-note">{copy.form.haveItNote}</label>
+          <label htmlFor={noteId}>{fields.note}</label>
           <textarea
-            id="haveit-note"
-            name="note"
+            id={noteId}
+            name={noteField}
             rows={4}
-            required
-            minLength={3}
-            maxLength={SIGHTING_NOTE_MAX}
-            placeholder={copy.form.haveItNotePlaceholder}
-            aria-invalid={errors.note ? true : undefined}
-            aria-describedby={errors.note ? 'haveit-note-error' : undefined}
+            required={noteRequired}
+            minLength={noteRequired ? NOTE_MIN : undefined}
+            maxLength={noteMax}
+            placeholder={fields.notePlaceholder}
+            aria-invalid={noteError ? true : undefined}
+            aria-describedby={noteError ? `${noteId}-error` : undefined}
           />
-          {errors.note && (
-            <p id="haveit-note-error" className="field__error">
-              {errors.note}
+          {noteError && (
+            <p id={`${noteId}-error`} className="field__error">
+              {noteError}
             </p>
           )}
         </div>
 
         <div className="field">
-          <label htmlFor="haveit-contactPhone">{copy.form.haveItPhone}</label>
+          <label htmlFor={phoneId}>{fields.phone}</label>
           <input
-            id="haveit-contactPhone"
+            id={phoneId}
             name="contactPhone"
             type="tel"
             inputMode="tel"
             autoComplete="tel"
             aria-invalid={errors.contactPhone ? true : undefined}
             aria-describedby={
-              errors.contactPhone
-                ? 'haveit-contactPhone-hint haveit-contactPhone-error'
-                : 'haveit-contactPhone-hint'
+              errors.contactPhone ? `${phoneId}-hint ${phoneId}-error` : `${phoneId}-hint`
             }
           />
-          <p id="haveit-contactPhone-hint" className="hint">
-            {copy.form.haveItPhoneHint}
+          <p id={`${phoneId}-hint`} className="hint">
+            {fields.phoneHint}
           </p>
           {errors.contactPhone && (
-            <p id="haveit-contactPhone-error" className="field__error">
+            <p id={`${phoneId}-error`} className="field__error">
               {errors.contactPhone}
             </p>
           )}
         </div>
 
         <LocationPicker
-          id="haveit-location"
-          legend={copy.form.haveItWhere}
+          id={`${idPrefix}-location`}
+          legend={fields.where}
           initialCenter={initialCenter}
           value={location}
           onChange={setLocation}
           error={errors.location}
+          privacyHint={fields.wherePrivacy}
         />
 
-        <Honeypot id="haveit-website" label={copy.form.honeypot} />
+        <Honeypot id={`${idPrefix}-website`} label={copy.form.honeypot} />
 
         <FormStatus
           submitting={submitting}
-          label={copy.form.haveItSubmit}
-          submittingLabel={copy.form.haveItSubmitting}
+          label={fields.submit}
+          submittingLabel={fields.submitting}
           status={status}
           statusRef={statusRef}
         />

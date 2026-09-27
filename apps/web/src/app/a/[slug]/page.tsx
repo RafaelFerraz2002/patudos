@@ -100,7 +100,10 @@ export default async function AlertPage({ params }: Props) {
           <>
             <h2 id="help-title">{copy.alert.helpTitle}</h2>
             <SightingForm slug={alert.publicSlug} initialCenter={alert.lastSeenLocation} />
-            <HaveItForm slug={alert.publicSlug} initialCenter={alert.lastSeenLocation} />
+            <HaveItForm
+              url={`/api/alerts/${encodeURIComponent(alert.publicSlug)}/have-it`}
+              initialCenter={alert.lastSeenLocation}
+            />
           </>
         ) : (
           <h2 id="help-title" className="found-line">

@@ -166,7 +166,11 @@ entra na lista `CONTRACTS`.
 
 Testa a página pública `/a/[slug]` contra uma web e uma API a correr com o seed: nome, faixa de estado e mapa,
 “Vi este animal” (201 pelo route handler + mensagem de sucesso + contagem de avistamentos a subir), honeypot
-(mensagem de sucesso sem linha nova) e 404.
+(mensagem de sucesso sem linha nova) e 404. `qr.spec.ts` testa a página da coleira `/q/[token]` com o token do
+Bolinhas lido pela API da dona (login `ana.silva@patudos.dev`): nome, dono/a, faixa do alerta ativo, formulário
+sem mapa até “Escolher no mapa”, “Encontrei este animal” (201 + leitura nova na caixa da dona), honeypot (204, sem
+leitura), link “Vi este animal” para o formulário do alerta, 404 para um token desconhecido e para o token antigo
+depois de a dona regenerar o código (o último teste regenera o código do Bolinhas na BD usada).
 
 ```sh
 pnpm --filter web exec playwright install chromium   # uma vez

@@ -15,19 +15,40 @@ const PickerMap = dynamic(() => import('./PickerMap'), {
   ),
 });
 
+/** Mainland Portugal, whole-country zoom: where the picker opens when there is no better point. */
+const PORTUGAL_CENTER: MapPoint = { lat: 39.6, lng: -8.0 };
+const PORTUGAL_ZOOM = 7;
+const PIN_ZOOM = 15;
+
 interface Props {
   id: string;
   legend: string;
-  initialCenter: MapPoint;
+  /**
+   * Where the map opens (e.g. the alert's last-seen point). Without it (collar QR page) no map
+   * is loaded until the visitor asks for one ("Escolher no mapa") or shares their location.
+   */
+  initialCenter?: MapPoint;
   value: MapPoint | null;
   onChange: (point: MapPoint) => void;
   error?: string;
+  /** Who sees the point (default: the alert forms' "owner exact, others approximate"). */
+  privacyHint?: string;
 }
 
 /** Click-to-pin map plus "Usar a minha localização", as a labelled fieldset. */
-export function LocationPicker({ id, legend, initialCenter, value, onChange, error }: Props) {
+export function LocationPicker({
+  id,
+  legend,
+  initialCenter,
+  value,
+  onChange,
+  error,
+  privacyHint = copy.form.locationPrivacy,
+}: Props) {
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState(false);
+  const [mapRequested, setMapRequested] = useState(false);
+  const showMap = initialCenter !== undefined || mapRequested || value !== null;
 
   function locateMe() {
     if (!('geolocation' in navigator)) {
@@ -55,7 +76,9 @@ export function LocationPicker({ id, legend, initialCenter, value, onChange, err
       ? copy.form.locationUnavailable
       : value
         ? interpolate(copy.form.pinSet, { lat: value.lat.toFixed(5), lng: value.lng.toFixed(5) })
-        : copy.form.pickerHint;
+        : showMap
+          ? copy.form.pickerHint
+          : '';
 
   return (
     <fieldset
@@ -65,22 +88,36 @@ export function LocationPicker({ id, legend, initialCenter, value, onChange, err
       aria-describedby={error ? `${id}-status ${id}-error` : `${id}-status`}
     >
       <legend>{legend}</legend>
-      <p className="hint">{copy.form.locationPrivacy}</p>
-      <PickerMap
-        initialCenter={initialCenter}
-        value={value}
-        onChange={onChange}
-        label={copy.form.pickerLabel}
-        pinLabel={t('alerts.form.pinLabel')}
-      />
-      <button
-        type="button"
-        className="button button--secondary"
-        onClick={locateMe}
-        disabled={locating}
-      >
-        {t('common.useMyLocation')}
-      </button>
+      <p className="hint">{privacyHint}</p>
+      {showMap && (
+        <PickerMap
+          initialCenter={initialCenter ?? value ?? PORTUGAL_CENTER}
+          initialZoom={initialCenter ? undefined : value ? PIN_ZOOM : PORTUGAL_ZOOM}
+          value={value}
+          onChange={onChange}
+          label={copy.form.pickerLabel}
+          pinLabel={t('alerts.form.pinLabel')}
+        />
+      )}
+      <div className="picker-actions">
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={locateMe}
+          disabled={locating}
+        >
+          {t('common.useMyLocation')}
+        </button>
+        {!showMap && (
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setMapRequested(true)}
+          >
+            {copy.form.pickOnMap}
+          </button>
+        )}
+      </div>
       <p id={`${id}-status`} className="hint" aria-live="polite">
         {status}
       </p>

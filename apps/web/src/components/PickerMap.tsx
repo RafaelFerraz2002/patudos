@@ -9,6 +9,8 @@ import type { MapPoint } from './AlertMapClient';
 export interface PickerMapProps {
   /** Where the map opens (the alert's last-seen point). */
   initialCenter: MapPoint;
+  /** Zoom it opens at (default 14, street level). */
+  initialZoom?: number;
   value: MapPoint | null;
   onChange: (point: MapPoint) => void;
   label: string;
@@ -35,6 +37,7 @@ function FollowPin({ value }: { value: MapPoint | null }) {
 
 export default function PickerMap({
   initialCenter,
+  initialZoom = 14,
   value,
   onChange,
   label,
@@ -44,7 +47,7 @@ export default function PickerMap({
     <div className="map map--picker" role="region" aria-label={label}>
       <MapContainer
         center={[initialCenter.lat, initialCenter.lng]}
-        zoom={14}
+        zoom={initialZoom}
         scrollWheelZoom={false}
         style={{ height: '100%', width: '100%' }}
       >

@@ -12,11 +12,14 @@ function validationError(details: { field: string; constraints: string[] }[]) {
 /**
  * Shared body of the anonymous form route handlers: validate with the shared zod schema,
  * forward to the API with the visitor's IP, and pass the API's status and body through.
+ * `responseSchema` validates the API's 2xx body (default: `{ id }`, what every public form
+ * creation answers).
  */
 export async function forwardPublicPost(
   request: Request,
   apiPath: string,
   schema: ZodType,
+  responseSchema: ZodType = publicSightingCreatedSchema,
 ): Promise<Response> {
   let json: unknown;
   try {
@@ -40,7 +43,7 @@ export async function forwardPublicPost(
       apiPath,
       parsed.data,
       { ip: visitorIp(request.headers) },
-      publicSightingCreatedSchema,
+      responseSchema,
     );
     return data === undefined ? new Response(null, { status }) : Response.json(data, { status });
   } catch (err) {
