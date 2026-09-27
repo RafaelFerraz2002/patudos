@@ -30,6 +30,7 @@ import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useMyAlerts } from '@/features/alerts/queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
+import { useQrInfo } from '@/features/qr/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function AnimalDetailScreen() {
@@ -176,6 +177,8 @@ function AnimalDetail({ animal }: { animal: Animal }) {
 
       {isOwner ? <LostAlertEntry animalId={animal.id} /> : null}
 
+      {isOwner ? <QrEntry animalId={animal.id} /> : null}
+
       {isOwner ? (
         <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
       ) : null}
@@ -212,6 +215,44 @@ function LostAlertEntry({ animalId }: { animalId: string }) {
         onPress={() => router.push({ pathname: '/alerts/new', params: { animalId } })}
       />
     </View>
+  );
+}
+
+/** Owner: "Coleira QR" → the QR screen, with the number of scans so far. */
+function QrEntry({ animalId }: { animalId: string }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const qr = useQrInfo(animalId);
+  const count = qr.data?.scansCount ?? 0;
+  const label = count > 0 ? `${t('qr.title')}, ${t('qr.scansCount', { count })}` : t('qr.title');
+
+  return (
+    <Pressable
+      testID="animal-qr-entry"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push({ pathname: '/animals/[id]/qr', params: { id: animalId } })}
+      style={({ pressed }) => [
+        styles.card,
+        styles.qrEntry,
+        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <Ionicons
+        name="qr-code-outline"
+        size={24}
+        color={colors.primary}
+        accessibilityElementsHidden
+      />
+      <Text style={[styles.qrLabel, { color: colors.text }]}>{t('qr.title')}</Text>
+      {count > 0 ? (
+        <View style={[styles.badge, { backgroundColor: colors.primary }]}>
+          <Text style={[styles.badgeText, { color: colors.onPrimary }]}>{count}</Text>
+        </View>
+      ) : null}
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} accessibilityElementsHidden />
+    </Pressable>
   );
 }
 
@@ -520,6 +561,23 @@ const styles = StyleSheet.create({
   privateText: { fontSize: 12 },
   ownerPanel: { gap: spacing.md },
   lostEntry: { paddingHorizontal: spacing.md },
+  qrEntry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: MIN_TOUCH + 8,
+    paddingVertical: spacing.sm,
+  },
+  qrLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
+  badge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: spacing.xs + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 13, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
   confirmActions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },

@@ -42,8 +42,7 @@ export function routeForNotification(
     }
     case 'QR_SCAN': {
       const animalId = id(data, 'animalId');
-      // Task 4 adds the /animals/[id]/qr screen; the cast goes once the typed route exists.
-      return animalId ? (`/animals/${animalId}/qr` as Href) : null;
+      return animalId ? `/animals/${animalId}/qr` : null;
     }
     default:
       return null;

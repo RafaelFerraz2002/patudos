@@ -99,5 +99,8 @@ describe('notificationText (en)', () => {
     expect(
       text(n('ALERT_NEARBY', { animalName: 'Bolinhas', species: 'DOG', distanceKm: 12.06 })),
     ).toBe('Bolinhas went missing 12.1 km from you');
+    expect(text(n('QR_SCAN', { animalId: ALERT, scanId: ALERT, animalName: 'Bolinhas' }))).toBe(
+      "Someone scanned Bolinhas's QR",
+    );
   });
 });

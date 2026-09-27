@@ -31,6 +31,7 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ type: 'SOMETHING_NEW', alertId: 'a1' })).toBeNull();
     expect(routeForNotification({ type: 'ALERT_NEARBY' })).toBeNull();
     expect(routeForNotification({ type: 'MESSAGE', conversationId: 42 })).toBeNull();
+    expect(routeForNotification({ type: 'QR_SCAN', scanId: 's1' })).toBeNull();
     expect(routeForNotification({})).toBeNull();
     expect(routeForNotification(null)).toBeNull();
   });
