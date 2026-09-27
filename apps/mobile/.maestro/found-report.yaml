@@ -1,0 +1,71 @@
+# "Encontrei um animal": species, size, colour, sex and custody → submit → the new report opens
+# with its immediate matches (or the "no matches yet" box).
+# testIDs: tab-lost-found, lost-found-found-cta, found-species-<SPECIES>, found-size-<SIZE>,
+#          found-color-<COLOR>, found-sex-<SEX>, found-custody-<CUSTODY>, location-use-mine,
+#          found-note, found-submit, found-status-badge, immediate-matches, immediate-matches-none
+appId: pt.patudos.app
+name: Report a found animal
+env:
+  SPECIES: DOG
+  SIZE: MEDIUM
+  COLOR: BROWN
+  SEX: UNKNOWN
+  CUSTODY: WITH_ME
+---
+- runFlow: login.yaml
+- tapOn:
+    id: tab-lost-found
+- tapOn:
+    id: lost-found-found-cta
+- tapOn:
+    id: found-species-${SPECIES}
+- tapOn:
+    id: found-size-${SIZE}
+- tapOn:
+    id: found-color-${COLOR}
+- tapOn:
+    id: found-sex-${SEX}
+- scrollUntilVisible:
+    element:
+      id: found-custody-${CUSTODY}
+    direction: DOWN
+- tapOn:
+    id: found-custody-${CUSTODY}
+- scrollUntilVisible:
+    element:
+      id: location-use-mine
+    direction: DOWN
+- tapOn:
+    id: location-use-mine
+- scrollUntilVisible:
+    element:
+      id: found-note
+    direction: DOWN
+- tapOn:
+    id: found-note
+- inputText: Maestro e2e
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: found-submit
+    direction: DOWN
+- tapOn:
+    id: found-submit
+- extendedWaitUntil:
+    visible:
+      id: found-status-badge
+    timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: immediate-matches
+    commands:
+      - assertVisible:
+          id: immediate-matches
+- runFlow:
+    when:
+      notVisible:
+        id: immediate-matches
+    commands:
+      - assertVisible:
+          id: immediate-matches-none

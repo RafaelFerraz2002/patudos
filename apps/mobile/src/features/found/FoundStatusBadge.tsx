@@ -10,7 +10,10 @@ export function FoundStatusBadge({ status }: { status: FoundReportStatus }) {
   const tint =
     status === 'OPEN' ? colors.primary : status === 'REUNITED' ? colors.success : colors.muted;
   return (
-    <View style={[styles.badge, { borderColor: tint, backgroundColor: colors.surface }]}>
+    <View
+      testID="found-status-badge"
+      style={[styles.badge, { borderColor: tint, backgroundColor: colors.surface }]}
+    >
       <Text style={[styles.text, { color: tint }]}>{t(`found.status.${status}`)}</Text>
     </View>
   );

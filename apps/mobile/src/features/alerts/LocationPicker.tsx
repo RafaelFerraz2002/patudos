@@ -81,6 +81,7 @@ export function LocationPicker({
     <View style={styles.container}>
       {onUseMyLocation ? (
         <Button
+          testID="location-use-mine"
           label={useMyLocationLabel}
           variant="secondary"
           onPress={onUseMyLocation}

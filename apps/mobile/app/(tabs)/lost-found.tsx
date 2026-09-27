@@ -94,11 +94,13 @@ export default function LostFoundScreen() {
           <Notice kind="info" text={t('lostFound.signInToCreate')} />
         ) : null}
         <Button
+          testID="lost-found-lost-cta"
           label={t('lostFound.lostCta')}
           onPress={() => router.push(signedIn ? '/alerts/new' : '/(auth)/login')}
           disabled={status === 'loading'}
         />
         <Button
+          testID="lost-found-found-cta"
           label={t('lostFound.foundCta')}
           variant="secondary"
           onPress={() => router.push(signedIn ? '/found/new' : '/(auth)/login')}

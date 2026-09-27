@@ -28,7 +28,10 @@ export function ImmediateMatches({ reportId, onLongPress }: Props) {
   }
   if (matches.length === 0) {
     return (
-      <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View
+        testID="immediate-matches-none"
+        style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      >
         <Text style={[styles.body, { color: colors.text }]} accessibilityLiveRegion="polite">
           {t('matches.immediateNone')}
         </Text>
@@ -36,7 +39,7 @@ export function ImmediateMatches({ reportId, onLongPress }: Props) {
     );
   }
   return (
-    <View style={styles.list}>
+    <View testID="immediate-matches" style={styles.list}>
       <Text
         style={[styles.title, { color: colors.text }]}
         accessibilityRole="header"

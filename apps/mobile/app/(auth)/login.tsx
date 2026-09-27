@@ -46,6 +46,7 @@ export default function LoginScreen() {
       <FormScreen>
         {formError ? <Notice kind="error" text={t(errorMessageKey(formError))} /> : null}
         <TextField
+          testID="login-email"
           label={t('auth.fields.email')}
           value={form.values.email}
           onChangeText={form.bind('email')}
@@ -62,6 +63,7 @@ export default function LoginScreen() {
         />
         <TextField
           ref={passwordRef}
+          testID="login-password"
           label={t('auth.fields.password')}
           value={form.values.password}
           onChangeText={form.bind('password')}
@@ -74,6 +76,7 @@ export default function LoginScreen() {
           onSubmitEditing={submit}
         />
         <Button
+          testID="login-submit"
           label={t('auth.login.submit')}
           onPress={submit}
           loading={login.isPending}

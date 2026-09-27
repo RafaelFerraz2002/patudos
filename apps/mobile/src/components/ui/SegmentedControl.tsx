@@ -11,6 +11,8 @@ interface Props<K extends string> {
   value: K;
   onChange: (key: K) => void;
   accessibilityLabel: string;
+  /** E2E selector prefix: each segment gets `${testID}-${key}`. */
+  testID?: string;
 }
 
 /** Two-or-more way switch (tabs inside a screen). Each segment is a ≥ 44 pt tab. */
@@ -19,6 +21,7 @@ export function SegmentedControl<K extends string>({
   value,
   onChange,
   accessibilityLabel,
+  testID,
 }: Props<K>) {
   const { colors } = useTheme();
   return (
@@ -32,6 +35,7 @@ export function SegmentedControl<K extends string>({
         return (
           <Pressable
             key={segment.key}
+            testID={testID ? `${testID}-${segment.key}` : undefined}
             accessibilityRole="tab"
             accessibilityLabel={segment.label}
             accessibilityState={{ selected }}

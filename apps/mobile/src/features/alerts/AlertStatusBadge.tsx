@@ -10,7 +10,10 @@ export function AlertStatusBadge({ status }: { status: AlertStatus }) {
   const tint =
     status === 'ACTIVE' ? colors.danger : status === 'FOUND' ? colors.success : colors.muted;
   return (
-    <View style={[styles.badge, { borderColor: tint, backgroundColor: colors.surface }]}>
+    <View
+      testID="alert-status-badge"
+      style={[styles.badge, { borderColor: tint, backgroundColor: colors.surface }]}
+    >
       <Text style={[styles.text, { color: tint }]}>{t(`alerts.status.${status}`)}</Text>
     </View>
   );

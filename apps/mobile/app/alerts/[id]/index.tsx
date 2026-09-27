@@ -251,6 +251,7 @@ function AlertDetail({
                   />
                 </View>
                 <Button
+                  testID="alert-cancel"
                   label={t('alerts.detail.cancel')}
                   variant="secondary"
                   onPress={() => setSheet('cancel')}
@@ -260,6 +261,7 @@ function AlertDetail({
           ) : active ? (
             <>
               <Button
+                testID="alert-i-saw-it"
                 label={t('alerts.detail.iSawIt')}
                 onPress={() =>
                   router.push({ pathname: '/alerts/[id]/sighting', params: { id: alert.id } })
@@ -346,6 +348,7 @@ function AlertDetail({
         actions={[
           {
             key: 'confirm',
+            testID: 'alert-cancel-confirm',
             label: t('alerts.detail.cancelConfirm'),
             icon: 'close-circle-outline',
             destructive: true,

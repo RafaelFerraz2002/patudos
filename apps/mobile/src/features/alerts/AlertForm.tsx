@@ -110,9 +110,10 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
         error={message(errors.animalId)}
       >
         <View style={styles.chips} accessibilityRole="radiogroup">
-          {animals.map((animal) => (
+          {animals.map((animal, index) => (
             <Chip
               key={animal.id}
+              testID={`alert-animal-${index}`}
               label={animal.name}
               selected={animal.id === animalId}
               onPress={() => selectAnimal(animal)}
@@ -201,6 +202,7 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
         </>
       ) : (
         <Button
+          testID="alert-submit"
           label={submitting ? t('alerts.form.submitting') : t('alerts.form.submit')}
           onPress={submit}
           loading={submitting}
