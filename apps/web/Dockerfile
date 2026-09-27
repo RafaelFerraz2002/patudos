@@ -6,7 +6,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc turbo.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
 RUN pnpm install --frozen-lockfile --filter web...
-ENV NEXT_TELEMETRY_DISABLED=1
+# NEXT_PUBLIC_* values are inlined into the bundles at build time (a runtime env var does not change them).
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3001
+ARG NEXT_PUBLIC_OSM_TILES=https://tile.openstreetmap.org/{z}/{x}/{y}.png
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_OSM_TILES=$NEXT_PUBLIC_OSM_TILES
 RUN pnpm --filter @patudos/shared build && pnpm --filter web build
 
 FROM node:22-bookworm-slim
