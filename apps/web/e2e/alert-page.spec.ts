@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * Public alert page (/a/[slug]) against the seeded data. The seed's active alert in Porto is
@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const API_URL = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:3000';
 const PORTO = { lat: 41.1579, lng: -8.6291 };
+const THANKS = 'Obrigado! O dono já foi avisado do teu avistamento.';
 
 interface PublicAlert {
   publicSlug: string;
@@ -43,7 +44,7 @@ async function useFreshVisitorIp(page: Page) {
   });
 }
 
-/** `YYYY-MM-DDTHH:mm` (datetime-local) in Europe/Lisbon, `minutes` ago. */
+/** `YYYY-MM-DDTHH:mm` (the datetime-local format) in Europe/Lisbon, `minutes` ago. */
 function lisbonMinutesAgo(minutes: number): string {
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Lisbon',
@@ -61,16 +62,40 @@ function lisbonMinutesAgo(minutes: number): string {
  * Pages are awaited until DOMContentLoaded only: photos (S3_PUBLIC_ENDPOINT) and map tiles are
  * external and may be unreachable (e.g. S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000 for the emulator).
  */
-async function openSightingForm(page: Page) {
-  await page.getByText('Vi este animal', { exact: true }).click();
+async function gotoAlert(page: Page, slug: string) {
+  await page.goto(`/a/${slug}`, { waitUntil: 'domcontentloaded' });
+}
+
+/** Set by <HydrationMarker /> in the root layout once React has hydrated the page. */
+async function waitForHydration(page: Page) {
+  await page.waitForFunction(() => document.documentElement.dataset.hydrated === '1');
+}
+
+/** The open form: "Quando o viste" pre-filled with the current minute, then the location pinned. */
+async function prepareSightingForm(page: Page): Promise<Locator> {
   const form = page.getByRole('form', { name: 'Vi este animal' });
   await expect(form).toBeVisible();
+  const seenAt = form.getByLabel('Quando o viste');
+  await expect(seenAt).not.toHaveValue('');
+  expect([lisbonMinutesAgo(0), lisbonMinutesAgo(1)]).toContain(await seenAt.inputValue());
   await form.getByRole('button', { name: 'Usar a minha localização' }).click();
   await expect(form.getByText(/Local marcado/)).toBeVisible();
-  // The form pre-fills "now" when the <details> opens, but a click that lands before hydration
-  // opens it without React's handler; fill the time explicitly (Lisbon, as the browser).
-  await form.getByLabel('Quando o viste').fill(lisbonMinutesAgo(5));
   return form;
+}
+
+async function openSightingForm(page: Page): Promise<Locator> {
+  await waitForHydration(page);
+  await page.getByText('Vi este animal', { exact: true }).click();
+  return prepareSightingForm(page);
+}
+
+/** Submits and returns the status the route handler answered with. */
+async function submitSighting(page: Page, form: Locator): Promise<number> {
+  const response = page.waitForResponse(
+    (r) => r.url().includes('/sightings') && r.request().method() === 'POST',
+  );
+  await form.getByRole('button', { name: 'Enviar avistamento' }).click();
+  return (await response).status();
 }
 
 test.describe('public alert page', () => {
@@ -96,19 +121,42 @@ test.describe('public alert page', () => {
 
   test('"Vi este animal" submits a sighting and thanks the visitor', async ({ page }) => {
     const before = (await publicAlert(alert.publicSlug)).sightingsCount;
-    await page.goto(`/a/${alert.publicSlug}`, { waitUntil: 'domcontentloaded' });
+    await gotoAlert(page, alert.publicSlug);
     const form = await openSightingForm(page);
     await form.getByLabel('Nota').fill(`Playwright e2e ${Date.now()}`);
 
-    const response = page.waitForResponse(
-      (r) => r.url().includes('/sightings') && r.request().method() === 'POST',
-    );
-    await form.getByRole('button', { name: 'Enviar avistamento' }).click();
-    expect((await response).status()).toBe(201);
-    await expect(
-      form.getByText('Obrigado! O dono já foi avisado do teu avistamento.'),
-    ).toBeVisible();
+    expect(await submitSighting(page, form)).toBe(201);
+    await expect(form.getByText(THANKS)).toBeVisible();
+    await expect
+      .poll(async () => (await publicAlert(alert.publicSlug)).sightingsCount)
+      .toBe(before + 1);
+  });
 
+  test('"Vi este animal" opened before hydration still pre-fills and submits', async ({ page }) => {
+    // Hold every JS chunk until the visitor has opened the form: the <details> then opens
+    // natively and React's onToggle never runs for it.
+    let release: () => void = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+
+    const before = (await publicAlert(alert.publicSlug)).sightingsCount;
+    await gotoAlert(page, alert.publicSlug);
+    await page.getByText('Vi este animal', { exact: true }).click();
+    await expect(page.getByRole('form', { name: 'Vi este animal' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.hydrated)).toBeUndefined();
+
+    release();
+    await waitForHydration(page);
+    const form = await prepareSightingForm(page);
+    await form.getByLabel('Nota').fill(`Playwright pre-hydration ${Date.now()}`);
+
+    expect(await submitSighting(page, form)).toBe(201);
+    await expect(form.getByText(THANKS)).toBeVisible();
     await expect
       .poll(async () => (await publicAlert(alert.publicSlug)).sightingsCount)
       .toBe(before + 1);
@@ -116,7 +164,7 @@ test.describe('public alert page', () => {
 
   test('a filled honeypot looks like success but stores nothing', async ({ page }) => {
     const before = (await publicAlert(alert.publicSlug)).sightingsCount;
-    await page.goto(`/a/${alert.publicSlug}`, { waitUntil: 'domcontentloaded' });
+    await gotoAlert(page, alert.publicSlug);
     const form = await openSightingForm(page);
     await form.getByLabel('Nota').fill(`Playwright honeypot ${Date.now()}`);
     // Bots fill every input; the field is off-screen and aria-hidden, so set it directly.
@@ -126,15 +174,8 @@ test.describe('public alert page', () => {
       input.value = 'http://spam.example';
     });
 
-    const response = page.waitForResponse(
-      (r) => r.url().includes('/sightings') && r.request().method() === 'POST',
-    );
-    await form.getByRole('button', { name: 'Enviar avistamento' }).click();
-    expect((await response).status()).toBe(204);
-    await expect(
-      form.getByText('Obrigado! O dono já foi avisado do teu avistamento.'),
-    ).toBeVisible();
-
+    expect(await submitSighting(page, form)).toBe(204);
+    await expect(form.getByText(THANKS)).toBeVisible();
     expect((await publicAlert(alert.publicSlug)).sightingsCount).toBe(before);
   });
 
