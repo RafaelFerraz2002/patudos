@@ -1,0 +1,95 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Lisbon",
+  "schedule": ["* * * * 0,6"],
+  "labels": ["deps"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["pnpmDedupe"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-6 1 * *"]
+  },
+  "packageRules": [
+    {
+      "description": "Expo SDK: upgrade together and only within the SDK; SDK majors are done by hand with `expo install --fix`",
+      "groupName": "expo",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/**",
+        "react-native",
+        "react-native-*",
+        "@react-native/**",
+        "@react-native-*/**"
+      ],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "No Expo / React Native majors from Renovate",
+      "matchPackageNames": [
+        "expo",
+        "expo-*",
+        "@expo/**",
+        "react-native",
+        "react-native-*",
+        "@react-native/**",
+        "@react-native-*/**"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "groupName": "nestjs",
+      "matchPackageNames": ["@nestjs/**"]
+    },
+    {
+      "groupName": "prisma",
+      "matchPackageNames": ["prisma", "@prisma/**"]
+    },
+    {
+      "description": "Prisma majors change the migration engine and client: by hand",
+      "matchPackageNames": ["prisma", "@prisma/**"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "groupName": "next",
+      "matchPackageNames": ["next", "@next/**", "eslint-config-next"]
+    },
+    {
+      "matchPackageNames": ["next", "@next/**", "eslint-config-next"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "groupName": "dev tooling",
+      "matchDepTypes": ["devDependencies"],
+      "matchPackageNames": [
+        "eslint",
+        "eslint-*",
+        "@eslint/**",
+        "typescript-eslint",
+        "@typescript-eslint/**",
+        "prettier",
+        "typescript",
+        "turbo",
+        "vitest",
+        "@vitest/**",
+        "jest",
+        "jest-*",
+        "husky",
+        "lint-staged",
+        "@commitlint/**",
+        "@types/**"
+      ]
+    },
+    {
+      "groupName": "github actions",
+      "matchManagers": ["github-actions"]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# Reverse proxy for docker-compose.prod.yml, with automatic HTTPS (Let's Encrypt).
+# Values come from the caddy service environment ({$VAR} is substituted when Caddy loads this file).
+{
+	email {$ACME_EMAIL}
+}
+
+# API — used by the mobile app and by anyone calling the API directly.
+{$API_HOST} {
+	encode zstd gzip
+	reverse_proxy api:3000 {
+		# The real client address (Caddy's view of the TCP peer), replacing anything the client sent.
+		header_up X-Forwarded-For {remote_host}
+		# Vouches for that X-Forwarded-For: the API trusts it only with this secret (common/proxy-ip.ts).
+		# Added here, server side, so it never reaches any client; a client-sent value is overwritten.
+		header_up X-Patudos-Proxy-Secret {$PROXY_SHARED_SECRET}
+	}
+}
+
+# Public web pages (/a, /p, /q). The web server calls the API internally (http://api:3000) and
+# forwards the first X-Forwarded-For entry, which Caddy sets to the real client address.
+{$WEB_HOST} {
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-For {remote_host}
+		header_up -X-Patudos-Proxy-Secret
+	}
+}
+
+# Object storage (profile local-s3): presigned uploads from the app and public photo URLs.
+# S3_PUBLIC_ENDPOINT must be https://$S3_HOST. Without local-s3 the default *.localhost name gets a
+# local certificate (no ACME traffic) and is never used.
+{$S3_HOST:s3.localhost} {
+	reverse_proxy minio:9000 {
+		header_up -X-Patudos-Proxy-Secret
+	}
+}

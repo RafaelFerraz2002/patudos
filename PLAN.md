@@ -18,6 +18,7 @@ patudos/
 └─ docker-compose.test.yml  db-test (tmpfs, porta 5433)
 ```
 
+- **Operações** (CI, imagens no GHCR, deploy com `docker-compose.prod.yml` + Caddy, backups): ver [docs/operacoes.md](docs/operacoes.md).
 - **API = monólito modular NestJS**: módulos `auth`, `users`, `media`, `animals`, `social`, `moderation`,
   `alerts`, `found`, `matching`, `map`, `chat`, `notifications`, `public`, `pdf`, `qr` (Fase 4). Uma instância, um processo.
 - **Sem filas.** Tarefas “depois da resposta” (push, cálculo de correspondências) correm em-processo
@@ -273,7 +274,7 @@ WebSockets para chat, cache/CDN de imagens.
 - Push/correspondência em-processo (sem fila): perde-se trabalho se o processo cair a meio. Mitigação futura: pg-boss.
 - Rate limiting em memória: só válido com uma instância da API.
 - Pré-visualizações OG em local usam URLs do MinIO não acessíveis ao WhatsApp — testar com túnel (ngrok/cloudflared).
-- A API já não aceita `X-Forwarded-For` sem o segredo partilhado (decisão 31), mas a web continua a ler o IP do visitante dos cabeçalhos que recebe: se a web estiver exposta sem um proxy que os reescreva, o visitante escolhe o seu balde anónimo. Nesse caso `IP_FORWARD_ENABLED=false` na web (todos os visitantes passam a partilhar o balde da web). Sem `PROXY_SHARED_SECRET` o mesmo acontece — um segredo fraco ou divulgado reabre o problema.
+- A API já não aceita `X-Forwarded-For` sem o segredo partilhado (decisão 31), mas a web continua a ler o IP do visitante dos cabeçalhos que recebe: se a web estiver exposta sem um proxy que os reescreva, o visitante escolhe o seu balde anónimo. Nesse caso `IP_FORWARD_ENABLED=false` na web (todos os visitantes passam a partilhar o balde da web). Sem `PROXY_SHARED_SECRET` o mesmo acontece — um segredo fraco ou divulgado reabre o problema. Em produção (`docker-compose.prod.yml`) o Caddy substitui `X-Forwarded-For` pelo IP real e acrescenta o segredo na rota da API ([docs/operacoes.md](docs/operacoes.md)).
 - Cache pública de 60 s na página pública do alerta e no cartaz: um alerta resolvido pode continuar visível até um minuto em caches intermédias.
 - O limite diário de push por proximidade é verificar-e-inserir (não atómico): fan-outs concorrentes podem ultrapassá-lo por pouco.
 - Os recibos de push da Expo estão em memória: perdem-se ao reiniciar a API (os tokens inválidos só são limpos no envio seguinte).
