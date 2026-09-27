@@ -21,14 +21,15 @@ Como o código chega a `main`, o que a CI verifica, como se publica uma versão 
 
 Corre em cada PR, em cada push para `main` e em tags `v*`. Um push novo no mesmo ramo cancela a execução anterior.
 
-| Job             | O que faz                                                                                                     | Quando falha                                                                                                                                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `static`        | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`                                                            | Correr o mesmo localmente; `pnpm format` corrige a formatação. Erros de tipos na API depois de mudar o schema: `pnpm --filter api prisma:generate`.                                                                                                              |
-| `unit`          | `pnpm test` (Vitest na api/shared/web, Jest no mobile)                                                        | `pnpm test` localmente; um só pacote: `pnpm --filter <pacote> test`.                                                                                                                                                                                             |
-| `e2e`           | sobe `docker-compose.test.yml` e corre `pnpm test:e2e`                                                        | Os logs dos contentores aparecem no passo “Service logs”. Reproduzir com `pnpm test:e2e` (ver CLAUDE.md para correr um só ficheiro).                                                                                                                             |
-| `prisma-drift`  | `scripts/check-migration-drift.sh`: aplica as migrações numa BD vazia e compara com `schema.prisma`           | O schema mudou sem migração: `pnpm db:migrate`. Se a diferença for um índice escrito à mão (GiST, índice parcial) que o Prisma não modela, acrescentá-lo a `KNOWN_DRIFT` no script. Localmente (com a BD de teste a correr): `scripts/check-migration-drift.sh`. |
-| `audit`         | `pnpm audit --audit-level high`                                                                               | `pnpm update <pacote>` dentro da mesma major. Se não houver correção, ignorar o CVE/GHSA em `package.json` → `pnpm.auditConfig`, com a justificação na chave `"//"` e o caminho da dependência.                                                                  |
-| `docker-images` | constrói as imagens da api e da web; em `main` e tags publica em `ghcr.io/<dono>/patudos-api` e `patudos-web` | Reproduzir com `docker build -f apps/api/Dockerfile .` (ou `apps/web/Dockerfile`). Tags: `sha-<commit>`, `main`, `latest` (em `main`), `X.Y.Z` e `X.Y` (tags).                                                                                                   |
+| Job             | O que faz                                                                                                                                             | Quando falha                                                                                                                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `static`        | `pnpm lint`, `pnpm typecheck`, `pnpm format:check`                                                                                                    | Correr o mesmo localmente; `pnpm format` corrige a formatação. Erros de tipos na API depois de mudar o schema: `pnpm --filter api prisma:generate`.                                                                                                              |
+| `unit`          | `pnpm test` (Vitest na api/shared/web, Jest no mobile)                                                                                                | `pnpm test` localmente; um só pacote: `pnpm --filter <pacote> test`.                                                                                                                                                                                             |
+| `e2e`           | sobe `docker-compose.test.yml` e corre `pnpm test:e2e`                                                                                                | Os logs dos contentores aparecem no passo “Service logs”. Reproduzir com `pnpm test:e2e` (ver CLAUDE.md para correr um só ficheiro).                                                                                                                             |
+| `web-e2e`       | sobe `docker-compose.test.yml`, aplica as migrações, corre o seed, arranca a API compilada e a web `standalone` e corre o Playwright (`apps/web/e2e`) | O relatório HTML fica no artefacto `playwright-report` (7 dias) e os logs no passo “Server logs”. Reproduzir localmente: secção 6.2.                                                                                                                             |
+| `prisma-drift`  | `scripts/check-migration-drift.sh`: aplica as migrações numa BD vazia e compara com `schema.prisma`                                                   | O schema mudou sem migração: `pnpm db:migrate`. Se a diferença for um índice escrito à mão (GiST, índice parcial) que o Prisma não modela, acrescentá-lo a `KNOWN_DRIFT` no script. Localmente (com a BD de teste a correr): `scripts/check-migration-drift.sh`. |
+| `audit`         | `pnpm audit --audit-level high`                                                                                                                       | `pnpm update <pacote>` dentro da mesma major. Se não houver correção, ignorar o CVE/GHSA em `package.json` → `pnpm.auditConfig`, com a justificação na chave `"//"` e o caminho da dependência.                                                                  |
+| `docker-images` | constrói as imagens da api e da web; em `main` e tags publica em `ghcr.io/<dono>/patudos-api` e `patudos-web`                                         | Reproduzir com `docker build -f apps/api/Dockerfile .` (ou `apps/web/Dockerfile`). Tags: `sha-<commit>`, `main`, `latest` (em `main`), `X.Y.Z` e `X.Y` (tags).                                                                                                   |
 
 Auditorias ignoradas neste momento (só alcançáveis pelo CLI do Prisma, que as fixa; retirar quando o Prisma publicar a correção):
 `CVE-2026-40345` (deepmerge-ts < 8, via `@prisma/config`) e `GHSA-3f6p-5ww8-9rcr` (mysql2 < 3.22; só ligamos a PostgreSQL).
@@ -117,18 +118,19 @@ migração destrutiva precisa de um plano próprio antes da tag.
 
 Settings → Secrets and variables → Actions.
 
-| Nome                    | Tipo     | Para quê                                                                                     |
-| ----------------------- | -------- | -------------------------------------------------------------------------------------------- |
-| `DEPLOY_ENABLED`        | variável | `true` liga o job de deploy (sem ela o workflow é saltado e fica verde)                      |
-| `API_HOST`              | variável | host público da API, usado no health check do deploy                                         |
-| `NEXT_PUBLIC_SITE_URL`  | variável | URL pública da web, embutida na imagem da web no build (por omissão `http://localhost:3001`) |
-| `NEXT_PUBLIC_OSM_TILES` | variável | opcional: modelo de URL dos mosaicos do mapa na web                                          |
-| `DEPLOY_HOST`           | segredo  | IP ou nome do servidor                                                                       |
-| `DEPLOY_USER`           | segredo  | utilizador SSH (no grupo `docker`)                                                           |
-| `DEPLOY_SSH_KEY`        | segredo  | chave privada SSH (ed25519) só para o deploy; a pública em `~/.ssh/authorized_keys`          |
-| `DEPLOY_PATH`           | segredo  | pasta no servidor com o `.env.prod` (ex.: `/opt/patudos`)                                    |
-| `TURBO_TOKEN`           | segredo  | opcional: cache remota do Turborepo                                                          |
-| `TURBO_TEAM`            | segredo  | opcional: equipa da cache remota do Turborepo                                                |
+| Nome                     | Tipo     | Para quê                                                                                     |
+| ------------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| `DEPLOY_ENABLED`         | variável | `true` liga o job de deploy (sem ela o workflow é saltado e fica verde)                      |
+| `API_HOST`               | variável | host público da API, usado no health check do deploy                                         |
+| `NEXT_PUBLIC_SITE_URL`   | variável | URL pública da web, embutida na imagem da web no build (por omissão `http://localhost:3001`) |
+| `NEXT_PUBLIC_OSM_TILES`  | variável | opcional: modelo de URL dos mosaicos do mapa na web                                          |
+| `NEXT_PUBLIC_SENTRY_DSN` | variável | opcional: DSN do projeto Sentry da web, embutido na imagem da web (secção 8)                 |
+| `DEPLOY_HOST`            | segredo  | IP ou nome do servidor                                                                       |
+| `DEPLOY_USER`            | segredo  | utilizador SSH (no grupo `docker`)                                                           |
+| `DEPLOY_SSH_KEY`         | segredo  | chave privada SSH (ed25519) só para o deploy; a pública em `~/.ssh/authorized_keys`          |
+| `DEPLOY_PATH`            | segredo  | pasta no servidor com o `.env.prod` (ex.: `/opt/patudos`)                                    |
+| `TURBO_TOKEN`            | segredo  | opcional: cache remota do Turborepo                                                          |
+| `TURBO_TEAM`             | segredo  | opcional: equipa da cache remota do Turborepo                                                |
 
 O `GITHUB_TOKEN` chega para publicar no GHCR (os jobs pedem `packages: write` só onde é preciso). O deploy corre no
 environment `production` — pode-se exigir aprovação manual em Settings → Environments.
@@ -144,6 +146,117 @@ environment `production` — pode-se exigir aprovação manual em Settings → E
   `.coderabbit.yaml` (revisões em inglês, perfil `assertive`, regras de privacidade da API, i18n/acessibilidade do
   mobile, env só de servidor na web; ignora lockfile, gerados e `dist`).
 - Proteção de `main` (Settings → Branches): exigir PR e os checks `lint · typecheck · format`, `unit tests`,
-  `API e2e`, `migration drift`, `dependency audit`, `image (api)` e `image (web)`. No GitHub os nomes aparecem
+  `API e2e`, `web e2e (Playwright)`, `migration drift`, `dependency audit`, `image (api)` e `image (web)`. No GitHub os nomes aparecem
   prefixados pelo nome do workflow (por exemplo `CI / unit tests`); só ficam disponíveis para escolher depois da
   primeira execução do workflow.
+
+## 6. Testes além dos unitários
+
+### 6.1 Contrato OpenAPI ↔ zod (`apps/api/test/contract.e2e-spec.ts`)
+
+Corre com o `pnpm test:e2e`. Gera o documento OpenAPI (o mesmo de `/docs`, `createOpenApiDocument` em
+`src/app.setup.ts`) e compara, para cada rota da lista `CONTRACTS`, o schema da resposta com o schema zod
+partilhado que os clientes usam (`z.toJSONSchema`): nomes das propriedades, obrigatoriedade, `null`, tipos
+primitivos e enums, recursivamente e com os `$ref` resolvidos. Quando falha, a mensagem diz o caminho
+(`items[].animal.name: required in zod=true, in API=false`); corrige-se o DTO (falta `@ApiProperty`,
+`nullable`, `required: false`) ou o schema zod, conforme o lado que está errado. Uma rota nova com resposta JSON
+entra na lista `CONTRACTS`.
+
+### 6.2 Web — Playwright (`apps/web/e2e`)
+
+Testa a página pública `/a/[slug]` contra uma web e uma API a correr com o seed: nome, faixa de estado e mapa,
+“Vi este animal” (201 pelo route handler + mensagem de sucesso + contagem de avistamentos a subir), honeypot
+(mensagem de sucesso sem linha nova) e 404.
+
+```sh
+pnpm --filter web exec playwright install chromium   # uma vez
+docker compose up -d && pnpm seed                    # web em :3001, API em :3000
+pnpm --filter web test:e2e
+# outra web/API: PLAYWRIGHT_BASE_URL=http://localhost:3002 PLAYWRIGHT_API_URL=http://localhost:3010 pnpm --filter web test:e2e
+```
+
+Cada teste manda um `X-Forwarded-For` aleatório para ter um balde próprio no `THROTTLE_PUBLIC_LIMIT` (5/hora por
+IP) — só funciona com a web e a API com o mesmo `PROXY_SHARED_SECRET` (o compose de dev já o faz). Com uma
+imagem da API anterior à decisão 31 os formulários acabam em 429 à terceira corrida numa hora. O relatório fica
+em `apps/web/playwright-report` (`pnpm --filter web exec playwright show-report`).
+
+### 6.3 Mobile — Maestro (`apps/mobile/.maestro`)
+
+Fluxos dos caminhos de emergência: `login`, `create-alert` (cria com os valores por omissão e cancela no fim, para
+poder repetir), `add-sighting` (Rui abre o alerta “Bolinhas” da Ana e envia um avistamento) e `found-report`
+(espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”). Usam `testID`s
+(listados no cabeçalho de cada fluxo), não textos, exceto o nome do animal do seed e o estado do alerta.
+
+```sh
+curl -Ls "https://get.maestro.mobile.dev" | bash      # instala em ~/.maestro/bin (precisa de Java 17+)
+pnpm --filter mobile dev                             # Metro em :8081 (sem CI=1)
+maestro test apps/mobile/.maestro                    # todos, pela ordem do config.yaml
+maestro test apps/mobile/.maestro/login.yaml         # um só
+maestro test -e METRO_URL=http%3A%2F%2Flocalhost%3A8081 apps/mobile/.maestro   # telemóvel com adb reverse
+```
+
+Precisam de um dev build com os módulos nativos da Fase 3 e do Sentry instalado no emulador/telemóvel, da API
+com o seed e, para o `add-sighting`, de o dispositivo estar no Porto (ver CLAUDE.md sobre a localização no
+emulador). `maestro check-syntax <ficheiro>` valida um fluxo sem dispositivo. Não correm na CI (precisariam de um
+emulador com aceleração e de um build nativo por execução).
+
+## 7. Testes de carga (`apps/api/load/public-smoke.js`)
+
+Smoke test com [k6](https://k6.io) dos endpoints anónimos que um alerta partilhado recebe: dados da página pública,
+mapa e cartaz PDF. 20 VUs durante 30 s; falha se o p95 passar 500 ms ou mais de 1 % dos pedidos falharem. Não corre
+na CI — corre-se à mão antes de uma versão com mudanças nesses endpoints, ou contra produção fora de horas.
+
+```sh
+brew install k6
+# local, API do compose com o seed
+k6 run apps/api/load/public-smoke.js
+# outro servidor / alerta concreto
+BASE_URL=https://api.example.pt SLUG=bolinhas-abc123 k6 run apps/api/load/public-smoke.js
+```
+
+Todos os pedidos saem do mesmo IP, e o limite global anónimo é de `THROTTLE_DEFAULT_LIMIT` (120/min) por IP: sem
+mais nada, 20 VUs dão 429 ao fim de poucos segundos (o que também prova que o limite funciona). Para medir
+latência, passar `PROXY_SECRET=<PROXY_SHARED_SECRET da API>`: cada iteração leva um `X-Forwarded-For` diferente,
+como visitantes distintos atrás da web/Caddy. Em produção isto só é possível dentro da rede do servidor (o Caddy
+substitui o cabeçalho); de fora, subir temporariamente `THROTTLE_DEFAULT_LIMIT`.
+
+Referência (27-09-2026, MacBook, API local com o seed, `PROXY_SECRET` definido): 1591 pedidos, 0 % de erros,
+p95 global 135 ms (alerta 89 ms, mapa 27 ms, cartaz 376 ms). O cartaz (pdfkit + fotos) é o mais pesado.
+
+## 8. Observabilidade
+
+### Sentry (opcional em todas as apps; sem DSN nada é inicializado)
+
+1. Em <https://sentry.io> (o plano gratuito chega; escolher a região de dados da UE ao criar a organização, por causa do RGPD) criar a
+   organização e três projetos: `patudos-api` (Node/NestJS), `patudos-web` (Next.js) e `patudos-mobile`
+   (React Native). Cada um dá um DSN.
+2. **API**: `SENTRY_DSN` no `.env.prod` (e opcionalmente `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`,
+   `SENTRY_TRACES_SAMPLE_RATE`). `src/instrument.ts` inicializa antes do Nest; o `AllExceptionsFilter` envia só os
+   5xx (a resposta continua `{ statusCode, code, message }`, há um e2e que o garante). Não são enviados
+   utilizadores, cabeçalhos, corpos, query strings nem parâmetros SQL.
+3. **Web**: variável do repositório `NEXT_PUBLIC_SENTRY_DSN` (entra na imagem no build, é usada pelo browser) e
+   `WEB_SENTRY_DSN` no `.env.prod` para o servidor (pode ser o mesmo DSN). Source maps: só com
+   `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` e `SENTRY_PROJECT` no ambiente do `next build` (sem eles o upload é
+   desligado; a imagem Docker não os recebe).
+4. **Mobile**: `EXPO_PUBLIC_SENTRY_DSN` em `apps/mobile/.env` (local) ou nas variáveis EAS do ambiente
+   (`eas env:create --environment preview --name EXPO_PUBLIC_SENTRY_DSN --value …`). O SDK tem código nativo:
+   **é preciso um build novo** (`pnpm --filter mobile android` ou `eas build`). Para symbolicar os erros de
+   builds de release: segredo EAS `SENTRY_AUTH_TOKEN` + `SENTRY_ORG`/`SENTRY_PROJECT` e retirar
+   `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`.
+5. Alertas no Sentry: “new issue” e “regression” por email; um alerta de volume (> 20 eventos/h) na API.
+
+### Uptime
+
+Um monitor externo (UptimeRobot ou Better Stack, gratuitos) a cada 1–5 min em `https://<API_HOST>/health`
+(200 com `db: true`) e em `https://<WEB_HOST>/` (200), com aviso por email/Telegram. O `/health` já verifica a
+BD e o PostGIS; o compose de produção reinicia os contentores que falham o healthcheck.
+
+### Logs
+
+`docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f api web` (pino em JSON na API). Para
+guardar mais do que o buffer do Docker, configurar o driver `local` com rotação no `/etc/docker/daemon.json`.
+
+## 9. Telemóvel real e builds EAS
+
+Guia passo a passo para o Galaxy S24 (USB, rede local, chaves, dev build, push, checklist dos fluxos da Fase 3):
+[docs/testar-no-telemovel.md](testar-no-telemovel.md). Perfis EAS em `apps/mobile/eas.json`.
