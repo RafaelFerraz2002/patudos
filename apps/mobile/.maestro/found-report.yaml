@@ -25,30 +25,36 @@ env:
     id: found-color-${COLOR}
 - tapOn:
     id: found-sex-${SEX}
-- scrollUntilVisible:
-    element:
-      id: found-custody-${CUSTODY}
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-custody-${CUSTODY}
 - tapOn:
     id: found-custody-${CUSTODY}
-- scrollUntilVisible:
-    element:
-      id: location-use-mine
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: location-use-mine
 - tapOn:
     id: location-use-mine
-- scrollUntilVisible:
-    element:
-      id: found-note
-    direction: DOWN
+# The button shows a spinner (no label) while locating; the label comes back once the pin is set.
+- extendedWaitUntil:
+    visible: 'Usar a minha localização'
+    timeout: 15000
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-note
+# Distinct note per run, so each report can be told apart (and closed) in the dev DB.
+- evalScript: ${output.note = 'Maestro ' + Date.now()}
 - tapOn:
     id: found-note
-- inputText: Maestro e2e
+- inputText: ${output.note}
 - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: found-submit
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-submit
 - tapOn:
     id: found-submit
 - extendedWaitUntil:

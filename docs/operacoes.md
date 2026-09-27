@@ -196,8 +196,15 @@ maestro test -e METRO_URL=http%3A%2F%2Flocalhost%3A8081 apps/mobile/.maestro   #
 ```
 
 Precisam de um dev build com os módulos nativos da Fase 3 e do Sentry instalado no emulador/telemóvel, da API
-com o seed e, para o `add-sighting`, de o dispositivo estar no Porto (ver CLAUDE.md sobre a localização no
-emulador). `maestro check-syntax <ficheiro>` valida um fluxo sem dispositivo. Não correm na CI (precisariam de um
+com o seed. O `subflows/open-app.yaml` põe uma localização simulada no Porto (`setLocation`: a app só aceita uma
+posição com menos de 5 min e, sem ela, espera por um fix novo que um emulador parado nunca dá) e fecha o menu de
+desenvolvimento que o dev client abre depois do `clearState` (e o aviso de LogBox do `ContextNavigator`, se aparecer). Nos ecrãs com mapa o scroll faz-se com
+`subflows/scroll-to-id.yaml` / `scroll-to-text.yaml` (o `scrollUntilVisible` arrasta a partir do meio do ecrã, em cima do `MapView`, e
+mexe no mapa em vez do formulário). O `add-sighting` e o `found-report` deixam dados no dev DB (um avistamento no
+alerta “Bolinhas” e um relato aberto do Rui, com a nota `Maestro <timestamp>`); os relatos fecham-se com
+`PATCH /v1/found-reports/:id {"status":"CLOSED"}`. Correram no emulador Pixel 9 Pro XL (27/09/2026): login ~1 min,
+create-alert ~2 min, add-sighting ~3 min, found-report ~4 min. `maestro check-syntax <ficheiro>` valida um fluxo
+sem dispositivo. Não correm na CI (precisariam de um
 emulador com aceleração e de um build nativo por execução).
 
 ## 7. Testes de carga (`apps/api/load/public-smoke.js`)

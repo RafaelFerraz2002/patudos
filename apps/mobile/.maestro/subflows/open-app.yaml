@@ -11,6 +11,11 @@ env:
     permissions:
       location: allow
       notifications: deny
+# Mock a fresh fix in Porto (seed data): the app accepts a last-known position only if it is
+# < 5 min old and otherwise waits for a new fix, which an idle emulator never produces.
+- setLocation:
+    latitude: 41.1579
+    longitude: -8.6291
 # The dev launcher drops a deep link that arrives while it is still starting (it stays on its
 # "Development servers" list), so stop it and let the link cold-start the app.
 - stopApp: pt.patudos.app
@@ -41,3 +46,16 @@ env:
           optional: true
 - assertVisible:
     id: tab-lost-found
+# Opening through the dev client's deep link sometimes raises the known (dev-only) LogBox
+# warning "Can't perform a React state update…" from ContextNavigator (see CLAUDE.md); its toast
+# sits on top of the tab bar and swallows the next tap. Give it a moment to appear, then dismiss.
+- extendedWaitUntil:
+    visible: "Can't perform a React state update.*"
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: "Can't perform a React state update.*"
+    commands:
+      - tapOn: "Can't perform a React state update.*"
+      - tapOn: 'Dismiss'
