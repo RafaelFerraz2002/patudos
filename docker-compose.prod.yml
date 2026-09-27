@@ -69,6 +69,9 @@ services:
       # Caddy overwrites X-Forwarded-For with the real client address, so the web can forward it.
       IP_FORWARD_ENABLED: 'true'
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?set PROXY_SHARED_SECRET in .env.prod}
+      # Optional server-side error reporting (the browser DSN is baked in at build: NEXT_PUBLIC_SENTRY_DSN).
+      SENTRY_DSN: ${WEB_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
     depends_on:
       api:
         condition: service_healthy
