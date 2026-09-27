@@ -11,14 +11,33 @@ env:
     permissions:
       location: allow
       notifications: deny
+# The dev launcher drops a deep link that arrives while it is still starting (it stays on its
+# "Development servers" list), so stop it and let the link cold-start the app.
+- stopApp: pt.patudos.app
 - openLink: exp+patudos://expo-development-client/?url=${METRO_URL}
-# First run of a dev build: the dev menu onboarding sheet.
-- runFlow:
-    when:
-      visible: 'Continue'
+# First run of a dev build (clearState wipes the launcher prefs): the dev menu opens with an
+# onboarding "Continue" and then stays open over the tab bar until it is dismissed. Loop until
+# the tabs show up, dismissing either sheet whenever it is on screen (the bundle may take a while).
+- repeat:
+    while:
+      notVisible:
+        id: tab-lost-found
+    times: 20
     commands:
-      - tapOn: 'Continue'
-- extendedWaitUntil:
-    visible:
-      id: tab-lost-found
-    timeout: 60000
+      - runFlow:
+          when:
+            visible: 'Continue'
+          commands:
+            - tapOn: 'Continue'
+      - runFlow:
+          when:
+            visible: 'Toggle performance monitor'
+          commands:
+            - pressKey: back
+      - extendedWaitUntil:
+          visible:
+            id: tab-lost-found
+          timeout: 3000
+          optional: true
+- assertVisible:
+    id: tab-lost-found
