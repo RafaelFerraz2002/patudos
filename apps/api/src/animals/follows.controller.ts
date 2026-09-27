@@ -21,8 +21,8 @@ import {
   OptionalUser,
   Public,
 } from '../common/auth/index.js';
-import { CursorPageDto, CursorQueryDto } from '../common/pagination/cursor.js';
-import { PublicUserDto } from '../users/dto/user.dto.js';
+import { CursorQueryDto } from '../common/pagination/cursor.js';
+import { PublicUserPageDto } from '../users/dto/user.dto.js';
 import { FollowsService } from './follows.service.js';
 
 @ApiTags('animals')
@@ -53,7 +53,7 @@ export class FollowsController {
 
   @Get('followers')
   @Public()
-  @ApiOkResponse({ type: CursorPageDto<PublicUserDto> })
+  @ApiOkResponse({ type: PublicUserPageDto })
   followers(
     @OptionalUser() viewer: AuthUser | null,
     @Param('id', ParseUUIDPipe) id: string,

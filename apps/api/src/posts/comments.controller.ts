@@ -22,9 +22,13 @@ import {
   OptionalUser,
   Public,
 } from '../common/auth/index.js';
-import { CursorPageDto, CursorQueryDto } from '../common/pagination/cursor.js';
+import { CursorQueryDto } from '../common/pagination/cursor.js';
 import { CommentsService } from './comments.service.js';
-import { CommentDto, CreateCommentDto } from './dto/post.dto.js';
+import {
+  CommentDto,
+  CommentPageDto,
+  CreateCommentDto,
+} from './dto/post.dto.js';
 import { CommentsThrottle } from './throttle.js';
 
 @ApiTags('posts')
@@ -35,7 +39,7 @@ export class PostCommentsController {
 
   @Get()
   @Public()
-  @ApiOkResponse({ type: CursorPageDto<CommentDto> })
+  @ApiOkResponse({ type: CommentPageDto })
   list(
     @OptionalUser() viewer: AuthUser | null,
     @Param('id') postId: string,
