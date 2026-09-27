@@ -72,7 +72,8 @@ O dono já tem as instruções para criar cada uma; aqui fica só onde vão.
 
 A restrição da chave do Maps precisa do SHA-1 do certificado que assina o build: para builds locais é o
 `debug.keystore` (`cd apps/mobile/android && ./gradlew signingReport` depois do primeiro build); para builds EAS
-é o que `eas credentials -p android` mostra. Juntar os dois na mesma chave.
+é o que `eas credentials -p android` mostra. Juntar os dois na mesma chave. Sem chave, o `app.config.ts` usa um
+marcador de posição e avisa na consola: o mapa aparece em branco em vez de a app rebentar.
 
 As variáveis `EXPO_PUBLIC_*` e as do `app.config.ts` só entram num build novo ou num Metro reiniciado
 (`EXPO_PUBLIC_API_URL`: reiniciar o Metro chega; chave do Maps, `google-services.json` e `EXPO_PROJECT_ID`:
