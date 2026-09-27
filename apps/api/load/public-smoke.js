@@ -2,7 +2,7 @@
 // k6 smoke test of the anonymous, shareable endpoints (the ones a viral alert hits):
 // public alert page data, map viewport and the A4 poster PDF. 20 VUs for 30 s.
 //
-//   k6 run apps/api/load/public-smoke.js
+//   PROXY_SECRET=dev-only-proxy-secret-change-me k6 run apps/api/load/public-smoke.js
 //   BASE_URL=https://api.example.pt SLUG=bolinhas-abc123 k6 run apps/api/load/public-smoke.js
 //
 // Env: BASE_URL (default http://localhost:3000); SLUG (default: first ACTIVE alert near Porto);
@@ -30,6 +30,13 @@ export const options = {
 };
 
 export function setup() {
+  if (!PROXY_SECRET) {
+    console.warn(
+      'PROXY_SECRET is not set: every request comes from one IP, so THROTTLE_DEFAULT_LIMIT ' +
+        '(120/min) turns most of them into 429 and the error threshold fails. For latency numbers ' +
+        "pass the API's PROXY_SHARED_SECRET (dev compose: PROXY_SECRET=dev-only-proxy-secret-change-me).",
+    );
+  }
   if (__ENV.SLUG) return { slug: __ENV.SLUG };
   const res = http.get(
     `${BASE_URL}/v1/alerts/nearby?lat=41.1579&lng=-8.6291&radiusKm=10`,

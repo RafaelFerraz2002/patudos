@@ -15,24 +15,24 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 
 ## Comandos (na raiz)
 
-| Comando                                | O que faz                                                                                |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                          |
-| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev         |
-| `pnpm dev`                             | api + web em modo dev (turbo)                                                            |
-| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)                |
-| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                                  |
-| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)         |
-| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`)                      |
-| `pnpm --filter web test:e2e`           | Playwright da página pública contra web + API a correr com o seed (docs/operacoes.md §6) |
-| `maestro test apps/mobile/.maestro`    | fluxos Maestro de emergência no dev build (emulador/telemóvel + Metro)                   |
-| `k6 run apps/api/load/public-smoke.js` | smoke test de carga dos endpoints públicos (fora da CI)                                  |
-| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                                  |
-| `pnpm format` · `pnpm format:check`    | Prettier                                                                                 |
-| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                                   |
-| `pnpm db:deploy`                       | `prisma migrate deploy`                                                                  |
-| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                        |
-| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante (compila com `tsc` para `dist-seed/`)        |
+| Comando                                | O que faz                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                                  |
+| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev                 |
+| `pnpm dev`                             | api + web em modo dev (turbo)                                                                    |
+| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)                        |
+| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                                          |
+| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)                 |
+| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`)                              |
+| `pnpm --filter web test:e2e`           | Playwright da página pública contra web + API a correr com o seed (docs/operacoes.md §6)         |
+| `maestro test apps/mobile/.maestro`    | fluxos Maestro de emergência no dev build (emulador/telemóvel + Metro)                           |
+| `k6 run apps/api/load/public-smoke.js` | smoke test de carga dos endpoints públicos (fora da CI; com `PROXY_SECRET`, ver operacoes.md §7) |
+| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                                          |
+| `pnpm format` · `pnpm format:check`    | Prettier                                                                                         |
+| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                                           |
+| `pnpm db:deploy`                       | `prisma migrate deploy`                                                                          |
+| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                                |
+| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante (compila com `tsc` para `dist-seed/`)                |
 
 Antes da primeira execução local: `cp apps/api/.env.example apps/api/.env` e `pnpm --filter api prisma:generate`.
 Contas de seed: `ana.silva@patudos.dev` (ADMIN), `rui.costa@`, `joana.pereira@`, `miguel.santos@`, `carla.mendes@`, `pedro.alves@patudos.dev` — password `patudos123`.

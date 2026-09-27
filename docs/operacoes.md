@@ -208,16 +208,16 @@ na CI — corre-se à mão antes de uma versão com mudanças nesses endpoints, 
 
 ```sh
 brew install k6
-# local, API do compose com o seed
-k6 run apps/api/load/public-smoke.js
+# local, API do compose com o seed (PROXY_SHARED_SECRET de dev do compose)
+PROXY_SECRET=dev-only-proxy-secret-change-me k6 run apps/api/load/public-smoke.js
 # outro servidor / alerta concreto
-BASE_URL=https://api.example.pt SLUG=bolinhas-abc123 k6 run apps/api/load/public-smoke.js
+BASE_URL=https://api.example.pt SLUG=bolinhas-abc123 PROXY_SECRET=<PROXY_SHARED_SECRET> k6 run apps/api/load/public-smoke.js
 ```
 
-Todos os pedidos saem do mesmo IP, e o limite global anónimo é de `THROTTLE_DEFAULT_LIMIT` (120/min) por IP: sem
-mais nada, 20 VUs dão 429 ao fim de poucos segundos (o que também prova que o limite funciona). Para medir
-latência, passar `PROXY_SECRET=<PROXY_SHARED_SECRET da API>`: cada iteração leva um `X-Forwarded-For` diferente,
-como visitantes distintos atrás da web/Caddy. Em produção isto só é possível dentro da rede do servidor (o Caddy
+`PROXY_SECRET` (o `PROXY_SHARED_SECRET` da API) faz cada iteração levar um `X-Forwarded-For` diferente, como
+visitantes distintos atrás da web/Caddy. **Sem ele** todos os pedidos saem do mesmo IP e batem no limite global
+anónimo `THROTTLE_DEFAULT_LIMIT` (120/min por IP): ~80 % de 429 e o limiar de erros falha (o script avisa no
+arranque). Isso só prova que o limite funciona, não mede latência. Em produção isto só é possível dentro da rede do servidor (o Caddy
 substitui o cabeçalho); de fora, subir temporariamente `THROTTLE_DEFAULT_LIMIT`.
 
 Referência (27-09-2026, MacBook, API local com o seed, `PROXY_SECRET` definido): 1591 pedidos, 0 % de erros,
