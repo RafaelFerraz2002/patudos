@@ -235,14 +235,18 @@ p95 global 135 ms (alerta 89 ms, mapa 27 ms, cartaz 376 ms). O cartaz (pdfkit + 
    5xx (a resposta continua `{ statusCode, code, message }`, há um e2e que o garante). Não são enviados
    utilizadores, cabeçalhos, corpos, query strings nem parâmetros SQL.
 3. **Web**: variável do repositório `NEXT_PUBLIC_SENTRY_DSN` (entra na imagem no build, é usada pelo browser) e
-   `WEB_SENTRY_DSN` no `.env.prod` para o servidor (pode ser o mesmo DSN). Source maps: só com
+   `WEB_SENTRY_DSN` no `.env.prod` para o servidor (pode ser o mesmo DSN). O nome do ambiente no browser vem de
+   `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (build arg da imagem, por omissão `production`; em local, `apps/web/.env`);
+   no servidor, de `SENTRY_ENVIRONMENT`. Source maps: só com
    `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` e `SENTRY_PROJECT` no ambiente do `next build` (sem eles o upload é
    desligado; a imagem Docker não os recebe).
 4. **Mobile**: `EXPO_PUBLIC_SENTRY_DSN` em `apps/mobile/.env` (local) ou nas variáveis EAS do ambiente
    (`eas env:create --environment preview --name EXPO_PUBLIC_SENTRY_DSN --value …`). O SDK tem código nativo:
    **é preciso um build novo** (`pnpm --filter mobile android` ou `eas build`). Para symbolicar os erros de
    builds de release: segredo EAS `SENTRY_AUTH_TOKEN` + `SENTRY_ORG`/`SENTRY_PROJECT` e retirar
-   `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`.
+   `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`. O bundle JS só sai com os debug IDs que o Sentry precisa se o
+   `apps/mobile/metro.config.js` usar `getSentryExpoConfig` (de `@sentry/react-native/metro`) em vez do
+   `getDefaultConfig` do Expo — acrescentar quando se ligar o upload (ainda não está feito).
 5. Alertas no Sentry: “new issue” e “regression” por email; um alerta de volume (> 20 eventos/h) na API.
 
 ### Uptime
