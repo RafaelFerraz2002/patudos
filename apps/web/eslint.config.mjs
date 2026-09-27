@@ -9,5 +9,13 @@ export default defineConfig([
   prettier,
   // Absolute, so the pages-dir check also works when ESLint runs from the repo root (lint-staged).
   { settings: { next: { rootDir: import.meta.dirname } } },
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'build/**',
+    'next-env.d.ts',
+    'playwright-report/**',
+    'test-results/**',
+    'blob-report/**',
+  ]),
 ]);

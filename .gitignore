@@ -35,3 +35,8 @@ apps/api/dist-seed/
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Playwright
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/blob-report/
