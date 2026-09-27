@@ -190,15 +190,36 @@ poder repetir), `add-sighting` (Rui abre o alerta “Bolinhas” da Ana e envia 
 ```sh
 curl -Ls "https://get.maestro.mobile.dev" | bash      # instala em ~/.maestro/bin (precisa de Java 17+)
 pnpm --filter mobile dev                             # Metro em :8081 (sem CI=1)
-maestro test apps/mobile/.maestro                    # todos, pela ordem do config.yaml
+maestro test apps/mobile/.maestro                    # todos, pela ordem do config.yaml (emulador)
 maestro test apps/mobile/.maestro/login.yaml         # um só
-maestro test -e METRO_URL=http%3A%2F%2Flocalhost%3A8081 apps/mobile/.maestro   # telemóvel com adb reverse
+# telemóvel físico com adb reverse tcp:8081 tcp:8081: sem localização simulada, usa o GPS do telemóvel
+maestro test -e METRO_URL=http%3A%2F%2Flocalhost%3A8081 -e MOCK_LOCATION=false apps/mobile/.maestro
 ```
 
-Precisam de um dev build com os módulos nativos da Fase 3 e do Sentry instalado no emulador/telemóvel, da API
-com o seed e, para o `add-sighting`, de o dispositivo estar no Porto (ver CLAUDE.md sobre a localização no
-emulador). `maestro check-syntax <ficheiro>` valida um fluxo sem dispositivo. Não correm na CI (precisariam de um
-emulador com aceleração e de um build nativo por execução).
+Precisam de um dev build com os módulos nativos da Fase 3 e do Sentry instalado no emulador/telemóvel e da API
+com o seed. O que o `subflows/open-app.yaml` (entrada de todos os fluxos) faz (os parâmetros `METRO_URL` e
+`MOCK_LOCATION` não têm `env:` no fluxo, de propósito: um valor em `env:` ganha ao `-e`, e os valores por omissão
+aplicam-se dentro dos comandos):
+
+- **Localização simulada no Porto** (`setLocation`, com `MOCK_LOCATION=true` por omissão). A app só aceita uma
+  posição com menos de 5 min e, sem ela, espera até `LOCATION_TIMEOUT_MS` (15 s) por um fix novo, que um emulador
+  parado nunca dá. O `setLocation` do Maestro usa a consola do emulador e chegou à app (ao contrário do
+  `adb emu geo fix`, que o CLAUDE.md diz ser ignorado pelo fornecedor da Google). Os fluxos só precisam de estar
+  "no Porto", não de uma posição exata. **Num telemóvel físico o `setLocation` não funciona**: passar
+  `-e MOCK_LOCATION=false`; o `add-sighting` só encontra o alerta "Bolinhas" se o telemóvel estiver perto do Porto.
+- Fecha o menu de desenvolvimento que o dev client abre depois do `clearState`.
+- Fecha o toast de LogBox do `ContextNavigator` se aparecer. É um **passo defensivo, não exercitado**: o toast
+  partiu uma execução mas não voltou a aparecer nas seguintes, por isso o caminho tocar → "Dismiss" nunca correu.
+
+Nos ecrãs com mapa o scroll faz-se com `subflows/scroll-to-id.yaml` / `scroll-to-text.yaml`: o
+`scrollUntilVisible` arrasta a partir do meio do ecrã, em cima do `MapView`, e mexe no mapa em vez do formulário.
+
+O `add-sighting` e o `found-report` deixam dados no dev DB (um avistamento no alerta "Bolinhas" e um relato aberto
+do Rui, com a nota `Maestro <timestamp>`); os relatos fecham-se com `PATCH /v1/found-reports/:id
+{"status":"CLOSED"}`. No emulador Pixel 9 Pro XL (27/09/2026) a suite completa demorou ~9 min: login ~1 min,
+create-alert ~2 min, add-sighting ~2,5–3 min, found-report ~3 min. `maestro check-syntax <ficheiro>` valida um
+fluxo sem dispositivo. Não correm na CI (precisariam de um emulador com aceleração e de um build nativo por
+execução).
 
 ## 7. Testes de carga (`apps/api/load/public-smoke.js`)
 

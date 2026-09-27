@@ -1,16 +1,13 @@
 # "Vi este animal" on someone else's alert: Rui opens Ana's seeded "Bolinhas" alert (Porto)
 # from the nearby list and sends a sighting at his current position.
-# The emulator must be in Porto: setLocation below, or Extended Controls → Location
-# (41.1579, -8.6291) if the Google location provider ignores the mock (see CLAUDE.md).
+# The device must be in Porto: on the emulator subflows/open-app.yaml mocks it (MOCK_LOCATION);
+# on a phone run with -e MOCK_LOCATION=false, which needs the phone to actually be near Porto.
 # testIDs: tab-lost-found, alert-i-saw-it, location-use-mine, sighting-note, sighting-submit
 appId: pt.patudos.app
 name: Add a sighting to a nearby alert
 env:
   ALERT_ANIMAL: Bolinhas
 ---
-- setLocation:
-    latitude: 41.1579
-    longitude: -8.6291
 - runFlow: login.yaml
 - tapOn:
     id: tab-lost-found
@@ -19,23 +16,28 @@ env:
     direction: DOWN
     timeout: 20000
 - tapOn: ${ALERT_ANIMAL}
-- scrollUntilVisible:
-    element:
-      id: alert-i-saw-it
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: alert-i-saw-it
 - tapOn:
     id: alert-i-saw-it
 - tapOn:
     id: location-use-mine
+# The button shows a spinner (no label) while locating; the label comes back once the pin is set
+# or the app gives up (LOCATION_TIMEOUT_MS = 15 s in use-location.ts), hence 20 s here.
+- extendedWaitUntil:
+    visible: 'Usar a minha localização'
+    timeout: 20000
 - evalScript: ${output.note = 'Maestro ' + Date.now()}
 - tapOn:
     id: sighting-note
 - inputText: ${output.note}
 - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: sighting-submit
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: sighting-submit
 - tapOn:
     id: sighting-submit
 # Success goes back to the alert, whose sighting list now has the note.
@@ -43,6 +45,8 @@ env:
     visible:
       id: alert-i-saw-it
     timeout: 15000
-- scrollUntilVisible:
-    element: ${output.note}
-    direction: DOWN
+- runFlow:
+    file: subflows/scroll-to-text.yaml
+    env:
+      TEXT: ${output.note}
+- assertVisible: ${output.note}

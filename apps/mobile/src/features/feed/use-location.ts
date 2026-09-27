@@ -19,14 +19,40 @@ export type LocationStatus =
 /** Accept a fix from the last few minutes: the feeds only need ~100 m precision. */
 const LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000;
 
+/**
+ * How long to wait for a fresh fix. Without it `getCurrentPositionAsync` can wait forever (cold
+ * GPS indoors, an idle emulator) and "Usar a minha localização" spins with no way out.
+ */
+export const LOCATION_TIMEOUT_MS = 15_000;
+
+const TIMED_OUT = Symbol('timed-out');
+
+async function currentPositionOrTimeout(): Promise<Location.LocationObject | typeof TIMED_OUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMED_OUT), LOCATION_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readPosition(): Promise<LatLng | null> {
   try {
     const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS });
     if (last) return { lat: last.coords.latitude, lng: last.coords.longitude };
-    const current = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-    return { lat: current.coords.latitude, lng: current.coords.longitude };
+    const current = await currentPositionOrTimeout();
+    if (current !== TIMED_OUT) {
+      return { lat: current.coords.latitude, lng: current.coords.longitude };
+    }
+    // No fresh fix in time: an older last-known position beats nothing (~100 m precision is enough).
+    const stale = await Location.getLastKnownPositionAsync();
+    return stale ? { lat: stale.coords.latitude, lng: stale.coords.longitude } : null;
   } catch {
     return null;
   }

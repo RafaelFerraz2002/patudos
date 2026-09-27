@@ -1,0 +1,18 @@
+# Scrolls a form down until the element with text ${TEXT} is visible. Used instead of
+# scrollUntilVisible on screens with an embedded map: Maestro's scroll swipes from the middle of
+# the screen, which lands on the MapView and pans the map instead of the form. These swipes start
+# low on the screen (below the map on first render; the map moves up as the form scrolls).
+appId: pt.patudos.app
+---
+- repeat:
+    while:
+      notVisible:
+        text: ${TEXT}
+    times: 10
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 35%
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 1000

@@ -4,6 +4,12 @@ import { type ConfigContext, type ExpoConfig } from 'expo/config';
 // Secrets come from the environment (see .env.example); nothing here is committed.
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
 const easProjectId = process.env.EXPO_PROJECT_ID;
+// Without any key in the manifest the Maps SDK throws on every MapView ("API key not found"); a
+// placeholder keeps the app usable with blank map tiles (emulator, CI, builds without secrets).
+const mapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY || 'missing-google-maps-key';
+if (!process.env.GOOGLE_MAPS_ANDROID_API_KEY) {
+  console.warn('GOOGLE_MAPS_ANDROID_API_KEY not set — map tiles will be blank');
+}
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -28,7 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
-    config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? '' } },
+    config: { googleMaps: { apiKey: mapsKey } },
     ...(existsSync(googleServicesFile) ? { googleServicesFile } : {}),
   },
   web: { bundler: 'metro', output: 'static', favicon: './assets/images/favicon.png' },

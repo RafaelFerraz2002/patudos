@@ -72,7 +72,8 @@ O dono já tem as instruções para criar cada uma; aqui fica só onde vão.
 
 A restrição da chave do Maps precisa do SHA-1 do certificado que assina o build: para builds locais é o
 `debug.keystore` (`cd apps/mobile/android && ./gradlew signingReport` depois do primeiro build); para builds EAS
-é o que `eas credentials -p android` mostra. Juntar os dois na mesma chave.
+é o que `eas credentials -p android` mostra. Juntar os dois na mesma chave. Sem chave, o `app.config.ts` usa um
+marcador de posição e avisa na consola: o mapa aparece em branco em vez de a app rebentar.
 
 As variáveis `EXPO_PUBLIC_*` e as do `app.config.ts` só entram num build novo ou num Metro reiniciado
 (`EXPO_PUBLIC_API_URL`: reiniciar o Metro chega; chave do Maps, `google-services.json` e `EXPO_PROJECT_ID`:
@@ -145,6 +146,9 @@ Porto, em Lisboa e em Amarante; longe deles o “Perto de ti” fica vazio — c
 com um animal teu, um “encontrei”), ou usar uma app de localização simulada escolhida em **Opções de programador →
 Selecionar app de localização fictícia**. Para voltar a ver o pedido de permissão: **Definições → Aplicações →
 Patudos → Permissões → Localização → Perguntar sempre**.
+
+Os fluxos Maestro (`docs/operacoes.md` §6.3) simulam a localização com `setLocation`, que só funciona no emulador;
+no telemóvel correm com `-e MOCK_LOCATION=false` e usam o GPS (o `add-sighting` precisa de estar perto do Porto).
 
 ## 7. Notificações push
 
