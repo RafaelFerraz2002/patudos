@@ -87,7 +87,7 @@ pnpm install
 pnpm --filter mobile android      # expo run:android: compila e instala no dispositivo ligado
 ```
 
-Com o emulador e o telemóvel ligados, o Expo pergunta qual usar (`pnpm --filter mobile android -- --device`
+Com o emulador e o telemóvel ligados, o Expo pergunta qual usar (`pnpm --filter mobile android --device`
 mostra a lista). A primeira compilação demora vários minutos (JDK 17+ e Android SDK, como no emulador).
 **Depois da Fase 3 e do Sentry é obrigatório um build novo** — um dev build antigo não tem os módulos nativos
 (mapas, notificações, NetInfo, Sentry…) e fecha ao abrir esses ecrãs.
@@ -181,7 +181,7 @@ Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3
 - [ ] **Alerta em ≤ 30 s**: Perdidos → **Desapareceu o meu animal** → animal pré-escolhido, “agora”, posição
       atual → **Publicar alerta**; cronometrar desde o toque no separador.
 - [ ] **Trilho no mapa**: no alerta “Bolinhas” (com avistamentos), marcadores numerados por ordem (1 = mais
-      antigo) ligados por uma linha; “Abrir no Maps” abre o Google Maps.
+      antigo) ligados por uma linha; “Abrir no mapa” abre o Google Maps.
 - [ ] **Encontrei + correspondências imediatas**: **Encontrei um animal** → espécie/porte/cor/sexo/situação, uma
       foto da câmara → **Registar** → o ecrã do encontrado abre com os alertas parecidos (ou “Ainda não há
       alertas parecidos…”).

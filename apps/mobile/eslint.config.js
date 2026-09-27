@@ -14,7 +14,6 @@ module.exports = defineConfig([
     settings: {
       'import/resolver': {
         typescript: { project: path.join(__dirname, 'tsconfig.json') },
-        node: true,
       },
     },
   },

@@ -244,9 +244,7 @@ p95 global 135 ms (alerta 89 ms, mapa 27 ms, cartaz 376 ms). O cartaz (pdfkit + 
    (`eas env:create --environment preview --name EXPO_PUBLIC_SENTRY_DSN --value …`). O SDK tem código nativo:
    **é preciso um build novo** (`pnpm --filter mobile android` ou `eas build`). Para symbolicar os erros de
    builds de release: segredo EAS `SENTRY_AUTH_TOKEN` + `SENTRY_ORG`/`SENTRY_PROJECT` e retirar
-   `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`. O bundle JS só sai com os debug IDs que o Sentry precisa se o
-   `apps/mobile/metro.config.js` usar `getSentryExpoConfig` (de `@sentry/react-native/metro`) em vez do
-   `getDefaultConfig` do Expo — acrescentar quando se ligar o upload (ainda não está feito).
+   `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`. O bundle JS só sai com os debug IDs que o Sentry precisa se houver um `apps/mobile/metro.config.js` com `getSentryExpoConfig` (de `@sentry/react-native/metro`) — hoje não existe (o Expo usa a configuração por omissão); criá-lo quando se ligar o upload.
 5. Alertas no Sentry: “new issue” e “regression” por email; um alerta de volume (> 20 eventos/h) na API.
 
 ### Uptime
