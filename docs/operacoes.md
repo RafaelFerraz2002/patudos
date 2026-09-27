@@ -191,7 +191,8 @@ em `apps/web/playwright-report` (`pnpm --filter web exec playwright show-report`
 
 Fluxos dos caminhos de emergência: `login`, `create-alert` (cria com os valores por omissão e cancela no fim, para
 poder repetir), `add-sighting` (Rui abre o alerta “Bolinhas” da Ana e envia um avistamento) e `found-report`
-(espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”). Usam `testID`s
+(espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”); da Fase 4, `qr`
+(a Ana abre a **Coleira QR** do Bolinhas, vê o PNG e o URL e partilha o PDF; só validado com `check-syntax`). Usam `testID`s
 (listados no cabeçalho de cada fluxo), não textos, exceto o nome do animal do seed e o estado do alerta.
 
 ```sh

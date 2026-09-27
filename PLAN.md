@@ -270,7 +270,7 @@ WebSockets para chat, cache/CDN de imagens.
 38. **"Encontrei" anónimo sem idempotência** — ao contrário dos avistamentos/alertas com `Idempotency-Key`, o formulário anónimo do QR não tem `clientRequestId`: um duplo toque cria dois `QrScan`. Mitiga-se com o `PublicThrottle` (5/hora/IP) e o honeypot `website`, tal como os outros formulários públicos anónimos.
 39. **Página `/q/[token]`** — `noindex, nofollow` (é um URL privado partilhado por QR/chapa, não para motores de busca) e imagem OG em `force-dynamic` (nunca em cache), para um token regenerado deixar de resolver na pré-visualização de imediato.
 40. **Deep link da coleira** — o `appUrl` da página pública é sempre `patudos://q/<token>`; é o único sítio onde o token viaja fora do URL (o resto da resposta pública nunca serializa `qrToken`). A app abre `/q/[token]` a partir do link; autenticado mostra "Contactar dono" (decisão 36), anónimo só o formulário.
-41. **Chave do Google Maps em falta** — sem `GOOGLE_MAPS_ANDROID_API_KEY` o SDK de mapas do Android rebentava em todos os `MapView` ("API key not found"); `app.config.ts` usa um valor de reserva (`missing-google-maps-key`) e avisa na consola, para um build sem esse segredo (CI, emulador de terceiros) continuar utilizável, com o mapa em branco.
+41. **Chave do Google Maps em falta** (PR #4, testes Maestro no emulador) — sem `GOOGLE_MAPS_ANDROID_API_KEY` o SDK de mapas do Android rebentava em todos os `MapView` ("API key not found"); `app.config.ts` usa um valor de reserva (`missing-google-maps-key`) e avisa na consola, para um build sem esse segredo (CI, emulador de terceiros) continuar utilizável, com o mapa em branco.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
