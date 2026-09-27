@@ -1,0 +1,105 @@
+name: Deploy
+
+# Deploys a released version to the VPS (docs/operacoes.md). Skipped (green) until the repository
+# variable DEPLOY_ENABLED is set to 'true'.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag to deploy (e.g. 1.2.0, sha-abc1234 or latest)
+        required: true
+        default: latest
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+          else
+            # v1.2.3 → 1.2.3 (docker/metadata-action semver tags drop the "v")
+            tag="${GITHUB_REF_NAME#v}"
+          fi
+          echo "value=$tag" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The CI workflow builds and pushes the images for the same tag; wait for both (max 30 min).
+      - name: Wait for images
+        env:
+          TAG: ${{ steps.tag.outputs.value }}
+          PREFIX: ${{ steps.tag.outputs.prefix }}
+        run: |
+          for app in api web; do
+            image="$PREFIX/patudos-$app:$TAG"
+            for i in $(seq 1 60); do
+              if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+                echo "found $image"
+                continue 2
+              fi
+              echo "waiting for $image ($i/60)"
+              sleep 30
+            done
+            echo "::error::$image was not published in time"
+            exit 1
+          done
+
+      - name: Copy compose files
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: docker-compose.prod.yml,docker/Caddyfile,docker/backup,docker/postgres
+          target: ${{ secrets.DEPLOY_PATH }}
+
+      - name: Pull and restart
+        uses: appleboy/ssh-action@v1
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.value }}
+          IMAGE_PREFIX: ${{ steps.tag.outputs.prefix }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: IMAGE_TAG,IMAGE_PREFIX,DEPLOY_PATH
+          script: |
+            set -eu
+            cd "$DEPLOY_PATH"
+            export IMAGE_TAG IMAGE_PREFIX
+            docker compose -f docker-compose.prod.yml --env-file .env.prod pull --ignore-buildable
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build --remove-orphans
+            docker image prune -f
+
+      - name: Health check
+        env:
+          API_HOST: ${{ vars.API_HOST }}
+        run: curl -fsS --retry 12 --retry-delay 10 --retry-all-errors "https://$API_HOST/health"

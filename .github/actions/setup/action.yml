@@ -1,0 +1,19 @@
+name: Setup
+description: Node from .nvmrc, pnpm via corepack (version from package.json), cached install.
+runs:
+  using: composite
+  steps:
+    # corepack must run before setup-node so `cache: pnpm` can find the pnpm binary.
+    - name: Enable corepack
+      shell: bash
+      run: corepack enable
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - name: Enable corepack (Node from .nvmrc)
+      shell: bash
+      run: corepack enable && pnpm --version
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
