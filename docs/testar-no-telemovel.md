@@ -147,6 +147,9 @@ com um animal teu, um “encontrei”), ou usar uma app de localização simulad
 Selecionar app de localização fictícia**. Para voltar a ver o pedido de permissão: **Definições → Aplicações →
 Patudos → Permissões → Localização → Perguntar sempre**.
 
+Os fluxos Maestro (`docs/operacoes.md` §6.3) simulam a localização com `setLocation`, que só funciona no emulador;
+no telemóvel correm com `-e MOCK_LOCATION=false` e usam o GPS (o `add-sighting` precisa de estar perto do Porto).
+
 ## 7. Notificações push
 
 Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3), credencial FCM V1 na EAS

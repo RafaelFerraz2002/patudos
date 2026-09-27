@@ -37,10 +37,11 @@ env:
       ID: location-use-mine
 - tapOn:
     id: location-use-mine
-# The button shows a spinner (no label) while locating; the label comes back once the pin is set.
+# The button shows a spinner (no label) while locating; the label comes back once the pin is set
+# or the app gives up (LOCATION_TIMEOUT_MS = 15 s in use-location.ts), hence 20 s here.
 - extendedWaitUntil:
     visible: 'Usar a minha localização'
-    timeout: 15000
+    timeout: 20000
 - runFlow:
     file: subflows/scroll-to-id.yaml
     env:

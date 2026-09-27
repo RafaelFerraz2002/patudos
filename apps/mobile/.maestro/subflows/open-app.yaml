@@ -1,9 +1,12 @@
 # Starts the dev build signed out, with location granted, and points it at Metro.
-# METRO_URL must be URL-encoded (default: the Android emulator's view of the Mac's port 8081;
-# on a phone with `adb reverse tcp:8081 tcp:8081` use http%3A%2F%2Flocalhost%3A8081).
+# Optional parameters (pass with `maestro test -e NAME=value`). They have no `env:` defaults on
+# purpose: a flow's own env value wins over `-e`, so defaults are applied inline below.
+# - METRO_URL, URL-encoded. Default: the Android emulator's view of the Mac's port 8081
+#   (http%3A%2F%2F10.0.2.2%3A8081); on a phone with `adb reverse tcp:8081 tcp:8081` use
+#   http%3A%2F%2Flocalhost%3A8081.
+# - MOCK_LOCATION, default true. Set it to false on a physical device, where Maestro's
+#   setLocation does not work (it drives the emulator console); the phone's GPS is used instead.
 appId: pt.patudos.app
-env:
-  METRO_URL: http%3A%2F%2F10.0.2.2%3A8081
 ---
 - launchApp:
     appId: pt.patudos.app
@@ -11,15 +14,22 @@ env:
     permissions:
       location: allow
       notifications: deny
-# Mock a fresh fix in Porto (seed data): the app accepts a last-known position only if it is
-# < 5 min old and otherwise waits for a new fix, which an idle emulator never produces.
-- setLocation:
-    latitude: 41.1579
-    longitude: -8.6291
+# Emulator only: mock a fresh fix in Porto (seed data). The app accepts a last-known position only
+# if it is < 5 min old and otherwise waits (up to LOCATION_TIMEOUT_MS) for a new fix, which an idle
+# emulator never produces. setLocation goes through the emulator console, so unlike the
+# `adb emu geo fix` caveat in CLAUDE.md it reached the app (runs 4–5); the flows only need "in
+# Porto", not an exact position.
+- runFlow:
+    when:
+      true: ${typeof MOCK_LOCATION === 'undefined' || String(MOCK_LOCATION) !== 'false'}
+    commands:
+      - setLocation:
+          latitude: 41.1579
+          longitude: -8.6291
 # The dev launcher drops a deep link that arrives while it is still starting (it stays on its
 # "Development servers" list), so stop it and let the link cold-start the app.
 - stopApp: pt.patudos.app
-- openLink: exp+patudos://expo-development-client/?url=${METRO_URL}
+- openLink: "exp+patudos://expo-development-client/?url=${typeof METRO_URL === 'undefined' ? 'http%3A%2F%2F10.0.2.2%3A8081' : METRO_URL}"
 # First run of a dev build (clearState wipes the launcher prefs): the dev menu opens with an
 # onboarding "Continue" and then stays open over the tab bar until it is dismissed. Loop until
 # the tabs show up, dismissing either sheet whenever it is on screen (the bundle may take a while).
@@ -49,6 +59,9 @@ env:
 # Opening through the dev client's deep link sometimes raises the known (dev-only) LogBox
 # warning "Can't perform a React state update…" from ContextNavigator (see CLAUDE.md); its toast
 # sits on top of the tab bar and swallows the next tap. Give it a moment to appear, then dismiss.
+# Defensive step, not exercised yet: the toast broke suite run 1 but did not show up in runs 3–5,
+# so the tap → "Dismiss" path has never run. It is guarded by `when: visible` and is a no-op
+# otherwise.
 - extendedWaitUntil:
     visible: "Can't perform a React state update.*"
     timeout: 3000
