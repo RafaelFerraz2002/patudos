@@ -319,10 +319,11 @@ export class QrService {
       );
       return sighting.id;
     } catch (err) {
-      // Resolved in the meantime: the find is still stored (and notified) as a scan.
+      // Resolved or deleted in the meantime: the find is still stored (and notified) as a scan.
       if (
         err instanceof AppError &&
-        err.code === ALERT_ERROR_CODES.ALERT_NOT_ACTIVE
+        (err.code === ALERT_ERROR_CODES.ALERT_NOT_ACTIVE ||
+          err.code === ALERT_ERROR_CODES.ALERT_NOT_FOUND)
       )
         return null;
       throw err;
