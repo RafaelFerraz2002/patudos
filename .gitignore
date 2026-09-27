@@ -9,6 +9,9 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.prod.example
+# production settings on the server (docker-compose.prod.yml)
+.env.prod
 
 # Next.js
 .next/

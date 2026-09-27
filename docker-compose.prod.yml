@@ -1,0 +1,140 @@
+name: patudos-prod
+
+# Production stack for a single VPS (docs/operacoes.md). Every value comes from .env.prod
+# (copy .env.prod.example; never commit it):
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+# Optional services are behind profiles, chosen with COMPOSE_PROFILES in .env.prod:
+#   local-db   Postgres (PostGIS + pgvector) on this machine + nightly backups
+#   local-s3   MinIO on this machine (otherwise any S3-compatible provider)
+# Only Caddy publishes ports; the API, web, db and MinIO are reachable only inside the network.
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp' # HTTP/3
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.prod}
+      API_HOST: ${API_HOST:?set API_HOST in .env.prod}
+      WEB_HOST: ${WEB_HOST:?set WEB_HOST in .env.prod}
+      S3_HOST: ${S3_HOST:-}
+      # Added by Caddy to API requests (never sent to clients); see docker/Caddyfile.
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?set PROXY_SHARED_SECRET in .env.prod}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  api:
+    image: ${IMAGE_PREFIX:-ghcr.io/rafaelferraz2002}/patudos-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+      minio:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/rafaelferraz2002}/patudos-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      API_URL: http://api:3000
+      # Caddy overwrites X-Forwarded-For with the real client address, so the web can forward it.
+      IP_FORWARD_ENABLED: 'true'
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?set PROXY_SHARED_SECRET in .env.prod}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  db:
+    profiles: [local-db]
+    build: ./docker/postgres
+    image: patudos-postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-patudos}
+      # Required with local-db (Postgres refuses to start without it); `:-` so compose still
+      # parses when the profile is off and a managed database is used.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-patudos}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backup:
+    profiles: [local-db]
+    build: ./docker/backup
+    image: patudos-backup:16
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-patudos}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGDATABASE: ${POSTGRES_DB:-patudos}
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-eu-west-1}
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+  minio:
+    profiles: [local-s3]
+    # Same frozen build as docker-compose.yml (MinIO no longer publishes images).
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env.prod}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env.prod}
+      MINIO_DEFAULT_BUCKETS: ${S3_BUCKET_INCOMING:-incoming},${S3_BUCKET_PUBLIC:-public}:download
+    volumes:
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:
+  backups:
+  minio-data:
