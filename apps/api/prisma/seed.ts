@@ -19,6 +19,7 @@ import { MediaService } from '../src/media/media.service.js';
 import { AlertZoneService } from '../src/notifications/alert-zone.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { QrService } from '../src/qr/qr.service.js';
 import { BREEDS } from './data/breeds.js';
 import {
   SEED_ALERTS,
@@ -27,6 +28,7 @@ import {
   SEED_SIGHTINGS,
   SEED_ZONES,
 } from './data/seed-lost-found.js';
+import { SEED_QR_SCANS } from './data/seed-qr.js';
 import { SEED_FOLLOWS, SEED_POSTS } from './data/seed-social.js';
 import {
   SEED_PASSWORD,
@@ -156,6 +158,9 @@ async function main() {
     console.log(
       `seed: ${lostFound.zones} alert zones, ${lostFound.alerts} new alerts, ${lostFound.sightings} new sightings, ${lostFound.found} new found reports, ${lostFound.matches} matches, ${lostFound.conversations} conversations, ${lostFound.messages} new messages`,
     );
+
+    const qrScans = await seedQr();
+    console.log(`seed: ${qrScans} new QR scans`);
   } finally {
     await app.close();
   }
@@ -521,6 +526,54 @@ async function main() {
       conversations: conversationsCreated,
       messages: messagesCreated,
     };
+  }
+
+  /**
+   * Phase 4 seed: "Encontrei este animal" scans of Bolinhas's collar QR, sent through the
+   * same `QrService.found` the public controller calls — so each scan produces its HAVE_IT
+   * sighting and `QR_SCAN` notification via the real logic (see prisma/data/seed-qr.ts).
+   * `found()` itself has no idempotency (anonymous finds never do), so the natural key is
+   * checked here: animal + scanner-or-anonymous + message.
+   */
+  async function seedQr() {
+    const qr = app.get(QrService);
+    const users = await prisma.user.findMany({
+      select: { id: true, email: true },
+    });
+    const userId = (email: string) => {
+      const u = users.find((x) => x.email === email);
+      if (!u) throw new Error(`seed: unknown user ${email}`);
+      return u.id;
+    };
+
+    let created = 0;
+    for (const s of SEED_QR_SCANS) {
+      const animal = await prisma.animal.findFirst({
+        where: { ownerId: userId(s.ownerEmail), name: s.animalName },
+        select: { id: true, qrToken: true },
+      });
+      if (!animal) throw new Error(`seed: unknown animal ${s.animalName}`);
+      const scannerId = s.scannerEmail ? userId(s.scannerEmail) : null;
+
+      const exists = await prisma.qrScan.findFirst({
+        where: { animalId: animal.id, scannerId, message: s.message },
+        select: { id: true },
+      });
+      if (exists) continue;
+
+      await qr.found(
+        animal.qrToken,
+        {
+          message: s.message,
+          contactPhone: s.contactPhone ?? null,
+          location: s.location ?? null,
+        },
+        scannerId,
+        s.ip,
+      );
+      created++;
+    }
+    return created;
   }
 
   async function createPhotos(
