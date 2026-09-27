@@ -478,7 +478,7 @@ async function main() {
     // SIGHTING and MATCH notifications are already created by the services above via
     // afterResponse (fire-and-forget, no devices registered so no real push is attempted);
     // give them a moment, then only top up if that natural flow left Ana under 2.
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await settleAfterResponse();
     const anaId = userId('ana.silva@patudos.dev');
     let anaNotifications = await prisma.notification.count({
       where: { userId: anaId },
@@ -573,6 +573,9 @@ async function main() {
       );
       created++;
     }
+    // Each find schedules its QR_SCAN notification via afterResponse; let it land before
+    // main() closes the app (and the Prisma connection) under it.
+    if (created > 0) await settleAfterResponse();
     return created;
   }
 
@@ -592,6 +595,14 @@ async function main() {
     }
     return ids;
   }
+}
+
+/**
+ * afterResponse jobs (notifications, push, matching) run fire-and-forget on the next
+ * macrotask; outside NODE_ENV=test they aren't tracked, so give them a moment.
+ */
+function settleAfterResponse(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 500));
 }
 
 main().catch((err) => {
