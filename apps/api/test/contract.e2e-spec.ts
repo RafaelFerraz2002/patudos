@@ -223,12 +223,16 @@ function compare(
   }
   const zodKind = kindOf(zod.schema);
   const apiKind = kindOf(api.schema);
-  if (zodKind === 'unknown' || apiKind === 'unknown') return;
+  if (zodKind === 'unknown' && apiKind === 'unknown') return;
   if (zodKind !== apiKind) {
     issues.push(`${path}: type in zod=${zodKind}, in API=${apiKind}`);
     return;
   }
-  if (zod.schema.enum && api.schema.enum) {
+  if (!!zod.schema.enum !== !!api.schema.enum) {
+    issues.push(
+      `${path}: enum only in ${zod.schema.enum ? 'zod' : 'the API'} (${[...(zod.schema.enum ?? api.schema.enum ?? [])].join(',')})`,
+    );
+  } else if (zod.schema.enum && api.schema.enum) {
     const zodValues = [...zod.schema.enum].map(String).sort();
     const apiValues = [...api.schema.enum].map(String).sort();
     if (zodValues.join('|') !== apiValues.join('|')) {
@@ -240,12 +244,25 @@ function compare(
   if (zodKind === 'array') {
     if (zod.schema.items && api.schema.items) {
       compare(doc, `${path}[]`, zod.schema.items, api.schema.items, result);
+    } else if (zod.schema.items || api.schema.items) {
+      issues.push(
+        `${path}: array item type only declared in ${zod.schema.items ? 'zod' : 'the API'}`,
+      );
     }
     return;
   }
   if (zodKind !== 'object') return;
-  // Free-form records (e.g. notification payloads) have no fixed properties to compare.
-  if (!zod.schema.properties || !api.schema.properties) return;
+  // Free-form records (e.g. notification payloads: additionalProperties) have no fixed
+  // properties to compare. Any other object must declare its properties on both sides.
+  const isRecord = (s: Schema) =>
+    !s.properties && s.additionalProperties !== undefined;
+  if (!zod.schema.properties || !api.schema.properties) {
+    if (isRecord(zod.schema) && !api.schema.properties) return;
+    issues.push(
+      `${path}: object properties only declared in ${zod.schema.properties ? 'zod' : api.schema.properties ? 'the API' : 'neither side'}`,
+    );
+    return;
+  }
 
   const zodRequired = new Set(zod.schema.required ?? []);
   const apiRequired = new Set(api.schema.required ?? []);
@@ -334,6 +351,10 @@ describe('OpenAPI ↔ shared zod contract (e2e)', () => {
       extra: z.string(),
       description: z.string(),
       owner: alertSchema.shape.owner.extend({ nickname: z.string() }),
+      // One-sided shapes: no enum, a free-form record, an untyped array.
+      status: z.string(),
+      animal: z.record(z.string(), z.unknown()),
+      photos: z.array(z.unknown()),
     });
     const result: Result = { issues: [], compared: 0 };
     compare(
@@ -349,6 +370,9 @@ describe('OpenAPI ↔ shared zod contract (e2e)', () => {
         'shareUrl: declared by the API DTO but missing from the zod schema',
         'description: nullable in zod=false, in API=true',
         'owner.nickname: in zod (required) but missing from the API DTO',
+        'status: enum only in the API (ACTIVE,FOUND,CANCELLED)',
+        'animal: object properties only declared in the API',
+        'photos[]: type in zod=unknown, in API=object',
       ]),
     );
   });
