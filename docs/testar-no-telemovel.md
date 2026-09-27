@@ -38,10 +38,14 @@ O telemóvel não conhece o `localhost` do Mac. Duas opções:
 3. `.env` na raiz (o que o `docker compose` lê):
    ```sh
    S3_PUBLIC_ENDPOINT=http://192.168.1.50:9000
+   WEB_BASE_URL=http://192.168.1.50:3001
+   NEXT_PUBLIC_SITE_URL=http://192.168.1.50:3001
    ```
-   e recriar a API com o valor novo: `docker compose up -d` (só o contentor `api` é recriado). Sem isto as fotos
-   e os uploads apontam para `localhost` (que no telemóvel é o próprio telemóvel). O browser do Mac continua a ver
-   as fotos, porque o IP da rede também é o Mac.
+   e recriar a API e a web com os valores novos: `docker compose up -d --build api web` (o `--build` é preciso
+   porque o `NEXT_PUBLIC_SITE_URL` fica embutido na imagem da web). Sem isto as fotos e os uploads apontam para
+   `localhost` (que no telemóvel é o próprio telemóvel), e os QR da coleira, os PDF e os links de partilha
+   levam a `http://localhost:3001/q/…`, que o telemóvel não abre. O browser do Mac continua a ver tudo, porque o
+   IP da rede também é o Mac.
 4. **CORS não muda**: só se aplica a browsers (a web em `:3001`); a app não envia `Origin`.
 5. **Firewall do macOS** (Definições do Sistema → Rede → Firewall): se estiver ligada, permitir ligações de
    entrada ao Docker Desktop (`com.docker.backend`) e ao Node (Metro). Teste rápido no browser do telemóvel:
@@ -53,12 +57,14 @@ O telemóvel não conhece o `localhost` do Mac. Duas opções:
 ```sh
 adb reverse tcp:3000 tcp:3000   # API
 adb reverse tcp:9000 tcp:9000   # MinIO (fotos e uploads)
+adb reverse tcp:3001 tcp:3001   # web (páginas /q/<token> dos QR, links de partilha)
 adb reverse tcp:8081 tcp:8081   # Metro
 ```
 
-Com isto o `localhost` do telemóvel é o do Mac: `EXPO_PUBLIC_API_URL=http://localhost:3000` e
-`S3_PUBLIC_ENDPOINT=http://localhost:9000` (o valor por omissão). O `adb reverse` perde-se quando o cabo sai ou o
-`adb` reinicia — voltar a correr os três comandos.
+Com isto o `localhost` do telemóvel é o do Mac: `EXPO_PUBLIC_API_URL=http://localhost:3000`,
+`S3_PUBLIC_ENDPOINT=http://localhost:9000` e `WEB_BASE_URL`/`NEXT_PUBLIC_SITE_URL=http://localhost:3001` (os
+valores por omissão). O `adb reverse` perde-se quando o cabo sai ou o `adb` reinicia — voltar a correr os quatro
+comandos.
 
 ## 3. Chaves e configuração da app (uma vez)
 
@@ -205,6 +211,13 @@ Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3
       `patudos-mobile`.
 
 ## 9. Checklist da Fase 4 no telemóvel (coleira QR)
+
+Antes de começar: o QR, o PDF da chapa e o link partilhado usam `WEB_BASE_URL` (API) e a web usa
+`NEXT_PUBLIC_SITE_URL`; por omissão são `http://localhost:3001`, que a câmara do telemóvel não consegue abrir.
+Em Wi-Fi, pôr no `.env` da raiz `WEB_BASE_URL=http://<IP-do-Mac>:3001` e
+`NEXT_PUBLIC_SITE_URL=http://<IP-do-Mac>:3001` e correr `docker compose up -d --build api web` (secção 2.A);
+só por USB, manter `localhost` e correr `adb reverse tcp:3001 tcp:3001` (secção 2.B). Os QR gerados antes da
+mudança continuam a apontar para o endereço antigo — voltar a abrir **Coleira QR** para gerar o PNG/PDF novo.
 
 - [ ] **Chapa QR**: num animal teu, **Coleira QR** → aparece o PNG e o URL; **Partilhar/Imprimir chapa (PDF)** abre
       a folha de partilha do Android (como o cartaz da Fase 3).

@@ -60,6 +60,9 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
   servidor e nunca chega a nenhum cliente (um valor enviado por um cliente é substituído) — nunca o pôr na app
   móvel nem em variáveis `NEXT_PUBLIC_*`. A web recebe o IP do Caddy e reencaminha-o à API com o mesmo segredo.
 - A app móvel usa `EXPO_PUBLIC_API_URL=https://<API_HOST>`.
+- `WEB_BASE_URL=https://<WEB_HOST>` no `.env.prod` e a variável `NEXT_PUBLIC_SITE_URL` do GitHub com o mesmo
+  valor: são o endereço impresso nos QR das coleiras, nos cartazes e nos links de partilha — nunca `localhost`, e
+  as chapas já impressas continuam a apontar para o domínio antigo se ele mudar.
 - Base de dados: perfil `local-db` (imagem `docker/postgres`, PostGIS + pgvector) ou uma BD gerida (precisa das
   extensões `postgis` e `vector`; basta apontar `DATABASE_URL` e tirar `local-db` de `COMPOSE_PROFILES`).
 - Armazenamento: perfil `local-s3` (MinIO atrás do Caddy em `S3_HOST`) ou um fornecedor S3 externo.

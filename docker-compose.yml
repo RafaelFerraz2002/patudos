@@ -60,7 +60,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgresql://${POSTGRES_USER:-patudos}:${POSTGRES_PASSWORD:-patudos}@db:5432/patudos
       CORS_ORIGINS: http://localhost:3001
-      WEB_BASE_URL: http://localhost:3001
+      # Base of the QR codes, share links and poster URLs; must be reachable by the phone that scans
+      # them (real device: http://<lan-ip>:3001, or keep localhost with `adb reverse tcp:3001 tcp:3001`)
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3001}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-access-secret-change-me-please-0000}
       S3_ENDPOINT: http://minio:9000
       # Must be reachable by the phone/emulator (presigned uploads and photo URLs). Android emulator: http://10.0.2.2:9000
@@ -97,9 +99,12 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        # Inlined into the bundle at build time: changing it needs `docker compose up -d --build web`
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3001}
     environment:
       API_URL: http://api:3000
-      NEXT_PUBLIC_SITE_URL: http://localhost:3001
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3001}
       # Vouches for the visitor IP the web forwards to the API (same value as the api service)
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-dev-only-proxy-secret-change-me}
       PORT: 3000
