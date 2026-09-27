@@ -24,6 +24,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PublicModule } from './public/public.module.js';
+import { QrModule } from './qr/qr.module.js';
 import { BlocksModule } from './social/blocks.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -84,6 +85,7 @@ import { UsersModule } from './users/users.module.js';
     ChatModule,
     MapModule,
     PublicModule,
+    QrModule,
     ModerationModule,
     HealthModule,
   ],

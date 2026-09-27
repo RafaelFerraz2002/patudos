@@ -74,6 +74,10 @@ export const qrInfoSchema = z.object({
   token: z.string(),
   /** Public web URL encoded in the QR (`<WEB_URL>/q/<token>`). */
   url: z.string(),
+  /**
+   * API paths relative to the API base URL (`/v1/animals/<id>/qr.png`, `…/qr.pdf`), not
+   * absolute URLs: clients prefix their API base URL and send the bearer token.
+   */
   pngUrl: z.string(),
   pdfUrl: z.string(),
   scansCount: z.number().int(),

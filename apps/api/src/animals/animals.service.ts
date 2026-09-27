@@ -32,7 +32,8 @@ const ID_ATTEMPTS = 2;
 
 @Injectable()
 export class AnimalsService {
-  private readonly include: ReturnType<typeof animalInclude>;
+  /** Include every animal read uses (also for modules that read animals themselves, e.g. qr). */
+  readonly include: ReturnType<typeof animalInclude>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -165,6 +166,11 @@ export class AnimalsService {
   async remove(ownerId: string, id: string): Promise<void> {
     await this.findOrThrow({ id, ownerId }, { id: true });
     await this.prisma.animal.delete({ where: { id } });
+  }
+
+  /** The caller's animal; anyone else's (or an unknown id) is 404 ANIMAL_NOT_FOUND. */
+  findOwnedOrThrow(id: string, ownerId: string): Promise<AnimalRow> {
+    return this.findOrThrow({ id, ownerId });
   }
 
   // ---------- helpers ----------

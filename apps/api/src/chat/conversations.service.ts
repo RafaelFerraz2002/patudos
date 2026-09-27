@@ -51,7 +51,7 @@ export interface ConversationAccess {
   otherUserId: string | null;
 }
 
-/** Conversation photos: the first READY photo of the alert / found report. */
+/** Conversation photos: the first READY photo of the alert / found report / animal. */
 const contextPhotos = {
   include: { photo: true },
   orderBy: { position: 'asc' },
@@ -227,8 +227,23 @@ export class ConversationsService {
         );
         return alert.ownerId;
       }
-      // Phase 4 Task 2 resolves the animal owner; until then no QR context exists.
-      if (dto.contextType === 'QR_SCAN') throw contextNotFound();
+      if (dto.contextType === 'QR_SCAN') {
+        // contextId = the animal whose collar QR was read; any signed-in user who found it
+        // may talk to its owner, unless one of them blocked the other.
+        const animal = isUUID(dto.contextId)
+          ? await this.prisma.animal.findUnique({
+              where: { id: dto.contextId },
+              select: { ownerId: true },
+            })
+          : null;
+        if (!animal) throw contextNotFound();
+        if (
+          animal.ownerId !== callerId &&
+          (await this.blocks.isBlockedEitherWay(animal.ownerId, callerId))
+        )
+          throw contextNotFound();
+        return animal.ownerId;
+      }
       const report = await this.found.get(dto.contextId, callerId);
       return report.reporter.id;
     } catch (err) {
@@ -262,7 +277,8 @@ export class ConversationsService {
       rows.filter((r) => r.contextType === type).map((r) => r.contextId);
     const alertIds = idsOf('ALERT');
     const foundIds = idsOf('FOUND_REPORT');
-    const [alerts, reports] = await Promise.all([
+    const animalIds = idsOf('QR_SCAN');
+    const [alerts, reports, animals] = await Promise.all([
       alertIds.length
         ? this.prisma.lostAlert.findMany({
             where: { id: { in: alertIds } },
@@ -279,6 +295,12 @@ export class ConversationsService {
             select: { id: true, species: true, photos: contextPhotos },
           })
         : [],
+      animalIds.length
+        ? this.prisma.animal.findMany({
+            where: { id: { in: animalIds } },
+            select: { id: true, name: true, photos: contextPhotos },
+          })
+        : [],
     ]);
     const thumb = (photos: { photo: Parameters<typeof toPhotoDto>[0] }[]) => {
       for (const p of photos) {
@@ -292,6 +314,8 @@ export class ConversationsService {
       map.set(a.id, { title: a.animal.name, thumb: thumb(a.photos) });
     for (const r of reports)
       map.set(r.id, { title: r.species, thumb: thumb(r.photos) });
+    for (const a of animals)
+      map.set(a.id, { title: a.name, thumb: thumb(a.photos) });
     return map;
   }
 }

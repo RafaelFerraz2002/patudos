@@ -309,7 +309,7 @@ export async function createTestFoundReport(
 export async function createTestConversation(
   app: INestApplication,
   auth: { Authorization: string },
-  contextType: 'ALERT' | 'FOUND_REPORT',
+  contextType: 'ALERT' | 'FOUND_REPORT' | 'QR_SCAN',
   contextId: string,
 ): Promise<Conversation> {
   const res = await request(app.getHttpServer())
@@ -389,5 +389,23 @@ export async function createPublicSighting(
       ...overrides,
     })
     .expect(201);
+  return (res.body as { id: string }).id;
+}
+
+// ---------- collar QR ----------
+
+/**
+ * "Encontrei este animal" through the public QR endpoint (201), anonymous unless `auth` is
+ * given. Returns the new scan id.
+ */
+export async function createTestQrScan(
+  app: INestApplication,
+  token: string,
+  body: Record<string, unknown> = {},
+  auth?: { Authorization: string },
+): Promise<string> {
+  const req = request(app.getHttpServer()).post(`/v1/public/qr/${token}/found`);
+  if (auth) req.set(auth);
+  const res = await req.send(body).expect(201);
   return (res.body as { id: string }).id;
 }
