@@ -1,5 +1,5 @@
 import { loginBodySchema } from '@patudos/shared';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, type TextInput, View } from 'react-native';
@@ -18,6 +18,8 @@ import { spacing } from '@/theme';
 export default function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  // Set by screens that send the user here and want them back afterwards (e.g. the QR page).
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const form = useFormState({ email: '', password: '' });
   const login = useLogin();
   const passwordRef = useRef<TextInput>(null);
@@ -30,7 +32,7 @@ export default function LoginScreen() {
     });
     if (result.errors) return form.setErrors(result.errors);
     login.mutate(result.data, {
-      onSuccess: () => goToProfile(router),
+      onSuccess: () => goToProfile(router, redirect),
       onError: (err) => {
         const field = fieldForError(err);
         if (field) form.setFieldError(field, errorMessageKey(err));
@@ -90,7 +92,9 @@ export default function LoginScreen() {
           <TextLink
             prefix={t('auth.login.noAccount')}
             label={t('auth.login.register')}
-            onPress={() => router.push('/register')}
+            onPress={() =>
+              router.push(redirect ? { pathname: '/register', params: { redirect } } : '/register')
+            }
           />
         </View>
       </FormScreen>

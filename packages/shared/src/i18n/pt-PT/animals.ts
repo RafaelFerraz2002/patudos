@@ -217,7 +217,9 @@ export const qr = {
     removeLocation: 'Não enviar localização',
     locationHint: 'Toca no mapa ou arrasta o marcador para o local onde está o animal.',
     contactOwner: 'Falar com o dono',
-    signInToChat: 'Inicia sessão para poderes falar com o dono pela app.',
+    signInToChat: 'Inicia sessão antes de enviar para poderes falar com o dono pela app.',
+    phoneNextTime:
+      'Sem sessão iniciada nem telefone, o dono não te consegue responder. Da próxima vez, deixa o teu número.',
     shareText: 'Ajuda {{name}} a voltar para casa: {{url}}',
   },
 } as const;

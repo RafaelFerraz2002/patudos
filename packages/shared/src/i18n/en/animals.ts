@@ -217,7 +217,9 @@ export const qr: DeepStringify<typeof ptQr> = {
     removeLocation: "Don't send a location",
     locationHint: 'Tap the map or drag the pin to where the pet is.',
     contactOwner: 'Talk to the owner',
-    signInToChat: 'Sign in to talk to the owner in the app.',
+    signInToChat: 'Sign in before sending so you can talk to the owner in the app.',
+    phoneNextTime:
+      "Without signing in or a phone number, the owner can't reply to you. Next time, leave your number.",
     shareText: 'Help {{name}} get back home: {{url}}',
   },
 };

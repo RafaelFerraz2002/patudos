@@ -105,7 +105,23 @@ describe('QrFoundForm', () => {
     });
   });
 
-  it('anonymous: sends the find without a token and invites to sign in to chat', async () => {
+  it('anonymous: invites to sign in before sending and comes back to the QR page', async () => {
+    useSession.setState({ status: 'signedOut', tokens: null, user: null });
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+
+    expect(
+      screen.getByText('Inicia sessão antes de enviar para poderes falar com o dono pela app.'),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('qr-found-sign-in'));
+    });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(auth)/login',
+      params: { redirect: '/q/tk1' },
+    });
+  });
+
+  it('anonymous: sends the find without a token and shows only the thanks', async () => {
     useSession.setState({ status: 'signedOut', tokens: null, user: null });
     await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
 
@@ -118,9 +134,23 @@ describe('QrFoundForm', () => {
       schema: expect.anything(),
     });
     expect(authedFetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText('Inicia sessão para poderes falar com o dono pela app.')).toBeTruthy();
+    expect(screen.getByText('Obrigado! O dono de Bolinhas já foi avisado.')).toBeTruthy();
+    // No dead-end sign-in prompt after the fact, and no hint since a phone was left.
+    expect(screen.queryByTestId('qr-found-sign-in')).toBeNull();
+    expect(screen.queryByText(/Da próxima vez/)).toBeNull();
     expect(screen.queryByTestId('qr-contact-owner')).toBeNull();
     expect(startChat).not.toHaveBeenCalled();
+  });
+
+  it('anonymous without a phone: suggests leaving a number next time', async () => {
+    useSession.setState({ status: 'signedOut', tokens: null, user: null });
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+
+    await sendFind('Está comigo');
+
+    expect(screen.getByText('Obrigado! O dono de Bolinhas já foi avisado.')).toBeTruthy();
+    expect(screen.getByText(/Da próxima vez, deixa o teu número/)).toBeTruthy();
+    expect(screen.queryByTestId('qr-found-sign-in')).toBeNull();
   });
 
   it('rejects an invalid phone before sending', async () => {

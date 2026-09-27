@@ -24,7 +24,8 @@ interface Props {
 /**
  * "Encontrei este animal" from the app: message, optional phone and optional location (the map
  * only mounts when asked for). Signed in, the find records the scanner and "Falar com o dono"
- * opens a chat on the scan; anonymous users are invited to sign in to chat.
+ * opens a chat on the scan. Signed out, the user is invited to sign in *before* sending (and is
+ * brought back here afterwards), since an anonymous find can never become a chat.
  */
 export function QrFoundForm({ token, animalName }: Props) {
   const { t } = useTranslation();
@@ -40,7 +41,8 @@ export function QrFoundForm({ token, animalName }: Props) {
   const [withLocation, setWithLocation] = useState(false);
   const [location, setLocation] = useState<LatLng | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [scanId, setScanId] = useState<string | null>(null);
+  // The sent find: who sent it matters (a later sign-in can't turn an anonymous scan into a chat).
+  const [sent, setSent] = useState<{ id: string; signedIn: boolean; phone: boolean } | null>(null);
 
   const describe = (err: unknown) => {
     const generic = t('errors.INTERNAL_ERROR');
@@ -63,35 +65,29 @@ export function QrFoundForm({ token, animalName }: Props) {
         location: withLocation ? location : null,
       },
       {
-        onSuccess: ({ id }) => setScanId(id),
+        onSuccess: ({ id }) => setSent({ id, signedIn, phone: !!trimmedPhone }),
         onError: (err) => setError(describe(err)),
       },
     );
   };
 
-  if (scanId) {
+  if (sent) {
     return (
       <View style={styles.form}>
         <Notice kind="success" text={t('qr.found.thanks', { name: animalName })} />
-        {signedIn ? (
+        {sent.signedIn ? (
           <>
             {contact.isError ? <Notice kind="error" text={describe(contact.error)} /> : null}
             <Button
               testID="qr-contact-owner"
               label={t('qr.found.contactOwner')}
-              onPress={() => contact.mutate(scanId)}
+              onPress={() => contact.mutate(sent.id)}
               loading={contact.isPending}
             />
           </>
-        ) : (
-          <>
-            <Notice kind="info" text={t('qr.found.signInToChat')} />
-            <Button
-              label={t('auth.profile.signIn')}
-              variant="secondary"
-              onPress={() => router.push('/(auth)/login')}
-            />
-          </>
+        ) : sent.phone ? null : (
+          // An anonymous scan can't become a chat later; the phone is the only way back.
+          <Notice kind="info" text={t('qr.found.phoneNextTime')} />
         )}
       </View>
     );
@@ -112,6 +108,21 @@ export function QrFoundForm({ token, animalName }: Props) {
       <Text style={[styles.body, { color: colors.muted }]}>
         {t('qr.found.body', { name: animalName })}
       </Text>
+      {signedIn ? null : (
+        // Sign in *before* sending: only a signed-in find can become a chat with the owner.
+        <View style={styles.signIn}>
+          <Notice kind="info" text={t('qr.found.signInToChat')} />
+          <Button
+            testID="qr-found-sign-in"
+            label={t('auth.profile.signIn')}
+            variant="secondary"
+            onPress={() =>
+              router.push({ pathname: '/(auth)/login', params: { redirect: `/q/${token}` } })
+            }
+            disabled={busy}
+          />
+        </View>
+      )}
       <TextArea
         testID="qr-found-message"
         label={t('qr.found.message')}
@@ -215,4 +226,5 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 21 },
   label: { fontSize: 15, fontWeight: '600' },
   location: { gap: spacing.sm },
+  signIn: { gap: spacing.sm },
 });
