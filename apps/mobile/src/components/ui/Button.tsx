@@ -9,6 +9,8 @@ interface Props {
   loading?: boolean;
   accessibilityHint?: string;
   style?: ViewStyle;
+  /** E2E selector (Maestro flows in .maestro/). */
+  testID?: string;
 }
 
 export function Button({
@@ -19,12 +21,14 @@ export function Button({
   loading,
   accessibilityHint,
   style,
+  testID,
 }: Props) {
   const { colors } = useTheme();
   const isPrimary = variant === 'primary';
   const inactive = disabled || loading;
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}

@@ -30,7 +30,10 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CursorQueryDto } from '../../common/pagination/cursor.js';
+import {
+  CursorPageDto,
+  CursorQueryDto,
+} from '../../common/pagination/cursor.js';
 import { PhotoDto, PhotoVariantDto } from '../../media/photo.mapper.js';
 import { PublicUserDto } from '../../users/dto/user.dto.js';
 
@@ -86,6 +89,14 @@ export const whenPresent = () =>
   ValidateIf((_, v: unknown) => v !== undefined && v !== null);
 /** Runs the validators unless the key is absent; null is validated (and rejected). */
 export const whenDefined = () => ValidateIf((_, v: unknown) => v !== undefined);
+
+export class PostPageDto extends CursorPageDto<PostDto> {
+  @ApiProperty({ type: [PostDto] }) declare items: PostDto[];
+}
+
+export class CommentPageDto extends CursorPageDto<CommentDto> {
+  @ApiProperty({ type: [CommentDto] }) declare items: CommentDto[];
+}
 
 export class LatLngDto {
   @ApiProperty({ example: 41.1579, minimum: -90, maximum: 90 })

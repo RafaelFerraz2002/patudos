@@ -4,6 +4,7 @@ import {
   type ExceptionFilter,
   Logger,
 } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { type Response } from 'express';
 import { toApiError } from '../errors/to-api-error.js';
 
@@ -16,6 +17,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body = toApiError(exception);
 
     if (body.statusCode >= 500) {
+      // Only unexpected failures go to Sentry (a no-op when SENTRY_DSN is unset); 4xx are client errors.
+      Sentry.captureException(exception);
       this.logger.error(
         exception instanceof Error
           ? (exception.stack ?? exception.message)

@@ -1,6 +1,10 @@
 import { type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  type OpenAPIObject,
+  SwaggerModule,
+} from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { type Env } from './config/env.js';
@@ -18,7 +22,14 @@ export function configureApp(app: INestApplication) {
   app.setGlobalPrefix('v1', { exclude: ['health'] });
   app.enableShutdownHooks();
 
-  const document = SwaggerModule.createDocument(
+  SwaggerModule.setup('docs', app, createOpenApiDocument(app));
+
+  return app;
+}
+
+/** The OpenAPI document served at /docs; also used by the contract test against the shared zod schemas. */
+export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
+  return SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
       .setTitle('Patudos API')
@@ -29,7 +40,4 @@ export function configureApp(app: INestApplication) {
       .addBearerAuth()
       .build(),
   );
-  SwaggerModule.setup('docs', app, document);
-
-  return app;
 }

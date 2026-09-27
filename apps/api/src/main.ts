@@ -1,3 +1,5 @@
+// Must stay the first import: Sentry has to initialise before Nest and its dependencies load.
+import './instrument.js';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';

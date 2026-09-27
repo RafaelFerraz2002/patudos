@@ -16,6 +16,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { CursorPageDto } from '../../common/pagination/cursor.js';
 import { PhotoDto } from '../../media/photo.mapper.js';
 
 export class PublicUserDto implements PublicUser {
@@ -34,6 +35,10 @@ export class PrivateUserDto extends PublicUserDto implements PrivateUser {
 
 const trim = () =>
   Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+
+export class PublicUserPageDto extends CursorPageDto<PublicUserDto> {
+  @ApiProperty({ type: [PublicUserDto] }) declare items: PublicUserDto[];
+}
 
 export class UpdateMeDto {
   @ApiPropertyOptional({ example: 'Ana Silva' })

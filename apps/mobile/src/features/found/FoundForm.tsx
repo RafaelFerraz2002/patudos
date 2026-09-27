@@ -116,6 +116,7 @@ export function FoundForm() {
           {SPECIES.map((species) => (
             <Chip
               key={species}
+              testID={`found-species-${species}`}
               label={t(`animals.species.${species}`)}
               selected={values.species === species}
               onPress={() => set('species', species)}
@@ -130,6 +131,7 @@ export function FoundForm() {
           {SIZE.map((size) => (
             <Chip
               key={size}
+              testID={`found-size-${size}`}
               label={t(`animals.size.${size}`)}
               selected={values.size === size}
               onPress={() => set('size', size)}
@@ -144,6 +146,7 @@ export function FoundForm() {
           {COLORS.map((color) => (
             <Chip
               key={color}
+              testID={`found-color-${color}`}
               label={t(`animals.colors.${color}`)}
               selected={values.colors.includes(color)}
               onPress={() => toggleColor(color)}
@@ -158,6 +161,7 @@ export function FoundForm() {
           {SEX.map((sex) => (
             <Chip
               key={sex}
+              testID={`found-sex-${sex}`}
               label={t(`animals.sex.${sex}`)}
               selected={values.sex === sex}
               onPress={() => set('sex', sex)}
@@ -178,6 +182,7 @@ export function FoundForm() {
             if (!locked) set('custody', custody);
           }}
           accessibilityLabel={t('found.form.custody')}
+          testID="found-custody"
         />
       </Section>
 
@@ -275,6 +280,7 @@ export function FoundForm() {
       />
 
       <TextArea
+        testID="found-note"
         label={t('found.form.note')}
         value={values.note}
         onChangeText={(text) => set('note', text)}
@@ -296,6 +302,7 @@ export function FoundForm() {
         </>
       ) : (
         <Button
+          testID="found-submit"
           label={submitting ? t('found.form.submitting') : t('found.form.submit')}
           onPress={submit}
           loading={submitting}

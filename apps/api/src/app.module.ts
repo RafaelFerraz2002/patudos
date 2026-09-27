@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
 import { AlertsModule } from './alerts/alerts.module.js';
 import { AnimalsModule } from './animals/animals.module.js';
@@ -29,6 +30,8 @@ import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
+    // No-op without SENTRY_DSN (src/instrument.ts); errors are reported by AllExceptionsFilter.
+    SentryModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,

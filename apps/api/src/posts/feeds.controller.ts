@@ -6,8 +6,8 @@ import {
   OptionalUser,
   Public,
 } from '../common/auth/index.js';
-import { CursorPageDto, CursorQueryDto } from '../common/pagination/cursor.js';
-import { NearbyFeedQueryDto, PostDto } from './dto/post.dto.js';
+import { CursorQueryDto } from '../common/pagination/cursor.js';
+import { NearbyFeedQueryDto, PostPageDto } from './dto/post.dto.js';
 import { FeedsService } from './feeds.service.js';
 
 @ApiTags('posts')
@@ -18,7 +18,7 @@ export class FeedsController {
 
   @Get('following')
   @ApiOkResponse({
-    type: CursorPageDto<PostDto>,
+    type: PostPageDto,
     description: 'Posts of animals you follow plus your own, newest first',
   })
   following(@CurrentUser() user: AuthUser, @Query() query: CursorQueryDto) {
@@ -28,7 +28,7 @@ export class FeedsController {
   @Get('nearby')
   @Public()
   @ApiOkResponse({
-    type: CursorPageDto<PostDto>,
+    type: PostPageDto,
     description:
       'Public posts within radiusKm of (lat, lng), newest first, with distanceKm',
   })

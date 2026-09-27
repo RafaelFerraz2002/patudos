@@ -1,0 +1,214 @@
+# Testar no telemóvel (Samsung Galaxy S24)
+
+Como correr o dev build do Patudos num Galaxy S24 (One UI 6/7) ligado ao Mac, com a API e o MinIO do
+`docker compose` do Mac. Para o emulador ver o CLAUDE.md; para CI, deploy e observabilidade ver
+[operacoes.md](operacoes.md).
+
+## 1. Depuração USB no S24
+
+1. **Definições → Acerca do telemóvel → Informações de software** → tocar 7 vezes em **Número de compilação**
+   (pede o PIN). Aparece **Definições → Opções de programador**.
+2. Em **Opções de programador**: ligar **Depuração USB**. (Opcional: **Permanecer ativo** para o ecrã não
+   apagar durante os testes.)
+3. **Definições → Segurança e privacidade → Bloqueador automático** (Auto Blocker, One UI 6+): desligar, ou pelo
+   menos a opção que bloqueia comandos por cabo USB — senão o `adb install` falha sem explicação.
+4. Ligar o cabo USB-C ao Mac. No telemóvel aparece **Permitir depuração USB?** com a impressão digital RSA do
+   Mac: marcar **Permitir sempre a partir deste computador** → **Permitir**.
+5. No Mac:
+   ```sh
+   adb devices
+   # R5CX1234ABC    device        ← pronto
+   # R5CX1234ABC    unauthorized  ← aceitar o pedido no telemóvel (desligar e voltar a ligar o cabo se não aparecer)
+   ```
+   Com o emulador também aberto aparecem os dois; fechar o emulador evita escolher o dispositivo em cada comando
+   (ou usar `adb -s <série> …`).
+
+## 2. Rede: o telemóvel tem de chegar à API e ao MinIO do Mac
+
+O telemóvel não conhece o `localhost` do Mac. Duas opções:
+
+### A. Wi-Fi (o Mac e o telemóvel na mesma rede)
+
+1. IP do Mac na rede local: `ipconfig getifaddr en0` (Wi-Fi; `en1` em alguns Macs, ou **Definições do
+   Sistema → Rede → Wi-Fi → Detalhes**). Exemplo: `192.168.1.50`.
+2. `apps/mobile/.env`:
+   ```sh
+   EXPO_PUBLIC_API_URL=http://192.168.1.50:3000
+   ```
+3. `.env` na raiz (o que o `docker compose` lê):
+   ```sh
+   S3_PUBLIC_ENDPOINT=http://192.168.1.50:9000
+   ```
+   e recriar a API com o valor novo: `docker compose up -d` (só o contentor `api` é recriado). Sem isto as fotos
+   e os uploads apontam para `localhost` (que no telemóvel é o próprio telemóvel). O browser do Mac continua a ver
+   as fotos, porque o IP da rede também é o Mac.
+4. **CORS não muda**: só se aplica a browsers (a web em `:3001`); a app não envia `Origin`.
+5. **Firewall do macOS** (Definições do Sistema → Rede → Firewall): se estiver ligada, permitir ligações de
+   entrada ao Docker Desktop (`com.docker.backend`) e ao Node (Metro). Teste rápido no browser do telemóvel:
+   `http://192.168.1.50:3000/health` deve mostrar `{"status":"ok",…}`.
+6. Redes de hotel/empresa com isolamento de clientes bloqueiam isto — usar a opção B.
+
+### B. Só USB (sem depender do Wi-Fi)
+
+```sh
+adb reverse tcp:3000 tcp:3000   # API
+adb reverse tcp:9000 tcp:9000   # MinIO (fotos e uploads)
+adb reverse tcp:8081 tcp:8081   # Metro
+```
+
+Com isto o `localhost` do telemóvel é o do Mac: `EXPO_PUBLIC_API_URL=http://localhost:3000` e
+`S3_PUBLIC_ENDPOINT=http://localhost:9000` (o valor por omissão). O `adb reverse` perde-se quando o cabo sai ou o
+`adb` reinicia — voltar a correr os três comandos.
+
+## 3. Chaves e configuração da app (uma vez)
+
+O dono já tem as instruções para criar cada uma; aqui fica só onde vão.
+
+| O quê                           | Onde                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| Chave Google Maps (Android)     | `apps/mobile/.env` → `GOOGLE_MAPS_ANDROID_API_KEY=…` (restrita a `pt.patudos.app` + SHA-1) |
+| `google-services.json` (FCM)    | `apps/mobile/google-services.json` (fora do git), ou `GOOGLE_SERVICES_JSON=<caminho>`      |
+| Projeto EAS (`EXPO_PROJECT_ID`) | `apps/mobile/.env` → `EXPO_PROJECT_ID=…` (secção 5)                                        |
+
+A restrição da chave do Maps precisa do SHA-1 do certificado que assina o build: para builds locais é o
+`debug.keystore` (`cd apps/mobile/android && ./gradlew signingReport` depois do primeiro build); para builds EAS
+é o que `eas credentials -p android` mostra. Juntar os dois na mesma chave.
+
+As variáveis `EXPO_PUBLIC_*` e as do `app.config.ts` só entram num build novo ou num Metro reiniciado
+(`EXPO_PUBLIC_API_URL`: reiniciar o Metro chega; chave do Maps, `google-services.json` e `EXPO_PROJECT_ID`:
+build nativo novo).
+
+## 4. Dev build no telemóvel
+
+### Opção 1 — compilar no Mac (mais rápido depois da primeira vez)
+
+```sh
+pnpm install
+pnpm --filter mobile android      # expo run:android: compila e instala no dispositivo ligado
+```
+
+Com o emulador e o telemóvel ligados, o Expo pergunta qual usar (`pnpm --filter mobile android --device`
+mostra a lista). A primeira compilação demora vários minutos (JDK 17+ e Android SDK, como no emulador).
+**Depois da Fase 3 e do Sentry é obrigatório um build novo** — um dev build antigo não tem os módulos nativos
+(mapas, notificações, NetInfo, Sentry…) e fecha ao abrir esses ecrãs.
+
+### Opção 2 — build na cloud com EAS (sem Android SDK no Mac)
+
+Perfis em `apps/mobile/eas.json`: `development` (dev client, APK interno), `preview` (APK interno, sem dev
+client, `EXPO_PUBLIC_API_URL` do ambiente EAS `preview`) e `production` (app bundle para a Play Store; a versão
+é gerida pela EAS, `appVersionSource: remote`).
+
+```sh
+cd apps/mobile
+npx eas-cli@latest login                 # conta Expo
+npx eas-cli@latest init                  # cria o projeto; mostra o projectId
+```
+
+O `app.config.ts` é dinâmico, por isso o `eas init` não o consegue escrever: copiar o `projectId` para
+`apps/mobile/.env` (`EXPO_PROJECT_ID=…`) e criar a mesma variável nos ambientes EAS:
+
+```sh
+npx eas-cli@latest env:create --name EXPO_PROJECT_ID --value <projectId> --environment development --environment preview --environment production --visibility plaintext
+npx eas-cli@latest env:create --name GOOGLE_MAPS_ANDROID_API_KEY --value <chave> --environment development --environment preview --environment production --visibility sensitive
+npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment development --environment preview --environment production
+npx eas-cli@latest env:create --name EXPO_PUBLIC_API_URL --value https://api.<dominio> --environment preview --environment production --visibility plaintext
+```
+
+Push (FCM V1): **Firebase → Definições do projeto → Contas de serviço → Gerar nova chave privada** (JSON), e
+depois `npx eas-cli@latest credentials -p android` → perfil `development` → **Google Service Account** →
+**Manage your Google Service Account Key for Push Notifications (FCM V1)** → carregar o JSON. Sem isto os
+tokens registam-se mas a Expo não consegue entregar as notificações.
+
+```sh
+npx eas-cli@latest build --profile development --platform android
+```
+
+No fim a EAS mostra um link/QR: abrir no telemóvel, descarregar o APK e instalar (autorizar **Instalar apps
+desconhecidas** para o browser), ou `adb install <ficheiro>.apk`. O `preview` e o `production` são builds de
+release: não aceitam `http://` para a API (tráfego em claro bloqueado no Android) — usar um URL `https://`.
+
+## 5. Metro por USB
+
+```sh
+adb reverse tcp:8081 tcp:8081
+pnpm --filter mobile dev          # nunca com CI=1 (desliga o watch mode)
+```
+
+Abrir o Patudos no telemóvel: o dev launcher mostra `http://localhost:8081` (ou escrever o URL). Assim o
+telemóvel chega ao Metro mesmo sem Wi-Fi. Menu de desenvolvimento: abanar o telemóvel.
+
+## 6. Localização num telemóvel real
+
+Não há truques de emulador: a app usa o GPS. O pedido do sistema só aparece depois do cartão de explicação em
+pt-PT (feed “Perto de ti”, Perdidos & Achados, formulários com mapa, zona de alertas). Os dados do seed estão no
+Porto, em Lisboa e em Amarante; longe deles o “Perto de ti” fica vazio — criar dados próprios perto (um alerta
+com um animal teu, um “encontrei”), ou usar uma app de localização simulada escolhida em **Opções de programador →
+Selecionar app de localização fictícia**. Para voltar a ver o pedido de permissão: **Definições → Aplicações →
+Patudos → Permissões → Localização → Perguntar sempre**.
+
+## 7. Notificações push
+
+Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3), credencial FCM V1 na EAS
+(secção 4) e `PUSH_ENABLED=true` na API (valor por omissão do compose).
+
+1. Entrar com uma conta do seed — por exemplo `ana.silva@patudos.dev` / `patudos123` (dona do alerta
+   “Bolinhas”, no Porto).
+2. **Perfil → Zona de alertas**: o ecrã explica o porquê e só depois mostra **Permitir notificações** → pedido do
+   sistema → **Permitir**.
+3. Nos logs da API aparece o registo do dispositivo:
+   ```sh
+   docker compose logs -f api | grep 'me/devices'   # POST /v1/me/devices … 201
+   ```
+4. Provocar uma notificação: um avistamento no alerta da Ana feito por outra conta do seed (Rui), a partir do
+   Mac (com a API em `localhost:3000`):
+   ```sh
+   API=http://localhost:3000
+   TOKEN=$(curl -s "$API/v1/auth/login" -H 'content-type: application/json' \
+     -d '{"email":"rui.costa@patudos.dev","password":"patudos123"}' \
+     | node -pe 'JSON.parse(require("fs").readFileSync(0)).tokens.accessToken')
+   ALERT=$(curl -s "$API/v1/alerts/nearby?lat=41.1579&lng=-8.6291&radiusKm=10" \
+     | node -pe 'JSON.parse(require("fs").readFileSync(0)).items.find((a) => a.animal.name === "Bolinhas").id')
+   curl -s "$API/v1/alerts/$ALERT/sightings" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+     -d "{\"seenAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"location\":{\"lat\":41.16,\"lng\":-8.62},\"note\":\"Teste de push\"}"
+   ```
+   Chega uma notificação “avistamento” ao telemóvel (também com a app fechada); tocar nela abre o alerta. Se
+   não chegar: o inbox (sino) tem a notificação? Então o problema é a entrega (credencial FCM V1, token, modo de
+   poupança de bateria da Samsung — **Definições → Bateria → Limites de utilização em segundo plano**: tirar o
+   Patudos das apps em suspensão).
+
+## 8. Checklist da Fase 3 no telemóvel
+
+- [ ] **Alerta em ≤ 30 s**: Perdidos → **Desapareceu o meu animal** → animal pré-escolhido, “agora”, posição
+      atual → **Publicar alerta**; cronometrar desde o toque no separador.
+- [ ] **Trilho no mapa**: no alerta “Bolinhas” (com avistamentos), marcadores numerados por ordem (1 = mais
+      antigo) ligados por uma linha; “Abrir no mapa” abre o Google Maps.
+- [ ] **Encontrei + correspondências imediatas**: **Encontrei um animal** → espécie/porte/cor/sexo/situação, uma
+      foto da câmara → **Registar** → o ecrã do encontrado abre com os alertas parecidos (ou “Ainda não há
+      alertas parecidos…”).
+- [ ] **Chat com polling**: num alerta de outra pessoa **Falar com o dono** (ou, no encontrado, **Falar com quem o
+      encontrou**); responder da outra conta (a web não tem chat — usar o emulador com outra conta ou `curl`); a
+      mensagem aparece em poucos segundos com a conversa aberta e chega por push com a app em segundo plano.
+- [ ] **Mapa com clusters**: separador Mapa no Porto — clusters que se desfazem ao aproximar; filtros; com o mapa
+      muito afastado aparece “Aproxima o mapa para veres o que há nesta zona.”
+- [ ] **Zona guardada**: Perfil → Zona de alertas → mover o marcador, raio, **Guardar zona** → o marcador salta
+      para o ponto guardado (~200 m ao lado) com a nota de privacidade.
+- [ ] **Inbox e deep links**: sino → tocar numa notificação de cada tipo (avistamento, correspondência, mensagem,
+      alerta perto) abre o ecrã certo; o contador de não lidas desce.
+- [ ] **Outbox offline**: modo de voo → criar um alerta (ou avistamento/encontrado) → aviso “Sem rede: fica
+      guardado…” e contador de envios pendentes → desligar o modo de voo → o envio sai sozinho (contador a zero,
+      o alerta aparece em “Os meus alertas”, sem duplicados).
+- [ ] **Sentry** (se `EXPO_PUBLIC_SENTRY_DSN` estiver definido): um erro JS forçado aparece no projeto
+      `patudos-mobile`.
+
+## 9. Limitações conhecidas
+
+- **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas
+  vezes não aparecem; a foto só aparece no cartão em baixo (PLAN.md §9).
+- **Zona regravada**: o ponto guardado já vem deslocado ~200 m; gravar outra vez sem mexer no marcador mantém o
+  ponto guardado (não desloca de novo). Só um marcador movido ou “Usar a minha localização” nesta sessão envia um
+  ponto novo (PLAN.md §8, decisão 29).
+- **Push em dev builds**: sem `EXPO_PROJECT_ID`/`google-services.json` a push fica desligada em silêncio (um
+  `console.warn`); as notificações continuam no inbox.
+- **Fotos com `S3_PUBLIC_ENDPOINT` da rede local**: se o IP do Mac mudar (outra rede, DHCP), as fotos já
+  enviadas continuam a funcionar (os URLs são construídos na resposta), mas é preciso atualizar o `.env` e
+  recriar a API.

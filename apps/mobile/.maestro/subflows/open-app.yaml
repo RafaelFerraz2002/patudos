@@ -1,0 +1,24 @@
+# Starts the dev build signed out, with location granted, and points it at Metro.
+# METRO_URL must be URL-encoded (default: the Android emulator's view of the Mac's port 8081;
+# on a phone with `adb reverse tcp:8081 tcp:8081` use http%3A%2F%2Flocalhost%3A8081).
+appId: pt.patudos.app
+env:
+  METRO_URL: http%3A%2F%2F10.0.2.2%3A8081
+---
+- launchApp:
+    appId: pt.patudos.app
+    clearState: true
+    permissions:
+      location: allow
+      notifications: deny
+- openLink: exp+patudos://expo-development-client/?url=${METRO_URL}
+# First run of a dev build: the dev menu onboarding sheet.
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Continue'
+- extendedWaitUntil:
+    visible:
+      id: tab-lost-found
+    timeout: 60000

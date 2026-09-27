@@ -1,0 +1,13 @@
+# Maestro workspace (https://docs.maestro.dev). Run from the repo root:
+#   maestro test apps/mobile/.maestro
+# Only the top-level flows run; subflows/ holds shared steps. Each flow lists the testIDs it
+# relies on in its header; how to run them is in docs/operacoes.md ("Testes e2e").
+flows:
+  - '*'
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - login
+    - create-alert
+    - add-sighting
+    - found-report

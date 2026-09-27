@@ -46,6 +46,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           'A localização é usada para mostrar publicações e alertas perto de ti e para marcar onde um animal foi visto.',
       },
     ],
+    // Error reporting (off unless EXPO_PUBLIC_SENTRY_DSN is set; see app/_layout.tsx). Source maps
+    // are uploaded on release builds with SENTRY_AUTH_TOKEN in the build environment (never here);
+    // without it set SENTRY_DISABLE_AUTO_UPLOAD=true (eas.json does for preview/production).
+    [
+      '@sentry/react-native/expo',
+      {
+        url: 'https://sentry.io/',
+        organization: process.env.SENTRY_ORG,
+        project: process.env.SENTRY_PROJECT,
+      },
+    ],
     [
       'expo-splash-screen',
       {

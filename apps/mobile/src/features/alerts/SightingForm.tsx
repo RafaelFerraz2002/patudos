@@ -125,6 +125,7 @@ export function SightingForm({ alertId, near }: Props) {
       </Section>
 
       <TextArea
+        testID="sighting-note"
         label={t('sightings.form.note')}
         value={note}
         onChangeText={(text) => {
@@ -199,6 +200,7 @@ export function SightingForm({ alertId, near }: Props) {
         </>
       ) : (
         <Button
+          testID="sighting-submit"
           label={submitting ? t('sightings.form.submitting') : t('sightings.form.submit')}
           onPress={submit}
           loading={submitting}

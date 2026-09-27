@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -16,6 +17,19 @@ import { useTheme } from '@/theme';
 export { ErrorBoundary } from 'expo-router';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
+
+// Error reporting, only when a DSN is configured (EXPO_PUBLIC_SENTRY_DSN, inlined by Metro).
+// Needs a dev/production build made after @sentry/react-native was added (native module).
+const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+if (sentryDsn) {
+  Sentry.init({
+    dsn: sentryDsn,
+    environment: __DEV__ ? 'development' : 'production',
+    // Errors only: no performance tracing, no user data (RGPD).
+    tracesSampleRate: 0,
+    sendDefaultPii: false,
+  });
+}
 
 initI18n();
 // Pauses polling (chat) while the app is in the background; refetches when it comes back.

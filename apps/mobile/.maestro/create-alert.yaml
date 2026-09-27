@@ -1,0 +1,40 @@
+# Missing-pet alert with the defaults (first animal, "now", current position) → detail screen
+# with the "Desaparecido" badge. Cancels the alert at the end so the flow can run again (only
+# one active alert per animal).
+# testIDs: tab-lost-found, lost-found-lost-cta, alert-animal-0, location-use-mine, alert-submit,
+#          alert-status-badge, alert-cancel, alert-cancel-confirm
+appId: pt.patudos.app
+name: Create a missing-pet alert
+---
+- runFlow: login.yaml
+- tapOn:
+    id: tab-lost-found
+- tapOn:
+    id: lost-found-lost-cta
+- tapOn:
+    id: alert-animal-0
+- tapOn:
+    id: location-use-mine
+- scrollUntilVisible:
+    element:
+      id: alert-submit
+    direction: DOWN
+- tapOn:
+    id: alert-submit
+- extendedWaitUntil:
+    visible:
+      id: alert-status-badge
+    timeout: 15000
+- assertVisible: 'Desaparecido'
+# Clean up.
+- scrollUntilVisible:
+    element:
+      id: alert-cancel
+    direction: DOWN
+- tapOn:
+    id: alert-cancel
+- tapOn:
+    id: alert-cancel-confirm
+- extendedWaitUntil:
+    visible: 'Cancelado'
+    timeout: 10000

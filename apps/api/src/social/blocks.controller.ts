@@ -16,8 +16,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser } from '../common/auth/index.js';
-import { CursorPageDto, CursorQueryDto } from '../common/pagination/cursor.js';
-import { PublicUserDto } from '../users/dto/user.dto.js';
+import { CursorQueryDto } from '../common/pagination/cursor.js';
+import { PublicUserPageDto } from '../users/dto/user.dto.js';
 import { BlocksService } from './blocks.service.js';
 
 @ApiTags('moderation')
@@ -50,7 +50,7 @@ export class BlocksController {
   }
 
   @Get('me/blocks')
-  @ApiOkResponse({ type: CursorPageDto<PublicUserDto> })
+  @ApiOkResponse({ type: PublicUserPageDto })
   list(@CurrentUser() user: AuthUser, @Query() query: CursorQueryDto) {
     return this.blocks.listBlocked(user.id, query);
   }

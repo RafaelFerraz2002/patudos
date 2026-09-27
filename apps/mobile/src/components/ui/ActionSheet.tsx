@@ -13,6 +13,8 @@ export interface ActionSheetAction {
   disabled?: boolean;
   loading?: boolean;
   onPress: () => void;
+  /** E2E selector (Maestro flows in .maestro/). */
+  testID?: string;
 }
 
 interface Props {
@@ -80,6 +82,7 @@ export function ActionSheet({
               return (
                 <Pressable
                   key={action.key}
+                  testID={action.testID}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
                   accessibilityState={{ disabled: !!inactive, busy: !!action.loading }}

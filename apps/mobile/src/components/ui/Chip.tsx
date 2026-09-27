@@ -8,6 +8,8 @@ interface Props {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** E2E selector (Maestro flows in .maestro/). */
+  testID?: string;
 }
 
 /** Selectable pill used for single- and multi-choice fields. Always ≥ 44 pt tall. */
@@ -18,10 +20,12 @@ export function Chip({
   disabled,
   accessibilityLabel,
   accessibilityHint,
+  testID,
 }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
