@@ -52,8 +52,8 @@ export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
  *   (rows written before it existed have no `side`; treat them as `'ALERT'`)
  * - `MESSAGE` `{ conversationId, fromUserId, fromName, preview }`
  * - `QR_SCAN` `{ animalId, scanId, animalName, hasContact }` — someone sent "I found this
- *   animal" from the collar QR page; `hasContact` is true when the scan carries a phone or a
- *   signed-in scanner the owner can message
+ *   animal" from the collar QR page; `hasContact` is true only when the finder left a contact
+ *   phone (a signed-in scanner can be messaged from the scan either way)
  */
 export const NOTIFICATION_TYPES = [
   'ALERT_NEARBY',
