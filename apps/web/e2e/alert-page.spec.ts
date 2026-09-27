@@ -43,6 +43,20 @@ async function useFreshVisitorIp(page: Page) {
   });
 }
 
+/** `YYYY-MM-DDTHH:mm` (datetime-local) in Europe/Lisbon, `minutes` ago. */
+function lisbonMinutesAgo(minutes: number): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Lisbon',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(new Date(Date.now() - minutes * 60_000))
+    .replace(' ', 'T');
+}
+
 /**
  * Pages are awaited until DOMContentLoaded only: photos (S3_PUBLIC_ENDPOINT) and map tiles are
  * external and may be unreachable (e.g. S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000 for the emulator).
@@ -53,6 +67,9 @@ async function openSightingForm(page: Page) {
   await expect(form).toBeVisible();
   await form.getByRole('button', { name: 'Usar a minha localização' }).click();
   await expect(form.getByText(/Local marcado/)).toBeVisible();
+  // The form pre-fills "now" when the <details> opens, but a click that lands before hydration
+  // opens it without React's handler; fill the time explicitly (Lisbon, as the browser).
+  await form.getByLabel('Quando o viste').fill(lisbonMinutesAgo(5));
   return form;
 }
 
