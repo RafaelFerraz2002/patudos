@@ -2,8 +2,8 @@
 # profile tab: the screen shows the QR image and the printed URL, then "Partilhar chapa (PDF)"
 # opens the OS share sheet, which is dismissed with back.
 # testIDs: animal-qr-entry, qr-image, qr-url, qr-share-pdf, qr-regenerate
-# NOTE: only validated with `maestro check-syntax` so far — pending an emulator/device pass
-# (docs/testar-no-telemovel.md §9).
+# Passes on the Android emulator (Pixel 9 Pro XL, 27/09/2026). Never taps "Regenerar": that would
+# invalidate the seeded token the device checklist uses.
 appId: pt.patudos.app
 name: Open the collar QR screen and share the tag
 env:
@@ -40,12 +40,16 @@ env:
     id: qr-regenerate
 - tapOn:
     id: qr-share-pdf
-# The OS share sheet opens outside the app, covering the button; back closes it without picking a
-# target and returns to the QR screen.
+# The OS share sheet (with the PDF tag attached) opens outside the app, covering the button; back
+# closes it without picking a target and returns to the QR screen. The chooser's views have ids
+# like com.android.intentresolver:id/chooser_header (AOSP / Pixel, Android 14+); match loosely so
+# other chooser implementations with "chooser" ids also pass.
 - extendedWaitUntil:
-    notVisible:
-      id: qr-share-pdf
-    timeout: 10000
+    visible:
+      id: '.*chooser.*'
+    timeout: 15000
+- assertNotVisible:
+    id: qr-share-pdf
 - pressKey: Back
 - assertVisible:
     id: qr-image

@@ -234,8 +234,8 @@ mudança continuam a apontar para o endereço antigo — voltar a abrir **Coleir
       imediato; o novo PNG/PDF já tem o URL novo.
 
 `apps/mobile/.maestro/qr.yaml` cobre o primeiro ponto (abrir **Coleira QR** de Bolinhas, ver o PNG e o URL,
-tocar em **Partilhar/Imprimir chapa (PDF)** e voltar); só passou por `maestro check-syntax`, ainda não correu
-num emulador/telemóvel — falta esse passe antes de o considerar validado.
+tocar em **Partilhar/Imprimir chapa (PDF)**, ver a folha de partilha do Android e voltar). Passou no emulador
+(Pixel 9 Pro XL, 27/09/2026); no S24 corre com `-e METRO_URL=… -e MOCK_LOCATION=false` (`docs/operacoes.md` §6.3).
 
 ## 10. Limitações conhecidas
 

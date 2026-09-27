@@ -1,11 +1,10 @@
 # Sign in with a seed account (pnpm seed). Also the first step of the other flows.
 # testIDs: tab-lost-found, lost-found-lost-cta, login-email, login-password, login-submit
+# Parameters EMAIL, PASSWORD, DISPLAY_NAME (default: Rui Costa, patudos123). They have no `env:`
+# block on purpose: a flow's own env value wins over the caller's (runFlow env or `maestro -e`),
+# which made qr.yaml sign in as Rui instead of Ana. Defaults are applied inline instead.
 appId: pt.patudos.app
 name: Login with a seed account
-env:
-  EMAIL: rui.costa@patudos.dev
-  PASSWORD: patudos123
-  DISPLAY_NAME: Rui Costa
 ---
 - runFlow: subflows/open-app.yaml
 # Signed out, "Desapareceu o meu animal" leads to the login screen.
@@ -15,14 +14,14 @@ env:
     id: lost-found-lost-cta
 - tapOn:
     id: login-email
-- inputText: ${EMAIL}
+- inputText: "${typeof EMAIL === 'undefined' ? 'rui.costa@patudos.dev' : EMAIL}"
 - tapOn:
     id: login-password
-- inputText: ${PASSWORD}
+- inputText: "${typeof PASSWORD === 'undefined' ? 'patudos123' : PASSWORD}"
 - hideKeyboard
 - tapOn:
     id: login-submit
 # A successful login lands on the profile tab.
 - extendedWaitUntil:
-    visible: ${DISPLAY_NAME}
+    visible: "${typeof DISPLAY_NAME === 'undefined' ? 'Rui Costa' : DISPLAY_NAME}"
     timeout: 15000
