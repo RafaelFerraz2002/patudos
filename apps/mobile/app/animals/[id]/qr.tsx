@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ApiClientError } from '@/api/client';
+import { useSession } from '@/auth/session-store';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -20,6 +21,8 @@ import { spacing, useTheme } from '@/theme';
 export default function AnimalQrScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const status = useSession((s) => s.status);
   const info = useQrInfo(id);
   const notFound =
     info.error instanceof ApiClientError &&
@@ -29,7 +32,19 @@ export default function AnimalQrScreen() {
     <>
       <Stack.Screen options={{ title: t('qr.title') }} />
       <Screen>
-        {info.isPending ? (
+        {status === 'signedOut' ? (
+          // The query is disabled without a session: never spin forever.
+          <StateView
+            kind="empty"
+            icon="person-circle-outline"
+            title={t('profile.emptyTitle')}
+            body={t('profile.emptyBody')}
+            actionLabel={t('auth.profile.signIn')}
+            onAction={() =>
+              router.push({ pathname: '/(auth)/login', params: { redirect: `/animals/${id}/qr` } })
+            }
+          />
+        ) : info.isPending ? (
           <StateView kind="loading" title={t('common.loading')} />
         ) : info.isError ? (
           notFound ? (
