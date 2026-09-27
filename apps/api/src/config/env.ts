@@ -98,6 +98,19 @@ const baseSchema = z.object({
   /** Max proximity pushes (ALERT_NEARBY / FOUND_NEARBY) per user per day. */
   PROXIMITY_PUSH_DAILY_MAX: z.coerce.number().int().positive().default(5),
 
+  // --- Error reporting (optional; read by src/instrument.ts before Nest boots) ---
+  /** Sentry DSN; unset = error reporting off. */
+  SENTRY_DSN: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url().optional(),
+  ),
+  /** Sentry environment name; defaults to NODE_ENV. */
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** Release name shown in Sentry (e.g. the image tag). */
+  SENTRY_RELEASE: z.string().optional(),
+  /** Share of requests traced for performance (0 to 1); 0 = errors only. */
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
+
   // --- Lost & found ---
   /** Seed secret for the deterministic public-location fuzz. Falls back to JWT_ACCESS_SECRET. */
   GEO_FUZZ_SECRET: z.string().min(16).optional(),
