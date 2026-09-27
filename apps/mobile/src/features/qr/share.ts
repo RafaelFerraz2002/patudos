@@ -1,13 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { authedDownload } from '@/api/authed-download';
 import { qrApi } from '@/api/qr';
-import { useSession } from '@/auth/session-store';
 import { SharingUnavailableError } from '@/features/alerts/share';
-
-function authHeaders(): Record<string, string> {
-  const token = useSession.getState().tokens?.accessToken;
-  return token ? { authorization: `Bearer ${token}` } : {};
-}
 
 /** One cached PNG per token: a regenerated token never shows the old image. */
 export function qrPngFile(animalId: string, token: string): File {
@@ -25,10 +20,7 @@ export async function downloadQrPng(
 ): Promise<string> {
   const destination = qrPngFile(animalId, token);
   if (destination.exists) return destination.uri;
-  const file = await File.downloadFileAsync(qrApi.absoluteUrl(pngUrl), destination, {
-    headers: authHeaders(),
-    idempotent: true,
-  });
+  const file = await authedDownload(qrApi.absoluteUrl(pngUrl), destination);
   return file.uri;
 }
 
@@ -53,10 +45,7 @@ export async function downloadAndShareQrTag(
 ): Promise<string> {
   if (!(await Sharing.isAvailableAsync())) throw new SharingUnavailableError();
   const destination = new File(Paths.cache, `patudos-coleira-${animalId}.pdf`);
-  const file = await File.downloadFileAsync(qrApi.absoluteUrl(pdfUrl), destination, {
-    headers: authHeaders(),
-    idempotent: true,
-  });
+  const file = await authedDownload(qrApi.absoluteUrl(pdfUrl), destination);
   await Sharing.shareAsync(file.uri, {
     mimeType: 'application/pdf',
     UTI: 'com.adobe.pdf',

@@ -25,6 +25,9 @@ jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));
 
+const fetchMock = jest.fn();
+global.fetch = fetchMock as unknown as typeof fetch;
+
 const sharing = Sharing as jest.Mocked<typeof Sharing>;
 const download = (File as unknown as { downloadFileAsync: jest.Mock }).downloadFileAsync;
 
@@ -54,6 +57,31 @@ describe('downloadAndShareQrTag', () => {
       'file:///cache/patudos-coleira-an1.pdf',
       expect.objectContaining({ mimeType: 'application/pdf', dialogTitle: 'Chapa' }),
     );
+  });
+
+  it('refreshes an expired token once and retries the download', async () => {
+    sharing.isAvailableAsync.mockResolvedValue(true);
+    download
+      .mockRejectedValueOnce(new Error('Unable to download a file: response has status: 401'))
+      .mockResolvedValueOnce({ uri: 'file:///cache/patudos-coleira-an1.pdf' });
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          tokens: { accessToken: 'tok2', accessExpiresIn: 900, refreshToken: 's'.repeat(30) },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    await expect(downloadAndShareQrTag('an1', '/v1/animals/an1/qr.pdf', 'Chapa')).resolves.toBe(
+      'file:///cache/patudos-coleira-an1.pdf',
+    );
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(download.mock.calls[1][2]).toEqual({
+      headers: { authorization: 'Bearer tok2' },
+      idempotent: true,
+    });
+    expect(sharing.shareAsync).toHaveBeenCalledTimes(1);
   });
 
   it('fails early when the device cannot share', async () => {

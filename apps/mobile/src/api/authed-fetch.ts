@@ -8,7 +8,7 @@ const refreshResponseSchema = z.object({ tokens: authTokensSchema });
 let refreshing: Promise<AuthTokens | null> | null = null;
 
 /** Single-flight refresh: concurrent 401s share one refresh call. */
-async function refreshTokens(): Promise<AuthTokens | null> {
+export async function refreshTokens(): Promise<AuthTokens | null> {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const current = useSession.getState().tokens;

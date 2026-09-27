@@ -2,7 +2,7 @@ import { type Alert } from '@patudos/shared';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { alertsApi } from '@/api/alerts';
-import { useSession } from '@/auth/session-store';
+import { authedDownload } from '@/api/authed-download';
 import { formatRelativeTime, type Translate } from '@/features/posts/time';
 
 export interface ShareContent {
@@ -40,12 +40,8 @@ export class SharingUnavailableError extends Error {
  */
 export async function downloadAndSharePoster(alertId: string, dialogTitle: string) {
   if (!(await Sharing.isAvailableAsync())) throw new SharingUnavailableError();
-  const token = useSession.getState().tokens?.accessToken;
   const destination = new File(Paths.cache, `patudos-cartaz-${alertId}.pdf`);
-  const file = await File.downloadFileAsync(alertsApi.posterUrl(alertId), destination, {
-    headers: token ? { authorization: `Bearer ${token}` } : {},
-    idempotent: true,
-  });
+  const file = await authedDownload(alertsApi.posterUrl(alertId), destination);
   await Sharing.shareAsync(file.uri, {
     mimeType: 'application/pdf',
     UTI: 'com.adobe.pdf',
