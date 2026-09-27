@@ -220,6 +220,10 @@ Pré-requisitos: `EXPO_PROJECT_ID` e `google-services.json` no build (secção 3
       de funcionar) → voltar a apontar a câmara para o QR/chapa antigos (ou abrir o URL antigo guardado) dá 404 de
       imediato; o novo PNG/PDF já tem o URL novo.
 
+`apps/mobile/.maestro/qr.yaml` cobre o primeiro ponto (abrir **Coleira QR** de Bolinhas, ver o PNG e o URL,
+tocar em **Partilhar/Imprimir chapa (PDF)** e voltar); só passou por `maestro check-syntax`, ainda não correu
+num emulador/telemóvel — falta esse passe antes de o considerar validado.
+
 ## 10. Limitações conhecidas
 
 - **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas

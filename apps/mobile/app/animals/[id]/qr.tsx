@@ -94,7 +94,7 @@ function QrContent({
       />
       {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
       <Button
-        testID="qr-share-tag"
+        testID="qr-share-pdf"
         label={t('qr.share')}
         onPress={actions.shareTag}
         loading={actions.shareTagPending}

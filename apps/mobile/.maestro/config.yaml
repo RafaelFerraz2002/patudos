@@ -11,3 +11,4 @@ executionOrder:
     - create-alert
     - add-sighting
     - found-report
+    - qr
