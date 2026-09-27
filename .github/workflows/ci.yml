@@ -32,7 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm --filter @patudos/shared build
       - run: pnpm --filter api prisma:generate
       - run: pnpm lint
       - run: pnpm typecheck
@@ -88,6 +87,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # No install needed (audit reads the lockfile), so the setup action is not used. corepack is
+      # enabled twice for the same reason as in .github/actions/setup: once per Node on PATH.
       - name: Enable corepack
         run: corepack enable
       - uses: actions/setup-node@v4
@@ -109,6 +110,9 @@ jobs:
         app: [api, web]
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
+      WEB_BUILD_ARGS: |
+        NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3001' }}
+        NEXT_PUBLIC_OSM_TILES=${{ vars.NEXT_PUBLIC_OSM_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -139,8 +143,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           # Only the web image reads these (NEXT_PUBLIC_* are inlined at build time).
-          build-args: |
-            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3001' }}
-            NEXT_PUBLIC_OSM_TILES=${{ vars.NEXT_PUBLIC_OSM_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }}
+          build-args: ${{ matrix.app == 'web' && env.WEB_BUILD_ARGS || '' }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}

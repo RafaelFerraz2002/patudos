@@ -1,5 +1,5 @@
 name: Setup
-description: Node from .nvmrc, pnpm via corepack (version from package.json), cached install.
+description: Node from .nvmrc, pnpm via corepack (version from package.json), cached install, shared package built.
 runs:
   using: composite
   steps:
@@ -11,9 +11,16 @@ runs:
       with:
         node-version-file: .nvmrc
         cache: pnpm
+    # Again for the Node that setup-node just put first on PATH: the first call only created the
+    # pnpm shim for the runner's preinstalled Node.
     - name: Enable corepack (Node from .nvmrc)
       shell: bash
       run: corepack enable && pnpm --version
     - name: Install dependencies
       shell: bash
       run: pnpm install --frozen-lockfile
+    # @patudos/shared is consumed from dist/ (not committed). Scripts that bypass turbo's ^build
+    # (pnpm test:e2e, the drift check) need it built.
+    - name: Build @patudos/shared
+      shell: bash
+      run: pnpm --filter @patudos/shared build

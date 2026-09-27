@@ -144,4 +144,6 @@ environment `production` — pode-se exigir aprovação manual em Settings → E
   `.coderabbit.yaml` (revisões em inglês, perfil `assertive`, regras de privacidade da API, i18n/acessibilidade do
   mobile, env só de servidor na web; ignora lockfile, gerados e `dist`).
 - Proteção de `main` (Settings → Branches): exigir PR e os checks `lint · typecheck · format`, `unit tests`,
-  `API e2e`, `migration drift`, `dependency audit`, `image (api)` e `image (web)`.
+  `API e2e`, `migration drift`, `dependency audit`, `image (api)` e `image (web)`. No GitHub os nomes aparecem
+  prefixados pelo nome do workflow (por exemplo `CI / unit tests`); só ficam disponíveis para escolher depois da
+  primeira execução do workflow.
