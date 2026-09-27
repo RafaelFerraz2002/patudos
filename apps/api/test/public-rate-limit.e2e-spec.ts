@@ -58,6 +58,29 @@ describe('public endpoints rate limit (e2e)', () => {
     await http().get(`/v1/public/alerts/${alert.publicSlug}`).expect(200);
     await http().get(`/v1/public/alerts/${alert.publicSlug}`).expect(200);
   });
+  it('limits "Encontrei este animal" from the QR page per IP too (429 after the limit)', async () => {
+    const owner = await registerUser(app);
+    const animal = await createTestAnimal(app, owner.auth);
+    // A visitor of its own (through the web proxy) so the other tests' buckets don't count.
+    const headers = {
+      'x-forwarded-for': `192.0.2.${Math.floor(Math.random() * 250) + 1}`,
+      'x-patudos-proxy-secret': process.env.PROXY_SHARED_SECRET!,
+    };
+    const url = `/v1/public/qr/${animal.qrToken}/found`;
+    const post = () => http().post(url).set(headers).send({ message: 'Olá' });
+    expect((await post()).status).toBe(201);
+    expect((await post()).status).toBe(201);
+    const res = await post();
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe('RATE_LIMITED');
+    // The page itself is not limited this way.
+    for (let i = 0; i < 3; i += 1)
+      await http()
+        .get(`/v1/public/qr/${animal.qrToken}`)
+        .set(headers)
+        .expect(200);
+  });
+
   it('trusts X-Forwarded-For only with the proxy secret, so spoofing it cannot pick a bucket', async () => {
     const owner = await registerUser(app);
     const animal = await createTestAnimal(app, owner.auth);

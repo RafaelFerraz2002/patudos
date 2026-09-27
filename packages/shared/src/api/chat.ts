@@ -20,7 +20,7 @@ export const conversationSchema = z.object({
   id: z.uuid(),
   contextType: z.enum(CONVERSATION_CONTEXT),
   contextId: z.uuid(),
-  /** Animal name (alert) or species label key (found report) for the list row. */
+  /** Animal name (alert, QR scan) or species label key (found report) for the list row. */
   contextTitle: z.string(),
   contextThumb: photoVariantSchema.nullable(),
   /** The counterpart; null when that account was deleted. */
@@ -37,8 +37,13 @@ export type Conversation = z.infer<typeof conversationSchema>;
 export const conversationPageSchema = cursorPageSchema(conversationSchema);
 export const messagePageSchema = cursorPageSchema(messageSchema);
 
+/**
+ * Start (or reopen) a conversation about a context. `contextId` is the alert id (`ALERT`),
+ * the found report id (`FOUND_REPORT`) or the caller's own `QrScan` id (`QR_SCAN`: the
+ * scanner ↔ the animal owner; someone else's scan or an unknown id is 404 CONTEXT_NOT_FOUND).
+ */
 export const createConversationBodySchema = z.object({
-  contextType: z.enum(['ALERT', 'FOUND_REPORT']),
+  contextType: z.enum(['ALERT', 'FOUND_REPORT', 'QR_SCAN']),
   contextId: z.uuid(),
 });
 export type CreateConversationBody = z.input<typeof createConversationBodySchema>;

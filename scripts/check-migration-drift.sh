@@ -10,7 +10,8 @@
 #      the SQL that would turn the migrated database into the schema.
 #   4. Drop comments and blank lines. Every remaining statement must be in KNOWN_DRIFT below —
 #      the hand-written indexes that Prisma cannot model (GiST on `Unsupported("geography")`
-#      columns, the partial unique index on active alerts). Anything else is real drift.
+#      columns, one per geography column, incl. QrScan.location, plus the partial unique index
+#      on active alerts). Anything else is real drift.
 #   5. The scratch database is dropped on exit.
 #
 # Usage: scripts/check-migration-drift.sh
@@ -33,6 +34,7 @@ KNOWN_DRIFT=(
   'DROP INDEX "FoundReport_publicLocation_idx";'
   'DROP INDEX "LostAlert_lastSeenLocation_idx";'
   'DROP INDEX "Post_location_idx";'
+  'DROP INDEX "QrScan_location_idx";'
   'DROP INDEX "Sighting_location_idx";'
   'DROP INDEX "Sighting_publicLocation_idx";'
   'DROP INDEX "LostAlert_one_active_per_animal";'

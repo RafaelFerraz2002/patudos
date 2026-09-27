@@ -60,6 +60,9 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
   servidor e nunca chega a nenhum cliente (um valor enviado por um cliente é substituído) — nunca o pôr na app
   móvel nem em variáveis `NEXT_PUBLIC_*`. A web recebe o IP do Caddy e reencaminha-o à API com o mesmo segredo.
 - A app móvel usa `EXPO_PUBLIC_API_URL=https://<API_HOST>`.
+- `WEB_BASE_URL=https://<WEB_HOST>` no `.env.prod` e a variável `NEXT_PUBLIC_SITE_URL` do GitHub com o mesmo
+  valor: são o endereço impresso nos QR das coleiras, nos cartazes e nos links de partilha — nunca `localhost`, e
+  as chapas já impressas continuam a apontar para o domínio antigo se ele mudar.
 - Base de dados: perfil `local-db` (imagem `docker/postgres`, PostGIS + pgvector) ou uma BD gerida (precisa das
   extensões `postgis` e `vector`; basta apontar `DATABASE_URL` e tirar `local-db` de `COMPOSE_PROFILES`).
 - Armazenamento: perfil `local-s3` (MinIO atrás do Caddy em `S3_HOST`) ou um fornecedor S3 externo.
@@ -166,7 +169,11 @@ entra na lista `CONTRACTS`.
 
 Testa a página pública `/a/[slug]` contra uma web e uma API a correr com o seed: nome, faixa de estado e mapa,
 “Vi este animal” (201 pelo route handler + mensagem de sucesso + contagem de avistamentos a subir), honeypot
-(mensagem de sucesso sem linha nova) e 404.
+(mensagem de sucesso sem linha nova) e 404. `qr.spec.ts` testa a página da coleira `/q/[token]` com o token do
+Bolinhas lido pela API da dona (login `ana.silva@patudos.dev`): nome, dono/a, faixa do alerta ativo, formulário
+sem mapa até “Escolher no mapa”, “Encontrei este animal” (201 + leitura nova na caixa da dona), honeypot (204, sem
+leitura), link “Vi este animal” para o formulário do alerta, 404 para um token desconhecido e para o token antigo
+depois de a dona regenerar o código (o último teste regenera o código do Bolinhas na BD usada).
 
 ```sh
 pnpm --filter web exec playwright install chromium   # uma vez
@@ -184,7 +191,8 @@ em `apps/web/playwright-report` (`pnpm --filter web exec playwright show-report`
 
 Fluxos dos caminhos de emergência: `login`, `create-alert` (cria com os valores por omissão e cancela no fim, para
 poder repetir), `add-sighting` (Rui abre o alerta “Bolinhas” da Ana e envia um avistamento) e `found-report`
-(espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”). Usam `testID`s
+(espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”); da Fase 4, `qr`
+(a Ana abre a **Coleira QR** do Bolinhas, vê o PNG e o URL e partilha o PDF; só validado com `check-syntax`). Usam `testID`s
 (listados no cabeçalho de cada fluxo), não textos, exceto o nome do animal do seed e o estado do alerta.
 
 ```sh

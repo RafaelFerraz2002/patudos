@@ -10,6 +10,19 @@ const mapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY || 'missing-google-maps-
 if (!process.env.GOOGLE_MAPS_ANDROID_API_KEY) {
   console.warn('GOOGLE_MAPS_ANDROID_API_KEY not set — map tiles will be blank');
 }
+// Host of the public web (e.g. patudos.pt). When set, Android opens https://<host>/q/<token>
+// (the collar QR) in the app as a verified App Link; unset = no intent filter at all.
+const webHost = process.env.WEB_HOST?.trim();
+const qrAppLinks = webHost
+  ? [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host: webHost, pathPrefix: '/q/' }],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ]
+  : [];
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -34,6 +47,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    ...(qrAppLinks.length > 0 ? { intentFilters: qrAppLinks } : {}),
     config: { googleMaps: { apiKey: mapsKey } },
     ...(existsSync(googleServicesFile) ? { googleServicesFile } : {}),
   },

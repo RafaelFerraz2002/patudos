@@ -201,7 +201,7 @@ describe('chat (e2e)', () => {
     it('validates the body (422)', async () => {
       const other = await registerUser(app);
       const res = await start(other, {
-        contextType: 'QR_SCAN',
+        contextType: 'POST',
         contextId: 'nope',
       }).expect(422);
       expect(res.body.code).toBe('VALIDATION_ERROR');

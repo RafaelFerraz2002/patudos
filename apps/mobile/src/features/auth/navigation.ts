@@ -1,9 +1,25 @@
-import { type useRouter } from 'expo-router';
+import { type Href, type useRouter } from 'expo-router';
 
 type Router = ReturnType<typeof useRouter>;
 
-/** After a successful sign-in/register: leave the auth stack and land on the profile tab. */
-export function goToProfile(router: Router) {
+/** Only in-app paths are honoured as a post-auth target (never another scheme or host). */
+export function safeRedirect(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('://')) return null;
+  return value;
+}
+
+/**
+ * After a successful sign-in/register: leave the auth stack and land on the profile tab, or go
+ * back to `redirectTo` (the screen that sent the user to log in, e.g. `/q/<token>`).
+ */
+export function goToProfile(router: Router, redirectTo?: string | null) {
+  const target = safeRedirect(redirectTo);
+  if (target) {
+    // Pops back to the screen underneath the auth stack (or replaces when it isn't there).
+    router.dismissTo(target as Href);
+    return;
+  }
   if (router.canDismiss()) router.dismissAll();
   router.replace('/(tabs)/profile');
 }

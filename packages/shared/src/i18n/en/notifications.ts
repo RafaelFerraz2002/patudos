@@ -26,6 +26,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     HAVE_IT: 'Someone says they have {{animalName}}',
     MATCH: 'Possible match for {{animalName}} ({{score}}%)',
     MESSAGE: '{{fromName}}: {{preview}}',
+    QR_SCAN: "Someone scanned {{animalName}}'s QR",
   },
   pushTitle: {
     ALERT_NEARBY: 'Missing pet near you',
@@ -34,6 +35,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     HAVE_IT: 'Someone has your pet',
     MATCH: 'Possible match',
     MESSAGE: 'New message',
+    QR_SCAN: 'Someone found your pet',
   },
 };
 

@@ -82,6 +82,31 @@ describe('downloadAndSharePoster', () => {
     );
   });
 
+  it('refreshes an expired token once and retries the download', async () => {
+    const fetchMock = jest.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          tokens: { accessToken: 'tok2', accessExpiresIn: 900, refreshToken: 's'.repeat(30) },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    sharing.isAvailableAsync.mockResolvedValue(true);
+    download
+      .mockRejectedValueOnce(new Error('Unable to download a file: response has status 401'))
+      .mockResolvedValueOnce({ uri: 'file:///cache/patudos-cartaz-a1.pdf' });
+
+    await expect(downloadAndSharePoster('a1', 'Cartaz')).resolves.toBe(
+      'file:///cache/patudos-cartaz-a1.pdf',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(download.mock.calls[1][2]).toEqual({
+      headers: { authorization: 'Bearer tok2' },
+      idempotent: true,
+    });
+  });
+
   it('fails early when the device cannot share', async () => {
     sharing.isAvailableAsync.mockResolvedValue(false);
     await expect(downloadAndSharePoster('a1', 'Cartaz')).rejects.toBeInstanceOf(

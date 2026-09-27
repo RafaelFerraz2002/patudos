@@ -258,6 +258,30 @@ fieldset:focus-visible {
   }
 }
 
+/* ---------- collar QR page ---------- */
+
+.qr-alert {
+  margin-top: 0;
+  border-color: #b91c1c;
+}
+
+.qr-alert__text {
+  margin: 4px 0 12px;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.qr-alert__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qr-owner {
+  margin: -8px 0 16px;
+  font-weight: 600;
+}
+
 /* ---------- forms ---------- */
 
 .disclosure summary {
@@ -348,6 +372,13 @@ fieldset:focus-visible {
   .notice--error {
     color: #fca5a5;
   }
+}
+
+/* Stacked full-width like the lone "Usar a minha localização" button of the alert forms. */
+.picker-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* ---------- share ---------- */

@@ -20,7 +20,7 @@ export const AMARANTE = { lat: 41.2707, lng: -8.0827 };
 const EARTH_RADIUS_M = 6_371_000;
 
 /** `base` shifted `dNorthM` metres north and `dEastM` metres east. */
-function offsetMeters(
+export function offsetMeters(
   base: { lat: number; lng: number },
   dNorthM: number,
   dEastM: number,

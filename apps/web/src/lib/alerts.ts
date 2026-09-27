@@ -37,7 +37,9 @@ export function alertDescription(alert: PublicAlert): string {
 }
 
 /** "Cão · Labrador · Médio · Preto, Branco · Macho" (unknown sex and breed are left out). */
-export function animalAttributes(animal: PublicAlert['animal']): string {
+export function animalAttributes(
+  animal: Pick<PublicAlert['animal'], 'species' | 'breed' | 'size' | 'colors' | 'sex'>,
+): string {
   return [
     t(`animals.species.${animal.species}`),
     animal.breed?.namePt,

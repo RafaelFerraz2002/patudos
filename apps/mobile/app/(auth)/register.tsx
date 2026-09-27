@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, type TextInput } from 'react-native';
@@ -20,6 +20,7 @@ export default function RegisterScreen() {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const form = useFormState({ displayName: '', email: '', password: '', confirmPassword: '' });
   const register = useRegister();
   const emailRef = useRef<TextInput>(null);
@@ -40,7 +41,7 @@ export default function RegisterScreen() {
     register.mutate(
       { email, password, displayName, locale },
       {
-        onSuccess: () => goToProfile(router),
+        onSuccess: () => goToProfile(router, redirect),
         onError: (err) => {
           const field = fieldForError(err);
           if (field) form.setFieldError(field, errorMessageKey(err));

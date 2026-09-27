@@ -1,6 +1,13 @@
 import { apiErrorSchema, validationIssueSchema } from '@patudos/shared';
 import { z } from 'zod';
 
+/**
+ * Fragment that opens the "Vi este animal" form when the alert page loads
+ * (`/a/<slug>#avistamento`; linked from the collar QR page). Lives here, not in the client
+ * component, so server components can import the value.
+ */
+export const SIGHTING_FORM_ANCHOR = 'avistamento';
+
 export type SubmitResult =
   | { kind: 'ok' }
   | { kind: 'rateLimited' }

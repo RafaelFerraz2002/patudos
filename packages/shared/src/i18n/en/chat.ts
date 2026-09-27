@@ -19,6 +19,7 @@ export const chat: DeepStringify<typeof ptChat> = {
   about: 'About',
   aboutAlert: "About {{name}}'s alert",
   aboutFound: 'About a found {{species}}',
+  aboutQr: "About a scan of {{name}}'s QR",
   today: 'Today',
   yesterday: 'Yesterday',
   report: 'Report',

@@ -40,6 +40,10 @@ export function routeForNotification(
       const conversationId = id(data, 'conversationId');
       return conversationId ? `/chat/${conversationId}` : null;
     }
+    case 'QR_SCAN': {
+      const animalId = id(data, 'animalId');
+      return animalId ? `/animals/${animalId}/qr` : null;
+    }
     default:
       return null;
   }

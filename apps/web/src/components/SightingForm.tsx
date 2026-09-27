@@ -4,7 +4,7 @@ import { SIGHTING_NOTE_MAX } from '@patudos/shared';
 import { useEffect, useRef, useState } from 'react';
 import { copy } from '@/lib/copy';
 import { t } from '@/lib/i18n';
-import { nowForDateTimeInput } from '@/lib/submit';
+import { nowForDateTimeInput, SIGHTING_FORM_ANCHOR } from '@/lib/submit';
 import type { MapPoint } from './AlertMapClient';
 import { FormStatus, Honeypot } from './FormStatus';
 import { LocationPicker } from './LocationPicker';
@@ -69,11 +69,22 @@ export function SightingForm({ slug, initialCenter }: { slug: string; initialCen
     }
   }
 
-  // A tap before hydration opens <details> natively and onToggle never fires for it.
-  useEffect(prefillSeenAt, []);
+  // A tap before hydration opens <details> natively and onToggle never fires for it. A link
+  // to `#${SIGHTING_FORM_ANCHOR}` (collar QR page: "Vi este animal") opens the form directly.
+  useEffect(() => {
+    if (window.location.hash === `#${SIGHTING_FORM_ANCHOR}` && detailsRef.current) {
+      detailsRef.current.open = true;
+    }
+    prefillSeenAt();
+  }, []);
 
   return (
-    <details ref={detailsRef} className="card disclosure" onToggle={prefillSeenAt}>
+    <details
+      ref={detailsRef}
+      id={SIGHTING_FORM_ANCHOR}
+      className="card disclosure"
+      onToggle={prefillSeenAt}
+    >
       <summary>{t('alerts.detail.iSawIt')}</summary>
       <form onSubmit={onSubmit} noValidate aria-label={t('sightings.form.title')}>
         <p className="hint">{t('sightings.form.anonymous')}</p>

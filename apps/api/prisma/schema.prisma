@@ -63,6 +63,7 @@ model User {
   alertZone          AlertZone?
   devices            Device[]
   notifications      Notification[]
+  qrScans            QrScan[]            @relation("QrScanner")
 }
 
 /// Prepared for Google/Apple Sign-In (not MVP).
@@ -227,6 +228,7 @@ model Animal {
   followers Follow[]
   posts     PostAnimal[]
   alerts    LostAlert[]
+  qrScans   QrScan[]
 
   @@index([ownerId])
 }
@@ -436,6 +438,7 @@ enum NotificationType {
   HAVE_IT
   MATCH
   MESSAGE
+  QR_SCAN
 }
 
 enum DevicePlatform {
@@ -585,7 +588,8 @@ model Conversation {
   otherUserId      String?             @db.Uuid
   otherUser        User?               @relation("ConversationOther", fields: [otherUserId], references: [id], onDelete: SetNull)
   contextType      ConversationContext
-  /// Id of the alert / found report / animal. Not a FK: it depends on contextType.
+  /// Id of the alert (ALERT), the found report (FOUND_REPORT) or the caller's own QrScan
+  /// (QR_SCAN, not the animal). Not a FK: it depends on contextType.
   contextId        String              @db.Uuid
   ownerSharesPhone Boolean             @default(false)
   ownerSharesEmail Boolean             @default(false)
@@ -650,4 +654,28 @@ model Notification {
 
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, type, createdAt])
+}
+
+// ---------- QR collar ----------
+
+/// "I found this animal" sent from the collar QR page (/q/:token). Only the animal owner lists them.
+model QrScan {
+  id           String                                @id @default(uuid()) @db.Uuid
+  animalId     String                                @db.Uuid
+  animal       Animal                                @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  /// Signed-in scanner; null = anonymous (web).
+  scannerId    String?                               @db.Uuid
+  scanner      User?                                 @relation("QrScanner", fields: [scannerId], references: [id], onDelete: SetNull)
+  /// Exact point: only the animal owner sees it. GiST index in migration SQL.
+  location     Unsupported("geography(Point,4326)")?
+  message      String?
+  /// Private: only the animal owner sees it.
+  contactPhone String?
+  /// Hash of the client IP for anonymous scans (rate limiting / abuse), never the raw IP.
+  ipHash       String?
+  /// HAVE_IT sighting created on the animal's ACTIVE alert at scan time (plain id, no FK).
+  sightingId   String?                               @db.Uuid
+  createdAt    DateTime                              @default(now())
+
+  @@index([animalId, createdAt(sort: Desc), id(sort: Desc)])
 }

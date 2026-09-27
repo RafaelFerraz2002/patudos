@@ -18,6 +18,11 @@ describe('routeForNotification', () => {
       '/found/f1/matches',
     ],
     ['MESSAGE', { conversationId: 'c1', fromName: 'Rui' }, '/chat/c1'],
+    [
+      'QR_SCAN',
+      { animalId: 'an1', scanId: 's1', animalName: 'Bolinhas', hasContact: true },
+      '/animals/an1/qr',
+    ],
   ])('routes %s', (type, payload, expected) => {
     expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);
   });
@@ -26,6 +31,7 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ type: 'SOMETHING_NEW', alertId: 'a1' })).toBeNull();
     expect(routeForNotification({ type: 'ALERT_NEARBY' })).toBeNull();
     expect(routeForNotification({ type: 'MESSAGE', conversationId: 42 })).toBeNull();
+    expect(routeForNotification({ type: 'QR_SCAN', scanId: 's1' })).toBeNull();
     expect(routeForNotification({})).toBeNull();
     expect(routeForNotification(null)).toBeNull();
   });

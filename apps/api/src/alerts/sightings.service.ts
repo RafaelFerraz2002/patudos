@@ -50,6 +50,11 @@ export interface CreateSightingOptions {
    * last-seen point).
    */
   publicLocation?: LatLng;
+  /**
+   * No SIGHTING/HAVE_IT notification: the caller notifies the owner itself (a QR find sends
+   * one QR_SCAN push, not two).
+   */
+  skipNotify?: boolean;
 }
 
 @Injectable()
@@ -136,13 +141,15 @@ export class SightingsService {
       include: this.include,
     });
     const [sighting] = await this.toDtos([row], false);
-    afterResponse('sighting-created', () =>
-      this.notifications.notifyUser(
-        alert.ownerId,
-        opts.kind === 'HAVE_IT' ? 'HAVE_IT' : 'SIGHTING',
-        { alertId, sightingId: id, animalName: alert.animal.name },
-      ),
-    );
+    if (!opts.skipNotify) {
+      afterResponse('sighting-created', () =>
+        this.notifications.notifyUser(
+          alert.ownerId,
+          opts.kind === 'HAVE_IT' ? 'HAVE_IT' : 'SIGHTING',
+          { alertId, sightingId: id, animalName: alert.animal.name },
+        ),
+      );
+    }
     return { sighting: sighting!, created: true };
   }
 

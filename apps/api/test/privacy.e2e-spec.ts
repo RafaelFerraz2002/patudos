@@ -5,6 +5,7 @@ import {
   type LatLng,
   mapResponseSchema,
   publicAlertSchema,
+  publicQrPageSchema,
   sightingPageSchema,
 } from '@patudos/shared';
 import request from 'supertest';
@@ -20,6 +21,7 @@ import {
   createTestAnimal,
   createTestConversation,
   createTestFoundReport,
+  createTestQrScan,
   createTestSighting,
   minutesAgo,
   offsetSpot,
@@ -62,6 +64,8 @@ describe('privacy sweep (e2e)', () => {
   let other: TestUser;
   let finder: TestUser;
   let animalId: string;
+  /** The collar QR token: a credential for the QR page, owner-only in every body. */
+  let qrToken: string;
   let alert: Alert;
   let report: FoundReport;
   let conversationId: string;
@@ -87,6 +91,7 @@ describe('privacy sweep (e2e)', () => {
     });
     expect(animal.microchip).toBe(MICROCHIP);
     animalId = animal.id;
+    qrToken = animal.qrToken;
     alert = await createTestAlert(app, owner.auth, animalId, {
       lastSeenLocation: spot,
       lastSeenAt: minutesAgo(120),
@@ -145,6 +150,8 @@ describe('privacy sweep (e2e)', () => {
       'Rua Secreta',
       // The whole HAVE_IT sighting is owner-only: its id never reaches anyone else.
       sightingIds.haveIt,
+      qrToken,
+      '"qrToken"',
       '"ipHash"',
       '"clientRequestId"',
       '"snapshot"',
@@ -407,5 +414,47 @@ describe('privacy sweep (e2e)', () => {
     };
     expect(seen.approximate).toBe(true);
     expectFuzzed('fake owner, alert cancelled', seen.location, mine.location);
+  });
+  it('the public QR page shows no token, microchip, phone, finds or IP hashes', async () => {
+    const QR_PHONE = '+351 966 777 888';
+    await createTestQrScan(app, qrToken, {
+      message: 'Está no Largo Secreto 3',
+      contactPhone: QR_PHONE,
+      location: offsetSpot(spot, 250),
+    });
+    await createTestQrScan(app, qrToken, { message: 'Outra vez' }, other.auth);
+    await flushBackgroundJobs();
+
+    const qrForbidden = [
+      ...forbidden.filter((f) => f !== qrToken),
+      '966777888',
+      'Largo Secreto',
+      '"contactPhone"',
+      '"scans"',
+    ];
+    for (const [label, viewer] of [
+      ['qr page anon', undefined],
+      ['qr page as other', other],
+      ['qr page as finder', finder],
+    ] as const) {
+      const body = publicQrPageSchema.parse(
+        await get(`/v1/public/qr/${qrToken}`, viewer),
+      );
+      // The token only travels in the URL the visitor already has (and its app deep link).
+      expect(body.appUrl).toBe(`patudos://q/${qrToken}`);
+      const { appUrl: _appUrl, ...rest } = body;
+      assertNoLeak(label, rest, [...qrForbidden, qrToken]);
+      assertNoLeak(label, body, qrForbidden);
+    }
+
+    // The token never shows up where other people read the animal or its alerts.
+    const bodies: [string, unknown][] = [
+      ['animal as other', await get(`/v1/animals/${animalId}`, other)],
+      ['animal anon', await get(`/v1/animals/${animalId}`)],
+      ['public alert', await get(`/v1/public/alerts/${alert.publicSlug}`)],
+      ['conversations as other', await get('/v1/conversations', other)],
+    ];
+    for (const [label, body] of bodies)
+      assertNoLeak(label, body, [...qrForbidden, qrToken]);
   });
 });

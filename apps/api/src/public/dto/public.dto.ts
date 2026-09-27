@@ -22,7 +22,7 @@ import {
 import { LatLngDto, trim, whenPresent } from '../../posts/dto/post.dto.js';
 
 /** `phoneSchema`'s pattern (validated with the spaces; `normalizePhone` strips them). */
-const PHONE_PATTERN = /^\+?[0-9 ]{9,20}$/;
+export const PHONE_PATTERN = /^\+?[0-9 ]{9,20}$/;
 
 /**
  * Stored form of a validated phone, like `phoneSchema`'s transform. Not a class-transformer
@@ -36,7 +36,7 @@ export function normalizePhone(phone: string): string {
 const HONEYPOT_MAX = 200;
 
 /** The honeypot field: hidden from humans by the web form; bots fill it. */
-const Honeypot = () =>
+export const Honeypot = () =>
   applyDecorators(
     ApiPropertyOptional({
       description:

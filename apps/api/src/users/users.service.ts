@@ -164,6 +164,7 @@ export class UsersService {
       notifications,
       alertZone,
       devices,
+      qrScans,
       points,
     ] = await Promise.all([
       this.prisma.lostAlert.findMany({
@@ -203,6 +204,11 @@ export class UsersService {
       this.prisma.alertZone.findUnique({ where: { userId } }),
       this.prisma.device.findMany({
         where: { userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      // Finds on the user's animals and finds the user sent (collar QR).
+      this.prisma.qrScan.findMany({
+        where: { OR: [{ animal: { ownerId: userId } }, { scannerId: userId }] },
         orderBy: { createdAt: 'asc' },
       }),
       this.exportGeo.readForUser(userId),
@@ -310,6 +316,27 @@ export class UsersService {
           })),
         };
       }),
+      qrScans: qrScans.map((q) =>
+        q.scannerId === userId
+          ? {
+              id: q.id,
+              role: 'SCANNER',
+              animalId: q.animalId,
+              message: q.message,
+              contactPhone: q.contactPhone,
+              location: points.qrScans.get(q.id) ?? null,
+              createdAt: q.createdAt,
+            }
+          : // Finds others sent about the user's animal (no scanner identity or contact).
+            {
+              id: q.id,
+              role: 'OWNER',
+              animalId: q.animalId,
+              message: q.message,
+              sightingId: q.sightingId,
+              createdAt: q.createdAt,
+            },
+      ),
       notifications: notifications.map((n) => ({
         id: n.id,
         type: n.type,

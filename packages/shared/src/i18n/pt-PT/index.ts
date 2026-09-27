@@ -1,4 +1,4 @@
-import { animals } from './animals.js';
+import { animals, qr } from './animals.js';
 import { auth } from './auth.js';
 import { chat } from './chat.js';
 import { common } from './common.js';
@@ -18,4 +18,5 @@ export const ptPT = {
   chat,
   notifications,
   zone,
+  qr,
 } as const;
