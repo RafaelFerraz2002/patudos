@@ -17,11 +17,21 @@
     "db:reset": "pnpm --filter api db:reset",
     "seed": "pnpm --filter api seed",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\""
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
+    "ci": "pnpm lint && pnpm typecheck && pnpm test",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
     "prettier": "^3.6.2",
     "turbo": "^2.11.4",
     "typescript": "~6.0.3"
+  },
+  "lint-staged": {
+    "{apps/api,apps/mobile,apps/web,packages/shared}/**/*.{ts,tsx,js,mjs}": "eslint --flag v10_config_lookup_from_file --no-warn-ignored --fix --max-warnings=0",
+    "*.{ts,tsx,js,mjs,json,md,yml,yaml}": "prettier --write"
   }
 }
