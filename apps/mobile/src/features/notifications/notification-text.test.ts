@@ -76,6 +76,14 @@ describe('notificationText (pt-PT)', () => {
     ).toBe('Rui: Está comigo!');
   });
 
+  it('QR_SCAN: animal name', () => {
+    expect(
+      text(
+        n('QR_SCAN', { animalId: ALERT, scanId: ALERT, animalName: 'Bolinhas', hasContact: true }),
+      ),
+    ).toBe('Alguém leu o QR de Bolinhas');
+  });
+
   it('never shows raw placeholders when the payload is incomplete', () => {
     const result = text(n('ALERT_NEARBY', { alertId: ALERT }));
     expect(result).not.toMatch(/\{\{/);

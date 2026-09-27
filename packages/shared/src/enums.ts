@@ -51,6 +51,9 @@ export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
  *   recipient's side of the match: `'ALERT'` for the alert owner, `'FOUND'` for the finder
  *   (rows written before it existed have no `side`; treat them as `'ALERT'`)
  * - `MESSAGE` `{ conversationId, fromUserId, fromName, preview }`
+ * - `QR_SCAN` `{ animalId, scanId, animalName, hasContact }` — someone sent "I found this
+ *   animal" from the collar QR page; `hasContact` is true when the scan carries a phone or a
+ *   signed-in scanner the owner can message
  */
 export const NOTIFICATION_TYPES = [
   'ALERT_NEARBY',
@@ -59,6 +62,7 @@ export const NOTIFICATION_TYPES = [
   'HAVE_IT',
   'MATCH',
   'MESSAGE',
+  'QR_SCAN',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

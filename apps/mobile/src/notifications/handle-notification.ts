@@ -40,6 +40,11 @@ export function routeForNotification(
       const conversationId = id(data, 'conversationId');
       return conversationId ? `/chat/${conversationId}` : null;
     }
+    case 'QR_SCAN': {
+      const animalId = id(data, 'animalId');
+      // Task 4 adds the /animals/[id]/qr screen; the cast goes once the typed route exists.
+      return animalId ? (`/animals/${animalId}/qr` as Href) : null;
+    }
     default:
       return null;
   }

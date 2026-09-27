@@ -17,6 +17,7 @@ export const chat = {
   about: 'Sobre',
   aboutAlert: 'Sobre o alerta de {{name}}',
   aboutFound: 'Sobre um {{species}} encontrado',
+  aboutQr: 'Leitura do QR de {{name}}',
   today: 'Hoje',
   yesterday: 'Ontem',
   report: 'Denunciar',

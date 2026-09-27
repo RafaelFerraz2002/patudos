@@ -62,6 +62,7 @@ export const common = {
     CANNOT_CHAT_WITH_SELF: 'Não podes iniciar uma conversa contigo próprio/a.',
     CONTEXT_NOT_FOUND: 'O alerta ou registo desta conversa já não existe.',
     USER_BLOCKED: 'Não é possível interagir com este utilizador.',
+    QR_NOT_FOUND: 'Este código QR já não é válido.',
     notFoundScreen: 'Este ecrã não existe.',
     goHome: 'Ir para o início',
   },

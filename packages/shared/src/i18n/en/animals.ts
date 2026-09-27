@@ -1,4 +1,4 @@
-import { type animals as ptAnimals } from '../pt-PT/animals.js';
+import { type animals as ptAnimals, type qr as ptQr } from '../pt-PT/animals.js';
 import { type DeepStringify } from '../types.js';
 
 export const animals: DeepStringify<typeof ptAnimals> = {
@@ -168,5 +168,43 @@ export const animals: DeepStringify<typeof ptAnimals> = {
     postThumb: 'Post {{index}} of {{total}}',
     multiPhoto: 'Several photos',
     openPost: 'Open post',
+  },
+};
+
+export const qr: DeepStringify<typeof ptQr> = {
+  title: 'QR collar tag',
+  subtitle: "{{name}}'s code for the collar",
+  explain:
+    "Anyone who scans this code with their phone camera sees {{name}}'s profile and can tell you straight away, even without the app. Your phone number and address never show.",
+  download: 'Download image',
+  share: 'Share tag (PDF)',
+  print: 'Print tag',
+  regenerate: 'Regenerate code',
+  regenerateTitle: 'Regenerate the QR code?',
+  regenerateBody:
+    "The current code stops working immediately. You'll need to print a new tag for the collar.",
+  regenerateConfirm: 'Yes, regenerate',
+  regenerated: 'Code regenerated. Print the new tag.',
+  scans: 'Scans',
+  scansEmpty: 'Nobody has scanned the code yet',
+  scansEmptyBody: 'When someone scans the tag and lets you know, their message shows up here.',
+  scanAnonymous: 'Someone without an account',
+  scanWithContact: 'Left a contact',
+  call: 'Call {{phone}}',
+  openAlert: 'View on the alert',
+  tagTitle: 'Found me?',
+  tagBody: 'Scan the code to tell my owner.',
+  found: {
+    title: 'I found this pet',
+    body: "Tell {{name}}'s owner. Only the owner sees your message, your phone number and the location.",
+    message: 'Message for the owner',
+    messagePlaceholder: "E.g.: It's with me, near the Bolhão market.",
+    phone: 'Your phone number (optional)',
+    location: 'Where the pet is (optional)',
+    submit: 'Tell the owner',
+    thanks: "Thank you! {{name}}'s owner has been notified.",
+    openInApp: 'Open in the app',
+    activeAlertBanner: '{{name}} has been reported missing',
+    shareText: 'Help {{name}} get back home: {{url}}',
   },
 };

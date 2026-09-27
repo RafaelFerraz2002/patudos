@@ -21,6 +21,7 @@ export const notifications = {
     HAVE_IT: 'Alguém diz ter {{animalName}}',
     MATCH: 'Possível correspondência para {{animalName}} ({{score}}%)',
     MESSAGE: '{{fromName}}: {{preview}}',
+    QR_SCAN: 'Alguém leu o QR de {{animalName}}',
   },
   pushTitle: {
     ALERT_NEARBY: 'Animal desaparecido perto de ti',
@@ -29,6 +30,7 @@ export const notifications = {
     HAVE_IT: 'Alguém tem o teu animal',
     MATCH: 'Possível correspondência',
     MESSAGE: 'Nova mensagem',
+    QR_SCAN: 'Alguém encontrou o teu animal',
   },
 } as const;
 

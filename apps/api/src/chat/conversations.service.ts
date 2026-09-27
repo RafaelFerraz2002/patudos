@@ -227,6 +227,8 @@ export class ConversationsService {
         );
         return alert.ownerId;
       }
+      // Phase 4 Task 2 resolves the animal owner; until then no QR context exists.
+      if (dto.contextType === 'QR_SCAN') throw contextNotFound();
       const report = await this.found.get(dto.contextId, callerId);
       return report.reporter.id;
     } catch (err) {

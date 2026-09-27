@@ -79,6 +79,7 @@ export type PublicAnimal = z.infer<typeof publicAnimalSchema>;
 /** Owner view: adds the private fields. */
 export const ownerAnimalSchema = publicAnimalSchema.extend({
   microchip: z.string().nullable(),
+  /** Collar QR token (`/q/:token`); owner-only, never in any public body. Regenerable. */
   qrToken: z.string(),
 });
 export type OwnerAnimal = z.infer<typeof ownerAnimalSchema>;

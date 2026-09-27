@@ -169,3 +169,42 @@ export const animals = {
     openPost: 'Abrir publicação',
   },
 } as const;
+
+// Collar QR: owner screen, scans inbox, printed tag and the public "Encontrei este animal" page.
+export const qr = {
+  title: 'Coleira QR',
+  subtitle: 'O código de {{name}} para pôr na coleira',
+  explain:
+    'Quem ler este código com a câmara do telemóvel vê o perfil de {{name}} e pode avisar-te logo, mesmo sem ter a app. O teu telefone e a tua morada nunca aparecem.',
+  download: 'Descarregar imagem',
+  share: 'Partilhar chapa (PDF)',
+  print: 'Imprimir chapa',
+  regenerate: 'Regenerar código',
+  regenerateTitle: 'Regenerar o código QR?',
+  regenerateBody:
+    'O código atual deixa de funcionar de imediato. Vais ter de imprimir e pôr uma chapa nova na coleira.',
+  regenerateConfirm: 'Sim, regenerar',
+  regenerated: 'Código regenerado. Imprime a chapa nova.',
+  scans: 'Leituras',
+  scansEmpty: 'Ainda ninguém leu o código',
+  scansEmptyBody: 'Quando alguém ler a chapa e te avisar, a mensagem aparece aqui.',
+  scanAnonymous: 'Alguém sem conta',
+  scanWithContact: 'Deixou contacto',
+  call: 'Ligar para {{phone}}',
+  openAlert: 'Ver no alerta',
+  tagTitle: 'Encontraste-me?',
+  tagBody: 'Lê o código para avisar o meu dono.',
+  found: {
+    title: 'Encontrei este animal',
+    body: 'Avisa o dono de {{name}}. Só o dono vê a tua mensagem, o teu telefone e a localização.',
+    message: 'Mensagem para o dono',
+    messagePlaceholder: 'Ex.: Está comigo, perto do mercado do Bolhão.',
+    phone: 'O teu telefone (opcional)',
+    location: 'Onde está o animal (opcional)',
+    submit: 'Avisar o dono',
+    thanks: 'Obrigado! O dono de {{name}} já foi avisado.',
+    openInApp: 'Abrir na app',
+    activeAlertBanner: '{{name}} está dado/a como desaparecido/a',
+    shareText: 'Ajuda {{name}} a voltar para casa: {{url}}',
+  },
+} as const;

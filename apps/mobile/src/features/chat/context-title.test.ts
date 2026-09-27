@@ -15,4 +15,10 @@ describe('conversationContext', () => {
       conversationContext({ contextType: 'FOUND_REPORT', contextTitle: 'DOG' }, t, 'pt-PT'),
     ).toBe('chat.aboutFound{"species":"cão"}');
   });
+
+  it('names the animal of a QR scan', () => {
+    expect(
+      conversationContext({ contextType: 'QR_SCAN', contextTitle: 'Bolinhas' }, t, 'pt-PT'),
+    ).toBe('chat.aboutQr{"name":"Bolinhas"}');
+  });
 });
