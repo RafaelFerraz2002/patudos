@@ -1,0 +1,33 @@
+# gitleaks configuration: the default ruleset plus allowlists for development-only values that
+# are documented on purpose (docker-compose.yml defaults, .env.example placeholders, the e2e env).
+# None of these is ever used in production: the production stack reads .env.prod (git-ignored).
+# Run locally: gitleaks detect --no-git --config .gitleaks.toml   (install: brew install gitleaks)
+
+title = "patudos"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documented dev-only defaults and placeholders"
+regexTarget = "match"
+regexes = [
+  '''dev-only-[a-z0-9-]+''',
+  '''e2e-only-[a-z0-9-]+''',
+  '''patudos-(dev|test)''',
+  '''change-me''',
+]
+
+[[allowlists]]
+description = "Files that only hold placeholders, test fixtures or build output"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)\.env\.prod\.example$''',
+  '''^apps/api/test/e2e-env\.ts$''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist(-seed)?/''',
+  '''(^|/)\.turbo/''',
+  '''(^|/)apps/mobile/android/''',
+  '''(^|/)pnpm-lock\.yaml$''',
+]

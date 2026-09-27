@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { AppError } from './errors/app-error.js';
 import { IDEMPOTENCY_HEADER, parseIdempotencyKey } from './idempotency.js';
 
-const KEY = '3f2b8c1e-7d4a-4f6b-9c2e-1a5d8e7f9b0c';
+const KEY = '3f2b8c1e-7d4a-4f6b-9c2e-1a5d8e7f9b0c'; // gitleaks:allow (fixture UUID)
 
 describe('parseIdempotencyKey', () => {
   it('names the header', () => {
