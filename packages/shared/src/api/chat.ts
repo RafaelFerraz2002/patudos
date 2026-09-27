@@ -39,7 +39,8 @@ export const messagePageSchema = cursorPageSchema(messageSchema);
 
 /**
  * Start (or reopen) a conversation about a context. `contextId` is the alert id (`ALERT`),
- * the found report id (`FOUND_REPORT`) or the animal id (`QR_SCAN`, scanner ↔ animal owner).
+ * the found report id (`FOUND_REPORT`) or the caller's own `QrScan` id (`QR_SCAN`: the
+ * scanner ↔ the animal owner; someone else's scan or an unknown id is 404 CONTEXT_NOT_FOUND).
  */
 export const createConversationBodySchema = z.object({
   contextType: z.enum(['ALERT', 'FOUND_REPORT', 'QR_SCAN']),

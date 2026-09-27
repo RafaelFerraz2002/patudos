@@ -110,7 +110,7 @@ que enviou em conversas de outros são apagadas (a conversa fica com “utilizad
 - `Sighting` id, alertId, reporterId? (null = anónimo via web), kind(SEEN|HAVE_IT), seenAt, location (exato), publicLocation (fuzzed), note, photoId?, contactPhone? (só HAVE_IT, só para o dono), ipHash? (anónimos), clientRequestId? (unique com reporterId), createdAt
 - `FoundReport` id, reporterId, species, size, colors[], sex, note, custody(WITH_ME|SEEN_ON_STREET), location (exato), publicLocation (fuzzed), foundAt, status(OPEN|REUNITED|CLOSED), clientRequestId? (unique com reporterId), resolvedAt?, createdAt + `FoundReportPhoto`
 - `Match` id, alertId, foundReportId, strategy ('rules-v1' | futuro 'image-v2'), score (0–100), reasons jsonb [{code, params}], dismissedAt?, createdAt — unique(alertId, foundReportId, strategy)
-- `Conversation` id, ownerId, otherUserId?, contextType(ALERT|FOUND_REPORT|QR_SCAN), contextId, ownerSharesPhone, ownerSharesEmail, otherSharesPhone, otherSharesEmail, lastMessageAt? — unique(contextType, contextId, otherUserId)
+- `Conversation` id, ownerId, otherUserId?, contextType(ALERT|FOUND_REPORT|QR_SCAN), contextId, ownerSharesPhone, ownerSharesEmail, otherSharesPhone, otherSharesEmail, lastMessageAt? — unique(contextType, contextId, otherUserId) — `contextId` = id do alerta (ALERT), do encontrado (FOUND_REPORT) ou da própria leitura `QrScan` de quem inicia (QR_SCAN)
 - `Message` id, conversationId, senderId? (as mensagens de quem apaga a conta são apagadas), body, createdAt, readAt?
 - `QrScan` id, animalId, location?, message?, contactPhone? (se a pessoa quiser deixar), ipHash, createdAt
 

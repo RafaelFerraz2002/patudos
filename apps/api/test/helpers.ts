@@ -305,7 +305,10 @@ export async function createTestFoundReport(
 
 // ---------- chat ----------
 
-/** `auth`'s user starts (or reopens) a conversation about someone else's alert / found report. */
+/**
+ * `auth`'s user starts (or reopens) a conversation about someone else's alert / found report,
+ * or about one of their own collar QR finds (`QR_SCAN`: `contextId` = their QrScan id).
+ */
 export async function createTestConversation(
   app: INestApplication,
   auth: { Authorization: string },

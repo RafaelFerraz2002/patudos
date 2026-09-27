@@ -30,9 +30,9 @@ import {
 import { QrService } from './qr.service.js';
 
 /**
- * Endpoints behind the public page `/q/:token` the collar QR opens. Anonymous or signed in
- * (a signed-in scanner is recorded on the find). Not cached: a regenerated token must stop
- * working at once.
+ * Endpoints behind the public page `/q/:token` the collar QR opens. The page is the same
+ * for everyone; a find is anonymous or signed in (a signed-in scanner is recorded on it).
+ * Not cached: a regenerated token must stop working at once.
  */
 @ApiTags('public')
 @Public()
@@ -50,11 +50,7 @@ export class PublicQrController {
     description:
       'Unknown/regenerated token or suspended owner: 404 QR_NOT_FOUND',
   })
-  get(
-    @Param('token') token: string,
-    // Accepted so the route behaves like the POST; the page is the same for everyone.
-    @OptionalUser() _viewer: AuthUser | null,
-  ): Promise<PublicQrPageDto> {
+  get(@Param('token') token: string): Promise<PublicQrPageDto> {
     return this.qr.publicPage(token);
   }
 

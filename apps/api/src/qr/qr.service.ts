@@ -24,6 +24,7 @@ import {
   toPage,
 } from '../common/pagination/cursor.js';
 import { type Env } from '../config/env.js';
+import { type Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { toPosterLocale } from '../pdf/poster.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -56,6 +57,13 @@ function qrNotFound(): AppError {
     HttpStatus.NOT_FOUND,
     'QR code not found',
   );
+}
+
+/** Scans the owner sees: anonymous ones and those of users not blocked either way. */
+function visibleScans(hidden: string[]): Prisma.QrScanWhereInput {
+  return hidden.length
+    ? { OR: [{ scannerId: null }, { scannerId: { notIn: hidden } }] }
+    : {};
 }
 
 /** A filled honeypot means a bot: the request is dropped silently. */
@@ -96,7 +104,7 @@ export class QrService {
 
   async info(ownerId: string, animalId: string): Promise<QrInfoDto> {
     const animal = await this.animals.findOwnedOrThrow(animalId, ownerId);
-    return this.toInfo(animal.id, animal.qrToken);
+    return this.toInfo(ownerId, animal.id, animal.qrToken);
   }
 
   async png(ownerId: string, animalId: string): Promise<Buffer> {
@@ -128,7 +136,7 @@ export class QrService {
           data: { qrToken: makeQrToken() },
           select: { id: true, qrToken: true },
         });
-        return this.toInfo(row.id, row.qrToken);
+        return this.toInfo(ownerId, row.id, row.qrToken);
       } catch (err) {
         if (
           attempt < TOKEN_ATTEMPTS &&
@@ -154,12 +162,7 @@ export class QrService {
     const rows = await this.prisma.qrScan.findMany({
       where: {
         animalId: animal.id,
-        AND: [
-          cursorWhere(decodeCursor(query.cursor)),
-          hidden.length
-            ? { OR: [{ scannerId: null }, { scannerId: { notIn: hidden } }] }
-            : {},
-        ],
+        AND: [cursorWhere(decodeCursor(query.cursor)), visibleScans(hidden)],
       },
       orderBy: [...cursorOrderBy],
       take: query.limit + 1,
@@ -222,6 +225,17 @@ export class QrService {
     const message = dto.message || null;
     const location = dto.location ?? null;
 
+    // The scan first: whatever happens next, a find is never lost and no sighting is left
+    // without its scan.
+    const scanId = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.qrScan.create({
+        data: { animalId: animal.id, scannerId, message, contactPhone, ipHash },
+        select: { id: true },
+      });
+      if (location) await this.geo.setLocation(tx, row.id, location);
+      return row.id;
+    });
+
     const sightingId = isOwner
       ? null
       : await this.haveItSighting(animal.id, scannerId, {
@@ -230,22 +244,12 @@ export class QrService {
           contactPhone,
           ipHash,
         });
-
-    const scanId = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.qrScan.create({
-        data: {
-          animalId: animal.id,
-          scannerId,
-          message,
-          contactPhone,
-          ipHash,
-          sightingId,
-        },
-        select: { id: true },
+    if (sightingId) {
+      await this.prisma.qrScan.update({
+        where: { id: scanId },
+        data: { sightingId },
       });
-      if (location) await this.geo.setLocation(tx, row.id, location);
-      return row.id;
-    });
+    }
 
     if (!isOwner) {
       afterResponse('qr-scan', () =>
@@ -325,22 +329,24 @@ export class QrService {
     }
   }
 
-  private async toInfo(animalId: string, token: string): Promise<QrInfoDto> {
-    const [scansCount, last] = await Promise.all([
-      this.prisma.qrScan.count({ where: { animalId } }),
-      this.prisma.qrScan.findFirst({
-        where: { animalId },
-        orderBy: [...cursorOrderBy],
-        select: { createdAt: true },
-      }),
-    ]);
+  private async toInfo(
+    ownerId: string,
+    animalId: string,
+    token: string,
+  ): Promise<QrInfoDto> {
+    const hidden = await this.blocks.hiddenUserIds(ownerId);
+    const stats = await this.prisma.qrScan.aggregate({
+      where: { animalId, ...visibleScans(hidden) },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    });
     return {
       token,
       url: qrWebUrl(this.webBaseUrl, token),
       pngUrl: `/v1/animals/${animalId}/qr.png`,
       pdfUrl: `/v1/animals/${animalId}/qr.pdf`,
-      scansCount,
-      lastScanAt: last?.createdAt.toISOString() ?? null,
+      scansCount: stats._count._all,
+      lastScanAt: stats._max.createdAt?.toISOString() ?? null,
     };
   }
 }

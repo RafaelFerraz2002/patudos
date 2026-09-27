@@ -51,7 +51,7 @@ export interface ConversationAccess {
   otherUserId: string | null;
 }
 
-/** Conversation photos: the first READY photo of the alert / found report / animal. */
+/** Conversation photos: the first READY photo of the alert / found report / scanned animal. */
 const contextPhotos = {
   include: { photo: true },
   orderBy: { position: 'asc' },
@@ -228,21 +228,22 @@ export class ConversationsService {
         return alert.ownerId;
       }
       if (dto.contextType === 'QR_SCAN') {
-        // contextId = the animal whose collar QR was read; any signed-in user who found it
-        // may talk to its owner, unless one of them blocked the other.
-        const animal = isUUID(dto.contextId)
-          ? await this.prisma.animal.findUnique({
-              where: { id: dto.contextId },
-              select: { ownerId: true },
+        // contextId = one of the caller's own finds (QrScan): only someone who actually read
+        // the collar QR can reach the owner, and never while one blocked the other.
+        const scan = isUUID(dto.contextId)
+          ? await this.prisma.qrScan.findFirst({
+              where: { id: dto.contextId, scannerId: callerId },
+              select: { animal: { select: { ownerId: true } } },
             })
           : null;
-        if (!animal) throw contextNotFound();
+        if (!scan) throw contextNotFound();
+        const ownerId = scan.animal.ownerId;
         if (
-          animal.ownerId !== callerId &&
-          (await this.blocks.isBlockedEitherWay(animal.ownerId, callerId))
+          ownerId !== callerId &&
+          (await this.blocks.isBlockedEitherWay(ownerId, callerId))
         )
           throw contextNotFound();
-        return animal.ownerId;
+        return ownerId;
       }
       const report = await this.found.get(dto.contextId, callerId);
       return report.reporter.id;
@@ -277,8 +278,8 @@ export class ConversationsService {
       rows.filter((r) => r.contextType === type).map((r) => r.contextId);
     const alertIds = idsOf('ALERT');
     const foundIds = idsOf('FOUND_REPORT');
-    const animalIds = idsOf('QR_SCAN');
-    const [alerts, reports, animals] = await Promise.all([
+    const scanIds = idsOf('QR_SCAN');
+    const [alerts, reports, scans] = await Promise.all([
       alertIds.length
         ? this.prisma.lostAlert.findMany({
             where: { id: { in: alertIds } },
@@ -295,10 +296,13 @@ export class ConversationsService {
             select: { id: true, species: true, photos: contextPhotos },
           })
         : [],
-      animalIds.length
-        ? this.prisma.animal.findMany({
-            where: { id: { in: animalIds } },
-            select: { id: true, name: true, photos: contextPhotos },
+      scanIds.length
+        ? this.prisma.qrScan.findMany({
+            where: { id: { in: scanIds } },
+            select: {
+              id: true,
+              animal: { select: { name: true, photos: contextPhotos } },
+            },
           })
         : [],
     ]);
@@ -314,8 +318,8 @@ export class ConversationsService {
       map.set(a.id, { title: a.animal.name, thumb: thumb(a.photos) });
     for (const r of reports)
       map.set(r.id, { title: r.species, thumb: thumb(r.photos) });
-    for (const a of animals)
-      map.set(a.id, { title: a.name, thumb: thumb(a.photos) });
+    for (const q of scans)
+      map.set(q.id, { title: q.animal.name, thumb: thumb(q.animal.photos) });
     return map;
   }
 }

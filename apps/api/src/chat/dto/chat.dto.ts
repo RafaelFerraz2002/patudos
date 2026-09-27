@@ -23,7 +23,7 @@ import { PhotoVariantDto } from '../../media/photo.mapper.js';
 import { trim } from '../../posts/dto/post.dto.js';
 import { PublicUserDto } from '../../users/dto/user.dto.js';
 
-/** Contexts a conversation can be started about (`QR_SCAN`: contextId = animal id). */
+/** Contexts a conversation can be started about (`QR_SCAN`: contextId = the caller's own QrScan id). */
 export const CHAT_START_CONTEXTS = [
   'ALERT',
   'FOUND_REPORT',
