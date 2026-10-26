@@ -12,6 +12,7 @@ import { ChatModule } from './chat/chat.module.js';
 import { FoundModule } from './found/found.module.js';
 import { AppThrottlerGuard } from './common/app-throttler.guard.js';
 import { JwtAuthGuard, RolesGuard } from './common/auth/index.js';
+import { httpLoggerOptions } from './common/logging.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { type Env, validateEnv } from './config/env.js';
@@ -42,19 +43,15 @@ import { UsersModule } from './users/users.module.js';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
-        pinoHttp: {
+        // No raw IP, query string (GPS) or forwarding headers in the logs (common/logging.ts).
+        pinoHttp: httpLoggerOptions({
           level: config.get('LOG_LEVEL', { infer: true }),
-          // The proxy secret travels on every web → API call; never write it to the logs.
-          redact: [
-            'req.headers.authorization',
-            'req.headers.cookie',
-            'req.headers["x-patudos-proxy-secret"]',
-          ],
-          transport:
-            config.get('NODE_ENV', { infer: true }) === 'development'
-              ? { target: 'pino-pretty', options: { singleLine: true } }
-              : undefined,
-        },
+          proxySecret: config.get('PROXY_SHARED_SECRET', { infer: true }),
+          ipHashSecret:
+            config.get('IP_HASH_SECRET', { infer: true }) ??
+            config.get('JWT_ACCESS_SECRET', { infer: true }),
+          pretty: config.get('NODE_ENV', { infer: true }) === 'development',
+        }),
       }),
     }),
     ThrottlerModule.forRootAsync({
