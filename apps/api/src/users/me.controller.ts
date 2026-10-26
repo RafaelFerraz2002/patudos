@@ -18,6 +18,7 @@ import { AUTH_ERROR_CODES } from '@patudos/shared';
 import { PasswordService } from '../auth/password.service.js';
 import { type AuthUser, CurrentUser } from '../common/auth/index.js';
 import { AppError } from '../common/errors/app-error.js';
+import { AccountDeleteThrottle } from '../common/throttle.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DeleteMeDto, PrivateUserDto, UpdateMeDto } from './dto/user.dto.js';
 import { UsersService } from './users.service.js';
@@ -45,6 +46,7 @@ export class MeController {
   }
 
   @Delete()
+  @AccountDeleteThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({
     description: 'Account and all its data permanently deleted',

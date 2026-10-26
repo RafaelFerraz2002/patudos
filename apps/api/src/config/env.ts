@@ -29,6 +29,10 @@ const baseSchema = z.object({
   THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(120),
   /** Rate limit for auth endpoints (requests per minute per IP). */
   THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(10),
+  /** POST /auth/refresh and /auth/logout (requests per minute per IP; shared CGNAT IPs). */
+  THROTTLE_REFRESH_LIMIT: z.coerce.number().int().positive().default(60),
+  /** DELETE /me, which checks the password (requests per hour per user). */
+  THROTTLE_ACCOUNT_DELETE_LIMIT: z.coerce.number().int().positive().default(5),
   /** Rate limit for POST /reports (requests per minute per user). */
   THROTTLE_REPORT_LIMIT: z.coerce.number().int().positive().default(10),
   /** Rate limits for creating posts / comments (requests per minute per user). */
