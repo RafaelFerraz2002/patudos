@@ -158,27 +158,34 @@ export class AuthService {
           orderBy: { createdAt: 'desc' },
         })
       : null;
-    if (!user || !reset || reset.attempts >= RESET_MAX_ATTEMPTS)
+    if (!user || !reset) throw invalidResetCode();
+
+    // Reserve the attempt before the (slow) hash check, so parallel guesses cannot all read
+    // the same `attempts` and get past the limit (audit CODE-08).
+    const reserved = await this.prisma.passwordResetCode.updateMany({
+      where: {
+        id: reset.id,
+        usedAt: null,
+        attempts: { lt: RESET_MAX_ATTEMPTS },
+      },
+      data: { attempts: { increment: 1 } },
+    });
+    if (reserved.count !== 1) throw invalidResetCode();
+    if (!(await this.passwords.verify(reset.codeHash, dto.code)))
       throw invalidResetCode();
 
-    if (!(await this.passwords.verify(reset.codeHash, dto.code))) {
-      await this.prisma.passwordResetCode.update({
-        where: { id: reset.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw invalidResetCode();
-    }
-
-    await this.prisma.$transaction([
-      this.prisma.passwordResetCode.update({
-        where: { id: reset.id },
+    const passwordHash = await this.passwords.hash(dto.newPassword);
+    const applied = await this.prisma.$transaction(async (tx) => {
+      // Single use, also under concurrency: only one request can mark the code as used.
+      const claimed = await tx.passwordResetCode.updateMany({
+        where: { id: reset.id, usedAt: null },
         data: { usedAt: new Date() },
-      }),
-      this.prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: await this.passwords.hash(dto.newPassword) },
-      }),
-    ]);
+      });
+      if (claimed.count !== 1) return false;
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      return true;
+    });
+    if (!applied) throw invalidResetCode();
     await this.tokens.revokeAllForUser(user.id);
   }
 }

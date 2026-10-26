@@ -239,6 +239,55 @@ describe('auth (e2e)', () => {
       .expect(422);
   });
 
+  it('reserves each reset attempt before verifying, so parallel guesses cannot exceed 5', async () => {
+    const prisma = app.get(PrismaService);
+    const { email, user } = await registerUser(app);
+    await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+    const code = /\b(\d{6})\b/.exec(await latestMailText(email))?.[1];
+    expect(code).toBeDefined();
+    const wrong = (i: number) =>
+      String((Number(code) + 1 + i) % 1_000_000).padStart(6, '0');
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        http()
+          .post('/v1/auth/password/reset')
+          .send({ email, code: wrong(i), newPassword: 'brand-new-password' }),
+      ),
+    );
+    for (const r of results) {
+      expect(r.status).toBe(400);
+      expect(r.body.code).toBe('INVALID_RESET_CODE');
+    }
+    // Only 5 guesses were checked against the hash; the rest were refused up front.
+    const reset = await prisma.passwordResetCode.findFirstOrThrow({
+      where: { userId: user.id, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(reset.attempts).toBe(5);
+    // Out of attempts: even the right code is refused now.
+    await http()
+      .post('/v1/auth/password/reset')
+      .send({ email, code, newPassword: 'brand-new-password' })
+      .expect(400);
+  });
+
+  it('accepts the right reset code only once, even with parallel requests', async () => {
+    const { email } = await registerUser(app);
+    await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+    const code = /\b(\d{6})\b/.exec(await latestMailText(email))?.[1];
+    const results = await Promise.all(
+      ['first-new-password', 'second-new-password', 'third-new-password'].map(
+        (newPassword) =>
+          http()
+            .post('/v1/auth/password/reset')
+            .send({ email, code, newPassword }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 204)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 400)).toHaveLength(2);
+  });
+
   it('resets the password with the emailed code and invalidates old sessions', async () => {
     const { email, tokens } = await registerUser(app);
 
