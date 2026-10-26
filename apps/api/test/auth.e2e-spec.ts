@@ -109,13 +109,93 @@ describe('auth (e2e)', () => {
       .set('Authorization', `Bearer ${second.accessToken}`)
       .expect(200);
 
-    // Inside the grace window (REFRESH_REUSE_GRACE_SECONDS) presenting the token that was just
-    // rotated is a lost response being retried: 401, but the new branch stays alive.
-    const retry = await http()
+    // Past the window, a replay of a rotated token → theft suspected → family revoked.
+    await prisma.refreshToken.update({
+      where: { tokenHash: hashToken(tokens.refreshToken) },
+      data: { revokedAt: new Date(Date.now() - 31_000) },
+    });
+    const replay = await http()
       .post('/v1/auth/refresh')
       .send({ refreshToken: tokens.refreshToken })
       .expect(401);
-    expect(retry.body.code).toBe('INVALID_REFRESH_TOKEN');
+    expect(replay.body.code).toBe('INVALID_REFRESH_TOKEN');
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: second.refreshToken })
+      .expect(401);
+  });
+
+  it('a refresh whose response was lost can be retried with the old token inside the grace window', async () => {
+    const { tokens } = await registerUser(app);
+
+    // The server rotates T0 → T1, but the response never reaches the app (mobile timeout).
+    const lost = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+
+    // The app still only has T0 and retries: it gets a usable session back (200, not a 401
+    // that would sign it out), on the same family.
+    const retried = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    expect(retried.refreshToken).not.toBe(lost.refreshToken);
+    await http()
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${retried.accessToken}`)
+      .expect(200);
+
+    // A second lost response is recoverable too (the window counts from the first rotation).
+    const again = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    const next = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: again.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+
+    // The replacements nobody received are dead: whoever presents one holds a copy of T0's
+    // lineage that the client abandoned → theft → the whole family is revoked.
+    const stale = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: lost.refreshToken })
+      .expect(401);
+    expect(stale.body.code).toBe('INVALID_REFRESH_TOKEN');
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: next.refreshToken })
+      .expect(401);
+  });
+
+  it('inside the grace window, replaying a token whose replacement was already used is refused', async () => {
+    const { tokens } = await registerUser(app);
+    const second = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    // The client did receive T1 and used it: T0 has no business coming back.
     const third = authTokensSchema.parse(
       (
         await http()
@@ -124,21 +204,16 @@ describe('auth (e2e)', () => {
           .expect(200)
       ).body.tokens,
     );
-
-    // Past the window, a replay of a rotated token → theft suspected → family revoked.
-    await prisma.refreshToken.update({
-      where: { tokenHash: hashToken(second.refreshToken) },
-      data: { revokedAt: new Date(Date.now() - 31_000) },
-    });
     const replay = await http()
       .post('/v1/auth/refresh')
-      .send({ refreshToken: second.refreshToken })
+      .send({ refreshToken: tokens.refreshToken })
       .expect(401);
     expect(replay.body.code).toBe('INVALID_REFRESH_TOKEN');
+    // The live branch is untouched by that 401 (the app signs out and its logout revokes it).
     await http()
       .post('/v1/auth/refresh')
       .send({ refreshToken: third.refreshToken })
-      .expect(401);
+      .expect(200);
   });
 
   it('rotates atomically: two parallel refreshes with the same token → exactly one succeeds', async () => {
@@ -153,20 +228,27 @@ describe('auth (e2e)', () => {
       ),
     );
     const ok = results.filter((r) => r.status === 200);
-    const rejected = results.filter((r) => r.status === 401);
-    expect(ok).toHaveLength(1);
-    expect(rejected).toHaveLength(results.length - 1);
-    for (const r of rejected) expect(r.body.code).toBe('INVALID_REFRESH_TOKEN');
+    const rejected = results.filter((r) => r.status !== 200);
+    expect(ok.length).toBeGreaterThanOrEqual(1);
+    for (const r of rejected) {
+      expect(r.status).toBe(401);
+      expect(r.body.code).toBe('INVALID_REFRESH_TOKEN');
+    }
 
-    // A single live branch: only the winner's token is still usable.
-    const live = await prisma.refreshToken.count({
+    // A single live branch: requests that arrive after the winner committed fall in the grace
+    // window and each replaces the previous unused token, so only one token stays usable.
+    const live = await prisma.refreshToken.findMany({
       where: { userId: user.id, revokedAt: null },
+      select: { tokenHash: true },
     });
-    expect(live).toBe(1);
-    const winner = authTokensSchema.parse(ok[0]!.body.tokens);
+    expect(live).toHaveLength(1);
+    const winner = ok
+      .map((r) => authTokensSchema.parse(r.body.tokens))
+      .find((t) => hashToken(t.refreshToken) === live[0]!.tokenHash);
+    expect(winner).toBeDefined();
     await http()
       .post('/v1/auth/refresh')
-      .send({ refreshToken: winner.refreshToken })
+      .send({ refreshToken: winner!.refreshToken })
       .expect(200);
   });
 
