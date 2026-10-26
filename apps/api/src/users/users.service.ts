@@ -5,6 +5,7 @@ import { type Prisma } from '../generated/prisma/client.js';
 import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ErasureGeoRepository } from './erasure.geo.repository.js';
 import { ExportGeoRepository } from './export.geo.repository.js';
 import {
   type PrivateUserDto,
@@ -34,6 +35,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly exportGeo: ExportGeoRepository,
+    private readonly erasureGeo: ErasureGeoRepository,
   ) {}
 
   toPublicDto(user: PublicUserRow): PublicUserDto {
@@ -108,7 +110,8 @@ export class UsersService {
    * GDPR erasure: the user row goes away with everything hanging off it (cascades),
    * then the photo objects are removed from storage. Conversations they own go with them;
    * in conversations they joined, their messages are erased and the owner keeps the
-   * conversation with a deleted counterpart (`otherUserId` set null) — PLAN §2.
+   * conversation with a deleted counterpart (`otherUserId` set null) — PLAN §2. Their
+   * sightings and collar-QR finds stay for the animal owner, anonymised (decision 45).
    */
   async deleteAccount(userId: string): Promise<void> {
     const photos = await this.prisma.photo.findMany({
@@ -121,6 +124,7 @@ export class UsersService {
       this.prisma.$executeRaw`
         DELETE FROM "Notification"
         WHERE type = 'MESSAGE' AND payload->>'fromUserId' = ${userId}`,
+      ...this.erasureGeo.anonymizeLeftovers(userId),
       this.prisma.user.delete({ where: { id: userId } }),
     ]);
 

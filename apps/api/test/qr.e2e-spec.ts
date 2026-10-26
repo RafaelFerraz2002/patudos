@@ -544,24 +544,88 @@ describe('collar QR (e2e)', () => {
       expect(info.lastScanAt).toBe(page.items[0]!.createdAt);
     });
 
-    it('a deleted scanner shows as scanner: null and the find stays', async () => {
+    it('a deleted scanner: the find stays, but their phone, message and location are erased (here and on the HAVE_IT sighting)', async () => {
       const { owner, animal } = await ownerWithAnimal();
+      const spot = remoteSpot();
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenLocation: spot,
+      });
       const scanner = await registerUser(app);
+      const where = offsetSpot(spot, 700);
       const id = await createTestQrScan(
         app,
         animal.qrToken,
-        { message: 'Está comigo' },
+        {
+          message: 'Está comigo, Rua X 12',
+          contactPhone: '+351912345678',
+          location: where,
+        },
         scanner.auth,
       );
+      // Someone else's find on the same animal is untouched.
+      const other = await registerUser(app);
+      const otherId = await createTestQrScan(
+        app,
+        animal.qrToken,
+        { message: 'Outro', contactPhone: '+351934567890', location: where },
+        other.auth,
+      );
+      await flushBackgroundJobs();
+      const sightingId = (
+        await prisma.qrScan.findUniqueOrThrow({ where: { id } })
+      ).sightingId!;
+      expect(sightingId).toBeTruthy();
+
       await http()
         .delete('/v1/me')
         .set(scanner.auth)
         .send({ password: TEST_PASSWORD })
         .expect(204);
+
       const page = await scansOf(owner, animal.id);
-      expect(page.items).toEqual([
-        expect.objectContaining({ id, scanner: null, message: 'Está comigo' }),
-      ]);
+      expect(page.items.find((i) => i.id === id)).toMatchObject({
+        id,
+        scanner: null,
+        message: null,
+        contactPhone: null,
+        location: null,
+        sightingId,
+      });
+      expect(page.items.find((i) => i.id === otherId)).toMatchObject({
+        message: 'Outro',
+        contactPhone: '+351934567890',
+        location: expect.objectContaining({ lat: expect.any(Number) }),
+      });
+
+      const sighting = await prisma.sighting.findUniqueOrThrow({
+        where: { id: sightingId },
+      });
+      expect(sighting).toMatchObject({
+        kind: 'HAVE_IT',
+        reporterId: null,
+        note: null,
+        contactPhone: null,
+        ipHash: null,
+      });
+      const [points] = await prisma.$queryRaw<{ same: boolean }[]>`
+        SELECT ST_Equals(location::geometry, "publicLocation"::geometry) AS same
+        FROM "Sighting" WHERE id = ${sightingId}::uuid`;
+      expect(points!.same).toBe(true);
+      // The owner still sees that someone had the animal, without the exact point.
+      const own = await http()
+        .get(`/v1/alerts/${alert.id}/sightings`)
+        .set(owner.auth)
+        .expect(200);
+      const item = (
+        own.body.items as {
+          id: string;
+          location: { lat: number; lng: number };
+          contactPhone: string | null;
+          note: string | null;
+        }[]
+      ).find((i) => i.id === sightingId)!;
+      expect(item).toMatchObject({ contactPhone: null, note: null });
+      expect(item.location).not.toEqual(where);
     });
   });
 

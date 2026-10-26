@@ -27,6 +27,7 @@ import {
   makeAdmin,
   minutesAgo,
   registerUser,
+  TEST_PASSWORD,
   type TestUser,
   uploadTestPhoto,
 } from './helpers.js';
@@ -763,6 +764,58 @@ describe('alerts & sightings (e2e)', () => {
   // ---------- sightings ----------
 
   describe('sightings', () => {
+    it('deleting the reporter account erases their note and exact point; the sighting stays on the public point', async () => {
+      const { owner, animal } = await ownerWithAnimal('Apagado');
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const witness = await registerUser(app);
+      const exact = north(PORTO, 600);
+      const created = await createTestSighting(app, witness.auth, alert.id, {
+        location: exact,
+        note: 'Moro no 3.º esquerdo, ligue 912345678',
+      });
+      const keeper = await registerUser(app);
+      const kept = await createTestSighting(app, keeper.auth, alert.id, {
+        location: exact,
+        note: 'Outra testemunha',
+      });
+
+      await http()
+        .delete('/v1/me')
+        .set(witness.auth)
+        .send({ password: TEST_PASSWORD })
+        .expect(204);
+
+      const row = await prisma.sighting.findUniqueOrThrow({
+        where: { id: created.id },
+      });
+      expect(row).toMatchObject({
+        reporterId: null,
+        note: null,
+        contactPhone: null,
+        ipHash: null,
+      });
+      const [geo] = await prisma.$queryRaw<{ same: boolean }[]>`
+        SELECT ST_Equals(location::geometry, "publicLocation"::geometry) AS same
+        FROM "Sighting" WHERE id = ${created.id}::uuid`;
+      expect(geo!.same).toBe(true);
+
+      const own = sightingPageSchema.parse(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/sightings`)
+            .set(owner.auth)
+            .expect(200)
+        ).body,
+      );
+      const erased = own.items.find((i) => i.id === created.id)!;
+      expect(erased).toMatchObject({ note: null, reporter: null });
+      expect(haversineM(erased.location, exact)).toBeGreaterThan(50);
+      // Other people's sightings keep everything.
+      const other = own.items.find((i) => i.id === kept.id)!;
+      expect(other.note).toBe('Outra testemunha');
+      expect(haversineM(other.location, exact)).toBeLessThan(1);
+    });
+
     it('the owner cannot report a sighting on their own alert (422)', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);
