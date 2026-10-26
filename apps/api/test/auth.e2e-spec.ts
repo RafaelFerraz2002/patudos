@@ -5,6 +5,7 @@ import {
   privateUserSchema,
 } from '@patudos/shared';
 import request from 'supertest';
+import { hashToken } from '../src/auth/token.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import {
@@ -94,6 +95,7 @@ describe('auth (e2e)', () => {
   });
 
   it('rotates refresh tokens and revokes the whole family when an old one is reused', async () => {
+    const prisma = app.get(PrismaService);
     const { tokens } = await registerUser(app);
 
     const first = await http()
@@ -107,16 +109,65 @@ describe('auth (e2e)', () => {
       .set('Authorization', `Bearer ${second.accessToken}`)
       .expect(200);
 
-    // Replay of the already-rotated token → theft suspected → family revoked.
-    const replay = await http()
+    // Inside the grace window (REFRESH_REUSE_GRACE_SECONDS) presenting the token that was just
+    // rotated is a lost response being retried: 401, but the new branch stays alive.
+    const retry = await http()
       .post('/v1/auth/refresh')
       .send({ refreshToken: tokens.refreshToken })
+      .expect(401);
+    expect(retry.body.code).toBe('INVALID_REFRESH_TOKEN');
+    const third = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: second.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+
+    // Past the window, a replay of a rotated token → theft suspected → family revoked.
+    await prisma.refreshToken.update({
+      where: { tokenHash: hashToken(second.refreshToken) },
+      data: { revokedAt: new Date(Date.now() - 31_000) },
+    });
+    const replay = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: second.refreshToken })
       .expect(401);
     expect(replay.body.code).toBe('INVALID_REFRESH_TOKEN');
     await http()
       .post('/v1/auth/refresh')
-      .send({ refreshToken: second.refreshToken })
+      .send({ refreshToken: third.refreshToken })
       .expect(401);
+  });
+
+  it('rotates atomically: two parallel refreshes with the same token → exactly one succeeds', async () => {
+    const prisma = app.get(PrismaService);
+    const { tokens, user } = await registerUser(app);
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken }),
+      ),
+    );
+    const ok = results.filter((r) => r.status === 200);
+    const rejected = results.filter((r) => r.status === 401);
+    expect(ok).toHaveLength(1);
+    expect(rejected).toHaveLength(results.length - 1);
+    for (const r of rejected) expect(r.body.code).toBe('INVALID_REFRESH_TOKEN');
+
+    // A single live branch: only the winner's token is still usable.
+    const live = await prisma.refreshToken.count({
+      where: { userId: user.id, revokedAt: null },
+    });
+    expect(live).toBe(1);
+    const winner = authTokensSchema.parse(ok[0]!.body.tokens);
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: winner.refreshToken })
+      .expect(200);
   });
 
   it('logout revokes the refresh token', async () => {

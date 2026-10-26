@@ -60,6 +60,12 @@ const baseSchema = z.object({
     .positive()
     .default(15 * 60),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  /**
+   * Seconds after a rotation during which presenting the token that was just rotated answers
+   * 401 without revoking its family (a lost response being retried, or parallel refreshes).
+   * Later reuse is treated as theft and revokes the family. 0 disables the window.
+   */
+  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(15),
 
   // --- Object storage (S3 compatible) ---
