@@ -255,11 +255,24 @@ export class PostsService {
         where: { postId: id },
         select: { animalId: true },
       });
-      await tx.post.delete({ where: { id } });
-      await tx.animal.updateMany({
-        where: { id: { in: tagged.map((t) => t.animalId) } },
-        data: { postsCount: { decrement: 1 } },
+      // A post hidden by moderation already left postsCount (reports.service#hideTarget).
+      // The conditional delete re-checks hiddenAt under the row lock, so a hide racing with
+      // this delete cannot make both decrement.
+      const { count: visible } = await tx.post.deleteMany({
+        where: { id, hiddenAt: null },
       });
+      if (!visible) {
+        await tx.post.deleteMany({ where: { id } });
+        return;
+      }
+      if (tagged.length)
+        await tx.animal.updateMany({
+          where: {
+            id: { in: tagged.map((t) => t.animalId) },
+            postsCount: { gt: 0 },
+          },
+          data: { postsCount: { decrement: 1 } },
+        });
     });
   }
 

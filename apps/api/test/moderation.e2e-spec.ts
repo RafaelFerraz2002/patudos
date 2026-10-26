@@ -505,6 +505,67 @@ describe('reports & admin moderation (e2e)', () => {
     expect((await getReport(commentReport.id)).target?.hidden).toBe(true);
   });
 
+  it('deleting a post or comment already hidden by moderation does not decrement the counters again', async () => {
+    const { author, reporter, animal, post, comment } = await scenario();
+    const other = await createComment(post.id, reporter.user.id, 'Lindo!');
+    const counts = async () => ({
+      posts: (
+        await prisma.animal.findUniqueOrThrow({ where: { id: animal.id } })
+      ).postsCount,
+      comments: (
+        await prisma.post.findUniqueOrThrow({ where: { id: post.id } })
+      ).commentsCount,
+    });
+    expect(await counts()).toEqual({ posts: 1, comments: 2 });
+
+    const commentReport = await report(reporter.auth, {
+      targetType: 'COMMENT',
+      targetId: comment.id,
+      reason: 'ABUSE',
+    });
+    await resolve(commentReport.id, { action: 'HIDE_CONTENT' });
+    expect(await counts()).toEqual({ posts: 1, comments: 1 });
+    // The comment's author deletes the hidden comment: the count already left it out.
+    await http()
+      .delete(`/v1/comments/${comment.id}`)
+      .set(author.auth)
+      .expect(204);
+    expect(await counts()).toEqual({ posts: 1, comments: 1 });
+    // A visible comment still decrements.
+    await http()
+      .delete(`/v1/comments/${other.id}`)
+      .set(reporter.auth)
+      .expect(204);
+    expect(await counts()).toEqual({ posts: 1, comments: 0 });
+
+    const postReport = await report(reporter.auth, {
+      targetType: 'POST',
+      targetId: post.id,
+      reason: 'SPAM',
+    });
+    await resolve(postReport.id, { action: 'HIDE_CONTENT' });
+    expect((await counts()).posts).toBe(0);
+    await http().delete(`/v1/posts/${post.id}`).set(author.auth).expect(204);
+    expect(
+      (await prisma.animal.findUniqueOrThrow({ where: { id: animal.id } }))
+        .postsCount,
+    ).toBe(0);
+  });
+
+  it('deleting a visible post never takes postsCount below zero', async () => {
+    const { author, animal, post } = await scenario();
+    // A counter that drifted to 0 (e.g. legacy data): the delete must not make it -1.
+    await prisma.animal.update({
+      where: { id: animal.id },
+      data: { postsCount: 0 },
+    });
+    await http().delete(`/v1/posts/${post.id}`).set(author.auth).expect(204);
+    expect(
+      (await prisma.animal.findUniqueOrThrow({ where: { id: animal.id } }))
+        .postsCount,
+    ).toBe(0);
+  });
+
   /** An owner with an ACTIVE alert at a remote spot. */
   async function activeAlert(name = 'Tareco') {
     const owner = await registerUser(app);
