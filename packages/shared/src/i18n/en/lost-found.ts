@@ -156,6 +156,8 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
         generic: "Couldn't send the sighting. Please try again.",
         CANNOT_SIGHT_OWN_ALERT: "You can't report sightings on your own alert.",
         ALERT_NOT_ACTIVE: 'This alert has already been closed.',
+        SEEN_AT_IN_FUTURE: "The date can't be in the future.",
+        SEEN_AT_BEFORE_LOSS: 'The date is before the animal went missing.',
       },
     },
     kind: { SEEN: 'Seen', HAVE_IT: 'I have it' },

@@ -22,6 +22,11 @@ export interface PublicFormOptions<F extends string> {
   successMessage: string;
   /** Shown when the failure has no more specific translation. */
   fallbackMessage: string;
+  /**
+   * API error codes that belong to one field (e.g. `SEEN_AT_IN_FUTURE` → `seenAt`): shown
+   * under that field with the code's translation instead of in the status line.
+   */
+  codeFields?: Partial<Record<string, F>>;
   /** Validates the form data in the browser and builds the body. */
   prepare: (data: FormData) => Prepared<F>;
   /** Called after a successful submission (after the form is reset). */
@@ -69,6 +74,15 @@ export function usePublicForm<F extends string>(opts: PublicFormOptions<F>) {
       for (const f of result.fields) {
         if (f in opts.fieldMessages) serverErrs[f as F] = opts.fieldMessages[f as F];
       }
+      setFieldErrors(serverErrs);
+      setStatus({ ok: false, text: copy.form.fixErrors });
+      focusFirst(serverErrs);
+      return;
+    } else if (result.kind === 'failed' && result.code && opts.codeFields?.[result.code]) {
+      const field = opts.codeFields[result.code]!;
+      const serverErrs = {
+        [field]: failureMessage(result, opts.fieldMessages[field]),
+      } as FieldErrors<F>;
       setFieldErrors(serverErrs);
       setStatus({ ok: false, text: copy.form.fixErrors });
       focusFirst(serverErrs);

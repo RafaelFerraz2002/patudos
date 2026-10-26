@@ -50,6 +50,8 @@ export const common: DeepStringify<typeof ptCommon> = {
     SIGHTING_NOT_FOUND: "This sighting doesn't exist or has been removed.",
     CANNOT_SIGHT_OWN_ALERT: "You can't report sightings on your own alert.",
     LAST_SEEN_IN_FUTURE: "The last-seen date can't be in the future.",
+    SEEN_AT_IN_FUTURE: "The sighting date can't be in the future.",
+    SEEN_AT_BEFORE_LOSS: 'The sighting date is before the animal went missing.',
     FOUND_REPORT_NOT_FOUND: "This report doesn't exist or has been removed.",
     FOUND_REPORT_NOT_OPEN: 'This report has already been closed.',
     FOUND_AT_IN_FUTURE: "The found date can't be in the future.",

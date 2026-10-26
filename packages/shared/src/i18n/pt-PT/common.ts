@@ -54,6 +54,8 @@ export const common = {
     SIGHTING_NOT_FOUND: 'Este avistamento não existe ou já foi removido.',
     CANNOT_SIGHT_OWN_ALERT: 'Não podes registar avistamentos no teu próprio alerta.',
     LAST_SEEN_IN_FUTURE: 'A data em que foi visto não pode ser no futuro.',
+    SEEN_AT_IN_FUTURE: 'A data do avistamento não pode ser no futuro.',
+    SEEN_AT_BEFORE_LOSS: 'A data do avistamento é anterior ao desaparecimento do animal.',
     FOUND_REPORT_NOT_FOUND: 'Este registo não existe ou já foi removido.',
     FOUND_REPORT_NOT_OPEN: 'Este registo já foi fechado.',
     FOUND_AT_IN_FUTURE: 'A data em que foi encontrado não pode ser no futuro.',

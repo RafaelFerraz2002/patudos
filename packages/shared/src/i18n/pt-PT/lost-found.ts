@@ -155,6 +155,8 @@ const sightings = {
       generic: 'Não foi possível enviar o avistamento. Tenta outra vez.',
       CANNOT_SIGHT_OWN_ALERT: 'Não podes registar avistamentos no teu próprio alerta.',
       ALERT_NOT_ACTIVE: 'Este alerta já foi fechado.',
+      SEEN_AT_IN_FUTURE: 'A data não pode ser no futuro.',
+      SEEN_AT_BEFORE_LOSS: 'A data é anterior ao desaparecimento do animal.',
     },
   },
   kind: { SEEN: 'Visto', HAVE_IT: 'Está comigo' },

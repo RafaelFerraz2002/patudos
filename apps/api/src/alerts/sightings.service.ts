@@ -4,6 +4,7 @@ import {
   type CursorPage,
   MEDIA_ERROR_CODES,
   type SightingKind,
+  sightingSeenAtError,
 } from '@patudos/shared';
 import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
@@ -97,6 +98,23 @@ export class SightingsService {
         ALERT_ERROR_CODES.CANNOT_SIGHT_OWN_ALERT,
         HttpStatus.UNPROCESSABLE_ENTITY,
         'You cannot report a sighting on your own alert',
+      );
+    }
+    // A sighting dated in the future or long before the loss would stay the last point of
+    // the owner's trail and of the map forever (the `since` filter never drops it).
+    const seenAtError = sightingSeenAtError(dto.seenAt, alert.lastSeenAt);
+    if (seenAtError === 'SEEN_AT_IN_FUTURE') {
+      throw new AppError(
+        ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'seenAt cannot be in the future',
+      );
+    }
+    if (seenAtError === 'SEEN_AT_BEFORE_LOSS') {
+      throw new AppError(
+        ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'seenAt cannot be more than a day before the animal went missing',
       );
     }
     if (dto.photoId) await this.checkPhoto(reporterId, dto.photoId);

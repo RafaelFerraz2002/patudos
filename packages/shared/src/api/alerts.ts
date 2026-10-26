@@ -96,12 +96,51 @@ export const sightingSchema = z.object({
 export type Sighting = z.infer<typeof sightingSchema>;
 export const sightingPageSchema = cursorPageSchema(sightingSchema);
 
-export const createSightingBodySchema = z.object({
+/** A sighting's `seenAt` may be this far ahead of the server clock (phone clock skew). */
+export const SIGHTING_FUTURE_TOLERANCE_MS = 5 * 60_000;
+/**
+ * ...and this far before the alert's `lastSeenAt` (the owner's time is often approximate;
+ * the same one-day tolerance as the matching window).
+ */
+export const SIGHTING_BEFORE_LOSS_TOLERANCE_MS = 86_400_000;
+
+/**
+ * Why a sighting's `seenAt` is out of range — `SEEN_AT_IN_FUTURE` (more than 5 min ahead of
+ * `now`) or `SEEN_AT_BEFORE_LOSS` (over a day before the alert's `lastSeenAt`) — or null.
+ * Pure, so the API, the web form and the app give the same answer.
+ */
+export function sightingSeenAtError(
+  seenAt: Date | string,
+  lastSeenAt: Date | string | null,
+  now: number = Date.now(),
+): 'SEEN_AT_IN_FUTURE' | 'SEEN_AT_BEFORE_LOSS' | null {
+  const at = new Date(seenAt).getTime();
+  if (Number.isNaN(at)) return null;
+  if (at > now + SIGHTING_FUTURE_TOLERANCE_MS) return 'SEEN_AT_IN_FUTURE';
+  if (lastSeenAt !== null) {
+    const lost = new Date(lastSeenAt).getTime();
+    if (!Number.isNaN(lost) && at < lost - SIGHTING_BEFORE_LOSS_TOLERANCE_MS) {
+      return 'SEEN_AT_BEFORE_LOSS';
+    }
+  }
+  return null;
+}
+
+/** Client-side mirror of the API's future bound (the lower bound needs the alert). */
+const seenAtNotInFuture = (body: { seenAt: string }) =>
+  sightingSeenAtError(body.seenAt, null) === null;
+const SEEN_AT_IN_FUTURE_ISSUE = { message: 'SEEN_AT_IN_FUTURE', path: ['seenAt'] };
+
+const createSightingBodyShape = z.object({
   seenAt: z.iso.datetime(),
   location: latLngSchema,
   note: z.string().trim().max(SIGHTING_NOTE_MAX).nullable().optional(),
   photoId: z.uuid().nullable().optional(),
 });
+export const createSightingBodySchema = createSightingBodyShape.refine(
+  seenAtNotInFuture,
+  SEEN_AT_IN_FUTURE_ISSUE,
+);
 export type CreateSightingBody = z.input<typeof createSightingBodySchema>;
 
 // ---------- public (web, anonymous) ----------
@@ -116,9 +155,12 @@ export type PublicAlert = z.infer<typeof publicAlertSchema>;
  * Anonymous "Vi este animal" (no photo: anonymous callers cannot upload). `website` is a
  * honeypot: humans never fill it.
  */
-export const publicSightingBodySchema = createSightingBodySchema.omit({ photoId: true }).extend({
-  website: z.string().max(200).optional(),
-});
+export const publicSightingBodySchema = createSightingBodyShape
+  .omit({ photoId: true })
+  .extend({
+    website: z.string().max(200).optional(),
+  })
+  .refine(seenAtNotInFuture, SEEN_AT_IN_FUTURE_ISSUE);
 export type PublicSightingBody = z.input<typeof publicSightingBodySchema>;
 
 /**
@@ -143,4 +185,6 @@ export const ALERT_ERROR_CODES = {
   SIGHTING_NOT_FOUND: 'SIGHTING_NOT_FOUND',
   CANNOT_SIGHT_OWN_ALERT: 'CANNOT_SIGHT_OWN_ALERT',
   LAST_SEEN_IN_FUTURE: 'LAST_SEEN_IN_FUTURE',
+  SEEN_AT_IN_FUTURE: 'SEEN_AT_IN_FUTURE',
+  SEEN_AT_BEFORE_LOSS: 'SEEN_AT_BEFORE_LOSS',
 } as const;

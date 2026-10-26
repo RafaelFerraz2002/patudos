@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
+  ALERT_ERROR_CODES,
   alertPageSchema,
   alertSchema,
   markAlertFoundResponseSchema,
@@ -825,6 +826,48 @@ describe('alerts & sightings (e2e)', () => {
         .send({ seenAt: minutesAgo(5), location: PORTO })
         .expect(422);
       expect(res.body.code).toBe('CANNOT_SIGHT_OWN_ALERT');
+    });
+
+    it('bounds seenAt: at most 5 min ahead (SEEN_AT_IN_FUTURE) and not over a day before lastSeenAt (SEEN_AT_BEFORE_LOSS)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const lastSeenAt = Date.now() - 3 * 86_400_000;
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenAt: new Date(lastSeenAt).toISOString(),
+      });
+      const sighter = await registerUser(app);
+      const post = (seenAt: Date | string) =>
+        http()
+          .post(`/v1/alerts/${alert.id}/sightings`)
+          .set(sighter.auth)
+          .send({
+            seenAt: typeof seenAt === 'string' ? seenAt : seenAt.toISOString(),
+            location: PORTO,
+          });
+
+      for (const future of [
+        new Date(Date.now() + 10 * 60_000),
+        '2099-01-01T00:00:00.000Z',
+      ]) {
+        const res = await post(future).expect(422);
+        expect(res.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE);
+      }
+      for (const before of [
+        new Date(lastSeenAt - 2 * 86_400_000),
+        '1970-01-01T00:00:00.000Z',
+      ]) {
+        const res = await post(before).expect(422);
+        expect(res.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS);
+      }
+      expect(
+        await prisma.sighting.count({ where: { alertId: alert.id } }),
+      ).toBe(0);
+
+      // Inside the tolerances: clock skew ahead, and a few hours before the reported loss.
+      await post(new Date(Date.now() + 2 * 60_000)).expect(201);
+      await post(new Date(lastSeenAt - 12 * 3_600_000)).expect(201);
+      expect(
+        await prisma.sighting.count({ where: { alertId: alert.id } }),
+      ).toBe(2);
     });
 
     it('creates a sighting with a photo; the owner sees the exact point, everyone else a fuzzed one', async () => {
