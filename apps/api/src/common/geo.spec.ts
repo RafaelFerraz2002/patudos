@@ -1,10 +1,12 @@
 import {
   FUZZ_MAX_M,
   FUZZ_MIN_M,
+  fuzzByCell,
   fuzzDeterministic,
   fuzzLatLng,
   haversineM,
   metresToKm1,
+  metresToWholeKm,
 } from './geo.js';
 
 /** mulberry32: small seeded PRNG in [0, 1). */
@@ -130,5 +132,63 @@ describe('fuzzDeterministic', () => {
     });
     expect(haversineM(PORTO, out)).toBeGreaterThan(995);
     expect(haversineM(PORTO, out)).toBeLessThan(1005);
+  });
+});
+
+describe('metresToWholeKm', () => {
+  it('rounds to whole km and never reports less than 1 km', () => {
+    expect(metresToWholeKm(0)).toBe(1);
+    expect(metresToWholeKm(320)).toBe(1);
+    expect(metresToWholeKm(1499)).toBe(1);
+    expect(metresToWholeKm(1500)).toBe(2);
+    expect(metresToWholeKm(2240)).toBe(2);
+    expect(metresToWholeKm(273_960)).toBe(274);
+  });
+});
+
+describe('fuzzByCell', () => {
+  const latStep = 100 / 111_320;
+
+  it('gives every point of the same 100 m cell the same output for one seed', () => {
+    // Points a few metres apart (GPS jitter at home) that fall in the same grid cell.
+    const base = {
+      lat: Math.round(PORTO.lat / latStep) * latStep,
+      lng: PORTO.lng,
+    };
+    const outs = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      const out = fuzzByCell(
+        { lat: base.lat + (i - 5) * 0.000_02, lng: base.lng },
+        'author-1',
+      );
+      outs.add(`${out.lat},${out.lng}`);
+    }
+    expect(outs.size).toBe(1);
+  });
+
+  it('moves the point 100–400 m away (cell snap + 150–250 m offset + output snap)', () => {
+    for (let i = 0; i < 300; i++) {
+      const d = haversineM(PORTO, fuzzByCell(PORTO, `author-${i}`));
+      expect(d).toBeGreaterThanOrEqual(50);
+      expect(d).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it('uses a different offset per cell, so one known place does not reveal the others', () => {
+    // Same author, two cells ~5 km apart: the offset vectors differ.
+    const a = fuzzByCell(PORTO, 'author-1');
+    const far = { lat: PORTO.lat + 0.045, lng: PORTO.lng };
+    const b = fuzzByCell(far, 'author-1');
+    const dA = { lat: a.lat - PORTO.lat, lng: a.lng - PORTO.lng };
+    const dB = { lat: b.lat - far.lat, lng: b.lng - far.lng };
+    expect(
+      Math.abs(dA.lat - dB.lat) + Math.abs(dA.lng - dB.lng),
+    ).toBeGreaterThan(0.0005);
+  });
+
+  it('depends on the seed (author + secret)', () => {
+    expect(fuzzByCell(PORTO, 'author-1')).not.toEqual(
+      fuzzByCell(PORTO, 'author-2'),
+    );
   });
 });

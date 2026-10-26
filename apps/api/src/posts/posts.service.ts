@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ANIMAL_ERROR_CODES,
   type CursorPage,
@@ -14,6 +15,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { type Env } from '../config/env.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
@@ -26,7 +28,7 @@ import {
   type PostVisibility,
   type UpdatePostDto,
 } from './dto/post.dto.js';
-import { fuzzLatLng, type LatLng } from './geo.js';
+import { fuzzByCell, type LatLng } from './geo.js';
 import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
 import { visibleWhere } from './post-visibility.js';
 
@@ -41,14 +43,19 @@ export function postNotFound(): AppError {
 @Injectable()
 export class PostsService {
   readonly include: ReturnType<typeof postInclude>;
+  private readonly fuzzSecret: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly storage: StorageService,
     private readonly blocks: BlocksService,
+    config: ConfigService<Env, true>,
   ) {
     this.include = postInclude(users);
+    this.fuzzSecret =
+      config.get('GEO_FUZZ_SECRET', { infer: true }) ??
+      config.get('JWT_ACCESS_SECRET', { infer: true });
   }
 
   // ---------- reads shared by every controller ----------
@@ -128,10 +135,20 @@ export class PostsService {
         visibility: dto.visibility,
         animalIds,
         photoIds,
-        location: dto.location ? fuzzLatLng(dto.location) : null,
+        location: dto.location
+          ? this.fuzzPostLocation(authorId, dto.location)
+          : null,
       }),
     );
     return this.get(id, authorId);
+  }
+
+  /**
+   * Deterministic per (author, 100 m cell): N posts from home store one and the same point,
+   * so averaging them gives nothing (CODE-01, decision in PLAN §8).
+   */
+  private fuzzPostLocation(authorId: string, location: LatLng): LatLng {
+    return fuzzByCell(location, `post:${authorId}:${this.fuzzSecret}`);
   }
 
   /**

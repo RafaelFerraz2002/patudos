@@ -8,7 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { type NearbyFeedQueryDto, type PostDto } from './dto/post.dto.js';
-import { metresToKm1 } from './geo.js';
+import { metresToWholeKm } from './geo.js';
 import { followedBy } from './post-visibility.js';
 import { PostsGeoRepository } from './posts.geo.repository.js';
 import { PostsService } from './posts.service.js';
@@ -69,7 +69,7 @@ export class FeedsService {
       return row ? [{ ...h, row }] : [];
     });
     const distances = new Map(
-      ordered.map((h) => [h.id, metresToKm1(h.distanceM)]),
+      ordered.map((h) => [h.id, metresToWholeKm(h.distanceM)]),
     );
     const dtos = await this.posts.toDtos(
       ordered.map((h) => h.row),

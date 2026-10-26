@@ -1,6 +1,7 @@
 import { type INestApplication } from '@nestjs/common';
 import { COMMON_ERROR_CODES, type Post, postPageSchema } from '@patudos/shared';
 import request from 'supertest';
+import { haversineM } from '../src/common/geo.js';
 import {
   createReadyPhotoRow,
   createTestAnimal,
@@ -217,6 +218,9 @@ describe('feeds (e2e)', () => {
         `lat=${PORTO.lat}`,
         `lat=${PORTO.lat}&lng=${PORTO.lng}&radiusKm=0`,
         `lat=${PORTO.lat}&lng=${PORTO.lng}&radiusKm=51`,
+        // Only whole-km steps: a decimal radius turns ST_DWithin into a distance oracle.
+        `lat=${PORTO.lat}&lng=${PORTO.lng}&radiusKm=3.1416`,
+        `lat=${PORTO.lat}&lng=${PORTO.lng}&radiusKm=2.5`,
         `lat=91&lng=0`,
         `lat=abc&lng=0`,
         `lat=${PORTO.lat}&lng=${PORTO.lng}&limit=0`,
@@ -237,9 +241,8 @@ describe('feeds (e2e)', () => {
       expect(nearIds).not.toContain(followersOnlyPortoId);
       for (const id of portoIds) {
         const item = near.items.find((i) => i.id === id)!;
-        expect(item.distanceKm).not.toBeNull();
-        expect(item.distanceKm!).toBeGreaterThanOrEqual(0);
-        expect(item.distanceKm!).toBeLessThanOrEqual(0.5);
+        // Whole km, never below 1: no sub-km distance oracle.
+        expect(item.distanceKm).toBe(1);
         expect(item.likedByMe).toBe(false);
       }
       // Even the author does not get FOLLOWERS posts on the public nearby feed.
@@ -277,9 +280,10 @@ describe('feeds (e2e)', () => {
       );
       const item = fromNearLisboa.items.find((i) => i.id === lisboaId)!;
       expect(item).toBeDefined();
-      // 0.02° of latitude ≈ 2.2 km, ± the 0.3 km fuzz.
-      expect(item.distanceKm!).toBeGreaterThanOrEqual(1.8);
-      expect(item.distanceKm!).toBeLessThanOrEqual(2.6);
+      // 0.02° of latitude ≈ 2.2 km, ± the ~0.4 km fuzz, rounded to whole km.
+      expect(Number.isInteger(item.distanceKm)).toBe(true);
+      expect(item.distanceKm!).toBeGreaterThanOrEqual(2);
+      expect(item.distanceKm!).toBeLessThanOrEqual(3);
     });
 
     it('pagination with limit=2 is stable and complete', async () => {
@@ -296,6 +300,34 @@ describe('feeds (e2e)', () => {
       );
       expect(first.items).toHaveLength(2);
       expect(first.nextCursor).not.toBeNull();
+    });
+
+    it('stores the same fuzzed point for every post of one author from the same place', async () => {
+      const home = await actor('Home');
+      const other = await actor('Neighbour');
+      const ids: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        ids.push(
+          (await post(home, { caption: `home ${i}`, location: PORTO })).id,
+        );
+      }
+      const otherId = (await post(other, { location: PORTO })).id;
+      const { PrismaService } = await import('../src/prisma/prisma.service.js');
+      const rows = await app.get(PrismaService).$queryRaw<
+        { id: string; lat: number; lng: number }[]
+      >`SELECT id::text, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+        FROM "Post" WHERE id::text = ANY(${[...ids, otherId]}::text[])`;
+      const byId = new Map(rows.map((r) => [r.id, `${r.lat},${r.lng}`]));
+      const homePoints = new Set(ids.map((id) => byId.get(id)));
+      expect(homePoints.size).toBe(1);
+      const [stored] = [...homePoints];
+      expect(stored).not.toBe(`${PORTO.lat},${PORTO.lng}`);
+      const [lat, lng] = stored!.split(',').map(Number);
+      const d = haversineM(PORTO, { lat: lat!, lng: lng! });
+      expect(d).toBeGreaterThanOrEqual(50);
+      expect(d).toBeLessThanOrEqual(400);
+      // Another author posting from the same spot gets their own offset.
+      expect(byId.get(otherId)).not.toBe(stored);
     });
 
     it('hides posts of blocked users', async () => {

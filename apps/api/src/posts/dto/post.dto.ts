@@ -19,6 +19,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -66,7 +67,7 @@ export class PostDto implements Post {
   @ApiPropertyOptional({
     nullable: true,
     type: Number,
-    description: 'Only on the nearby feed; km rounded to 0.1',
+    description: 'Only on the nearby feed; whole km, at least 1',
   })
   distanceKm?: number | null;
   @ApiProperty() createdAt!: string;
@@ -202,13 +203,16 @@ export class NearbyFeedQueryDto extends CursorQueryDto {
   lng!: number;
 
   @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'Whole km only (a decimal radius would make the radius filter a distance oracle)',
     default: NEARBY_RADIUS_KM.default,
     minimum: NEARBY_RADIUS_KM.min,
     maximum: NEARBY_RADIUS_KM.max,
   })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
   @Min(NEARBY_RADIUS_KM.min)
   @Max(NEARBY_RADIUS_KM.max)
   radiusKm: number = NEARBY_RADIUS_KM.default;
