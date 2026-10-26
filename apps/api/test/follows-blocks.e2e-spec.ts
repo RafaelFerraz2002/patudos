@@ -57,6 +57,26 @@ describe('follows & blocks (e2e)', () => {
     expect(after).toMatchObject({ followersCount: 0, followedByMe: false });
   });
 
+  it('parallel follows of the same animal never fail and count one follower', async () => {
+    const owner = await registerUser(app, { displayName: 'Owner Race' });
+    const fan = await registerUser(app, { displayName: 'Fan Race' });
+    // A few rounds so the race (both see "not following yet") is actually hit.
+    for (let round = 0; round < 3; round++) {
+      const animal = await createTestAnimal(app, owner.auth);
+      const results = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          http().post(`/v1/animals/${animal.id}/follow`).set(fan.auth),
+        ),
+      );
+      expect(results.map((r) => r.status)).toEqual(Array(6).fill(204));
+      const seen = publicAnimalSchema.parse(
+        (await http().get(`/v1/animals/${animal.id}`).set(fan.auth).expect(200))
+          .body,
+      );
+      expect(seen).toMatchObject({ followersCount: 1, followedByMe: true });
+    }
+  });
+
   it('refuses following your own animal and unknown animals', async () => {
     const owner = await registerUser(app);
     const animal = await createTestAnimal(app, owner.auth);

@@ -281,12 +281,13 @@ export class PostsService {
   async like(userId: string, postId: string): Promise<void> {
     await this.findVisibleOrThrow(postId, userId);
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.like.findUnique({
-        where: { userId_postId: { userId, postId } },
-        select: { userId: true },
+      // ON CONFLICT DO NOTHING: a double tap (two parallel requests) is idempotent instead of
+      // a P2002 500, and only the request that inserted the row bumps the counter.
+      const { count } = await tx.like.createMany({
+        data: [{ userId, postId }],
+        skipDuplicates: true,
       });
-      if (existing) return;
-      await tx.like.create({ data: { userId, postId } });
+      if (count === 0) return;
       await tx.post.update({
         where: { id: postId },
         data: { likesCount: { increment: 1 } },
