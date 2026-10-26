@@ -166,6 +166,12 @@ export class UsersService {
       devices,
       qrScans,
       points,
+      posts,
+      comments,
+      likes,
+      follows,
+      blocks,
+      reports,
     ] = await Promise.all([
       this.prisma.lostAlert.findMany({
         where: { ownerId: userId },
@@ -212,6 +218,35 @@ export class UsersService {
         orderBy: { createdAt: 'asc' },
       }),
       this.exportGeo.readForUser(userId),
+      this.prisma.post.findMany({
+        where: { authorId: userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: {
+          animals: { select: { animalId: true } },
+          photos: { include: { photo: true }, orderBy: { position: 'asc' } },
+        },
+      }),
+      this.prisma.comment.findMany({
+        where: { authorId: userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.like.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { postId: 'asc' }],
+      }),
+      this.prisma.follow.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { animalId: 'asc' }],
+      }),
+      // Only blocks the user made: being blocked by someone is that person's data.
+      this.prisma.block.findMany({
+        where: { blockerId: userId },
+        orderBy: [{ createdAt: 'asc' }, { blockedId: 'asc' }],
+      }),
+      this.prisma.report.findMany({
+        where: { reporterId: userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
     ]);
     const photoUrls = (p: { id: string; status: string; variants: unknown }) =>
       toPhotoDto(p as never, this.storage);
@@ -337,13 +372,46 @@ export class UsersService {
               createdAt: q.createdAt,
             },
       ),
-      notifications: notifications.map((n) => ({
-        id: n.id,
-        type: n.type,
-        payload: n.payload,
-        readAt: n.readAt,
-        createdAt: n.createdAt,
+      posts: posts.map((p) => ({
+        id: p.id,
+        type: p.type,
+        caption: p.caption,
+        visibility: p.visibility,
+        animalIds: p.animals.map((a) => a.animalId),
+        photos: p.photos.map((pp) => photoUrls(pp.photo)).filter(Boolean),
+        alertId: p.alertId,
+        hiddenAt: p.hiddenAt,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
       })),
+      comments: comments.map((c) => ({
+        id: c.id,
+        postId: c.postId,
+        body: c.body,
+        hiddenAt: c.hiddenAt,
+        createdAt: c.createdAt,
+      })),
+      likes: likes.map((l) => ({ postId: l.postId, createdAt: l.createdAt })),
+      follows: follows.map((f) => ({
+        animalId: f.animalId,
+        createdAt: f.createdAt,
+      })),
+      blocks: blocks.map((b) => ({
+        blockedUserId: b.blockedId,
+        createdAt: b.createdAt,
+      })),
+      // Reports the user made (the moderator's identity and note stay out).
+      reports: reports.map((r) => ({
+        id: r.id,
+        targetType: r.targetType,
+        targetId: r.targetId,
+        reason: r.reason,
+        details: r.details,
+        status: r.status,
+        reviewedAt: r.reviewedAt,
+        createdAt: r.createdAt,
+      })),
+      notifications: notifications.map((n) => exportNotification(n)),
       alertZone: alertZone
         ? {
             location: points.alertZone,
@@ -360,4 +428,38 @@ export class UsersService {
       })),
     };
   }
+}
+
+/**
+ * One inbox entry for the export. MESSAGE notifications carry the sender's name and the
+ * first characters of their message — that is the other person's data (their messages are
+ * left out of the conversations too), so only the conversation id stays.
+ */
+function exportNotification(n: {
+  id: string;
+  type: string;
+  payload: unknown;
+  readAt: Date | null;
+  createdAt: Date;
+}): Record<string, unknown> {
+  if (n.type === 'MESSAGE') {
+    const payload = (n.payload ?? {}) as { conversationId?: unknown };
+    return {
+      id: n.id,
+      type: n.type,
+      conversationId:
+        typeof payload.conversationId === 'string'
+          ? payload.conversationId
+          : null,
+      readAt: n.readAt,
+      createdAt: n.createdAt,
+    };
+  }
+  return {
+    id: n.id,
+    type: n.type,
+    payload: n.payload,
+    readAt: n.readAt,
+    createdAt: n.createdAt,
+  };
 }

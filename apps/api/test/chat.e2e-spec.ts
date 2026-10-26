@@ -17,6 +17,8 @@ import {
   createTestAnimal,
   createTestConversation,
   createTestFoundReport,
+  createReadyPhotoRow,
+  createTestPost,
   createTestSighting,
   registerUser,
   sendTestMessage,
@@ -669,6 +671,116 @@ describe('chat (e2e)', () => {
       ]);
       expect(ownerExport.alertZone).toBeNull();
       expect(ownerExport.devices).toEqual([]);
+    });
+
+    it("includes my posts, comments, likes, follows, blocks and reports; MESSAGE notifications without the other side's name or text", async () => {
+      const { owner, alert } = await alertOwner('Social');
+      const me = await registerUser(app, { displayName: 'Exportadora' });
+      const stranger = await registerUser(app);
+      const myAnimal = await createTestAnimal(app, me.auth, { name: 'Pipoca' });
+      const myPhotoId = await createReadyPhotoRow(app, me.user.id);
+      const myPost = await createTestPost(app, me.auth, {
+        caption: 'a minha legenda',
+        visibility: 'FOLLOWERS',
+        animalIds: [myAnimal.id],
+        photoIds: [myPhotoId],
+      });
+      const ownerAnimalId = alert.animal.id;
+      const ownerPhotoId = await createReadyPhotoRow(app, owner.user.id);
+      const ownerPost = await createTestPost(app, owner.auth, {
+        caption: 'legenda da dona',
+        animalIds: [ownerAnimalId],
+        photoIds: [ownerPhotoId],
+      });
+      const comment = (
+        await http()
+          .post(`/v1/posts/${ownerPost.id}/comments`)
+          .set(me.auth)
+          .send({ body: 'o meu comentário' })
+          .expect(201)
+      ).body as { id: string };
+      await http()
+        .post(`/v1/posts/${ownerPost.id}/like`)
+        .set(me.auth)
+        .expect((r) => expect(r.status).toBeLessThan(300));
+      await http()
+        .post(`/v1/animals/${ownerAnimalId}/follow`)
+        .set(me.auth)
+        .expect(204);
+      await http()
+        .post(`/v1/users/${stranger.user.id}/block`)
+        .set(me.auth)
+        .expect(204);
+      await http()
+        .post('/v1/reports')
+        .set(me.auth)
+        .send({
+          targetType: 'POST',
+          targetId: ownerPost.id,
+          reason: 'SPAM',
+          details: 'o meu texto da denúncia',
+        })
+        .expect(201);
+      // The owner writes to me: my MESSAGE notification carries their name and a preview.
+      const conv = await startOnAlert(me, alert.id);
+      await send(owner, conv.id, 'texto privado da dona');
+      await flushBackgroundJobs();
+
+      const body = (await http().get('/v1/me/export').set(me.auth).expect(200))
+        .body;
+      expect(body.posts).toEqual([
+        expect.objectContaining({
+          id: myPost.id,
+          type: 'REGULAR',
+          caption: 'a minha legenda',
+          visibility: 'FOLLOWERS',
+          animalIds: [myAnimal.id],
+          hiddenAt: null,
+          createdAt: expect.any(String),
+        }),
+      ]);
+      expect(body.posts[0].photos).toHaveLength(1);
+      expect(body.posts[0].photos[0]).toMatchObject({ id: myPhotoId });
+      expect(body.comments).toEqual([
+        expect.objectContaining({
+          id: comment.id,
+          postId: ownerPost.id,
+          body: 'o meu comentário',
+          hiddenAt: null,
+        }),
+      ]);
+      expect(body.likes).toEqual([
+        { postId: ownerPost.id, createdAt: expect.any(String) },
+      ]);
+      expect(body.follows).toEqual([
+        { animalId: ownerAnimalId, createdAt: expect.any(String) },
+      ]);
+      expect(body.blocks).toEqual([
+        { blockedUserId: stranger.user.id, createdAt: expect.any(String) },
+      ]);
+      expect(body.reports).toEqual([
+        expect.objectContaining({
+          targetType: 'POST',
+          targetId: ownerPost.id,
+          reason: 'SPAM',
+          details: 'o meu texto da denúncia',
+          status: 'OPEN',
+        }),
+      ]);
+      // MESSAGE notifications: only type, dates and the conversation id.
+      const messageNotifs = body.notifications.filter(
+        (n: { type: string }) => n.type === 'MESSAGE',
+      );
+      expect(messageNotifs).toHaveLength(1);
+      expect(Object.keys(messageNotifs[0]).sort()).toEqual(
+        ['conversationId', 'createdAt', 'id', 'readAt', 'type'].sort(),
+      );
+      expect(messageNotifs[0].conversationId).toBe(conv.id);
+      const raw = JSON.stringify(body);
+      expect(raw).not.toContain('texto privado da dona');
+      expect(raw).not.toContain('Dona Ana');
+      // Nothing the owner wrote and nobody else's reports.
+      expect(raw).not.toContain('legenda da dona');
     });
   });
 });
