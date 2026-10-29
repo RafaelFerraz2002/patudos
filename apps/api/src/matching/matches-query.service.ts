@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { type CursorPage } from '@patudos/shared';
 import { AlertsService } from '../alerts/alerts.service.js';
-import {
-  cursorOrderBy,
-  cursorWhere,
-  decodeCursor,
-  toPage,
-} from '../common/pagination/cursor.js';
 import { FoundService } from '../found/found.service.js';
 import { type Match, type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type MatchDto, type MatchesQueryDto } from './dto/match.dto.js';
+import {
+  decodeMatchCursor,
+  encodeMatchCursor,
+  matchCursorWhere,
+  matchOrderBy,
+} from './match-cursor.js';
 import { toMatchDto } from './match.mapper.js';
 
 /**
@@ -25,7 +25,10 @@ export class MatchesQueryService {
     private readonly found: FoundService,
   ) {}
 
-  /** The owner's matches for one alert, each embedding the found report (404 otherwise). */
+  /**
+   * The owner's matches for one alert, each embedding the found report (404 otherwise). Both
+   * lists put the most likely first: (score DESC, createdAt DESC, id DESC).
+   */
   async listForAlert(
     alertId: string,
     viewerId: string,
@@ -73,9 +76,9 @@ export class MatchesQueryService {
       where: {
         ...where,
         ...(query.includeDismissed ? {} : { dismissedAt: null }),
-        ...cursorWhere(decodeCursor(query.cursor)),
+        ...matchCursorWhere(decodeMatchCursor(query.cursor)),
       },
-      orderBy: [...cursorOrderBy],
+      orderBy: [...matchOrderBy],
       take: query.limit + 1,
     });
   }
@@ -85,12 +88,16 @@ export class MatchesQueryService {
     limit: number,
     embed: (slice: Match[]) => Promise<MatchDto[]>,
   ): Promise<CursorPage<MatchDto>> {
-    const dtos = await embed(rows.slice(0, limit));
+    const slice = rows.slice(0, limit);
+    const dtos = await embed(slice);
     const byId = new Map(dtos.map((d) => [d.id, d]));
-    const page = toPage(rows, limit, (row) => byId.get(row.id));
+    const last = slice.at(-1);
     return {
-      items: page.items.filter((d): d is MatchDto => d !== undefined),
-      nextCursor: page.nextCursor,
+      items: slice
+        .map((row) => byId.get(row.id))
+        .filter((d): d is MatchDto => d !== undefined),
+      // The keyset of the last row read, even when its counterpart was filtered out.
+      nextCursor: rows.length > limit && last ? encodeMatchCursor(last) : null,
     };
   }
 
