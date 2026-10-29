@@ -114,7 +114,7 @@ export class SightingsService {
       throw new AppError(
         ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS,
         HttpStatus.UNPROCESSABLE_ENTITY,
-        'seenAt cannot be more than a day before the animal went missing',
+        'seenAt cannot be more than 7 days before the animal went missing',
       );
     }
     if (dto.photoId) await this.checkPhoto(reporterId, dto.photoId);

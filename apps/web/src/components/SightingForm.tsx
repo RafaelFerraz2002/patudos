@@ -23,16 +23,24 @@ const FIELD_MESSAGES: Record<Field, string> = {
   note: t('sightings.form.errors.note', { max: SIGHTING_NOTE_MAX }),
 };
 
-/** API codes about the date, shown under the date field (same text client- and server-side). */
-const SEEN_AT_CODES = { SEEN_AT_IN_FUTURE: 'seenAt', SEEN_AT_BEFORE_LOSS: 'seenAt' } as const;
-const SEEN_AT_MESSAGES = {
-  SEEN_AT_IN_FUTURE: t('sightings.form.errors.SEEN_AT_IN_FUTURE'),
-  SEEN_AT_BEFORE_LOSS: t('sightings.form.errors.SEEN_AT_BEFORE_LOSS'),
-};
+/**
+ * Date errors (`sightingSeenAtError` in the browser, the same codes from the route handler or
+ * the API): one message per code, shown under the date field on both paths.
+ */
+const SEEN_AT_ERRORS = {
+  SEEN_AT_IN_FUTURE: {
+    field: 'seenAt',
+    message: t('sightings.form.errors.SEEN_AT_IN_FUTURE'),
+  },
+  SEEN_AT_BEFORE_LOSS: {
+    field: 'seenAt',
+    message: t('sightings.form.errors.SEEN_AT_BEFORE_LOSS'),
+  },
+} as const satisfies Record<string, { field: Field; message: string }>;
 
 /**
  * "Vi este animal": anonymous sighting with time, map pin and an optional note. The time must
- * be at most a few minutes ahead and not over a day before `lastSeenAt` (the API's rule).
+ * be at most a few minutes ahead and not over 7 days before `lastSeenAt` (the API's rule).
  */
 export function SightingForm({
   slug,
@@ -59,7 +67,7 @@ export function SightingForm({
     fieldMessages: FIELD_MESSAGES,
     successMessage: copy.form.sightingThanks,
     fallbackMessage: t('sightings.form.errors.generic'),
-    codeFields: SEEN_AT_CODES,
+    codeFields: SEEN_AT_ERRORS,
     onSuccess: () => setLocation(null),
     prepare: (data) => {
       const seenAtRaw = String(data.get('seenAt') ?? '');
@@ -70,7 +78,7 @@ export function SightingForm({
       if (!seenAt || Number.isNaN(seenAt.getTime())) errors.seenAt = FIELD_MESSAGES.seenAt;
       else {
         const dateError = sightingSeenAtError(seenAt, lastSeenAt);
-        if (dateError) errors.seenAt = SEEN_AT_MESSAGES[dateError];
+        if (dateError) errors.seenAt = SEEN_AT_ERRORS[dateError].message;
       }
       if (!location) errors.location = FIELD_MESSAGES.location;
       if (note.length > SIGHTING_NOTE_MAX) errors.note = FIELD_MESSAGES.note;

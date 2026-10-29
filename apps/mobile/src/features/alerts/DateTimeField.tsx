@@ -17,6 +17,8 @@ interface Props {
   onChange: (iso: string) => void;
   /** Preset the initial value came from (defaults to "now"). */
   initialPreset?: TimePreset;
+  /** Earliest instant the custom picker allows (presets are never earlier). */
+  minimumDate?: Date;
   error?: string;
   disabled?: boolean;
 }
@@ -42,6 +44,7 @@ export function DateTimeField({
   value,
   onChange,
   initialPreset = 'now',
+  minimumDate,
   error,
   disabled,
 }: Props) {
@@ -65,8 +68,11 @@ export function DateTimeField({
 
   const commit = (date: Date) => {
     const now = new Date();
+    let picked = date.getTime() > now.getTime() ? now : date;
+    // The Android date dialog honours minimumDate, but the time step can still go below it.
+    if (minimumDate && picked.getTime() < minimumDate.getTime()) picked = minimumDate;
     setChoice('custom');
-    onChange((date.getTime() > now.getTime() ? now : date).toISOString());
+    onChange(picked.toISOString());
   };
 
   const onAndroidChange = (event: DateTimePickerEvent, date?: Date) => {
@@ -115,6 +121,7 @@ export function DateTimeField({
           value={draft}
           mode={step}
           maximumDate={step === 'date' ? new Date() : undefined}
+          minimumDate={step === 'date' ? minimumDate : undefined}
           onChange={onAndroidChange}
         />
       ) : null}
@@ -125,6 +132,7 @@ export function DateTimeField({
             mode="datetime"
             display="spinner"
             maximumDate={new Date()}
+            minimumDate={minimumDate}
             locale={i18n.language}
             onChange={(_event, date) => date && setDraft(date)}
             textColor={colors.text}

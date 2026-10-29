@@ -50,7 +50,11 @@ export default function NewSightingScreen() {
     return (
       <>
         <Stack.Screen options={{ title: t('sightings.form.title') }} />
-        <SightingForm alertId={alert.data.id} near={alert.data.lastSeenLocation} />
+        <SightingForm
+          alertId={alert.data.id}
+          near={alert.data.lastSeenLocation}
+          lastSeenAt={alert.data.lastSeenAt}
+        />
       </>
     );
   }

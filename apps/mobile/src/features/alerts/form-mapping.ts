@@ -6,6 +6,7 @@ import {
   createSightingBodySchema,
   type LatLng,
   SIGHTING_NOTE_MAX,
+  sightingSeenAtError,
 } from '@patudos/shared';
 
 // ---------- "when" presets ----------
@@ -170,15 +171,29 @@ export function sightingFieldMessage(field: SightingField): FieldMessage {
     : { key: `sightings.form.errors.${field}` };
 }
 
+/** Why a `seenAt` is out of range (the API's `SEEN_AT_*` codes, same rule on both sides). */
+export type SeenAtCode = 'SEEN_AT_IN_FUTURE' | 'SEEN_AT_BEFORE_LOSS';
+
+export const isSeenAtCode = (code: unknown): code is SeenAtCode =>
+  code === 'SEEN_AT_IN_FUTURE' || code === 'SEEN_AT_BEFORE_LOSS';
+
+/** The date field's message for a `SEEN_AT_*` code — the same text client- and server-side. */
+export function seenAtCodeMessage(code: SeenAtCode): FieldMessage {
+  return { key: `sightings.form.errors.${code}` };
+}
+
 export function sightingIssuesToErrors(
-  issues: { path?: unknown[]; field?: string }[],
+  issues: { path?: unknown[]; field?: string; message?: string }[],
 ): SightingFieldErrors {
   const errors: SightingFieldErrors = {};
   for (const issue of issues) {
     const raw = issue.field?.split('.')[0] ?? issue.path?.[0];
     if (typeof raw !== 'string' || !(SIGHTING_FIELDS as readonly string[]).includes(raw)) continue;
     const field = raw as SightingField;
-    errors[field] ??= sightingFieldMessage(field);
+    errors[field] ??=
+      field === 'seenAt' && isSeenAtCode(issue.message)
+        ? seenAtCodeMessage(issue.message)
+        : sightingFieldMessage(field);
   }
   return errors;
 }
@@ -186,9 +201,16 @@ export function sightingIssuesToErrors(
 export type SightingValidation =
   { ok: true; body: CreateSightingBody } | { ok: false; errors: SightingFieldErrors };
 
+/**
+ * Form values → validated `POST /alerts/:id/sightings` body, or per-field messages. `seenAt`
+ * follows the API's rule (`sightingSeenAtError`): at most 5 min ahead of `now` and not over
+ * 7 days before the alert's `lastSeenAt` — checked here so a sighting saved offline does not
+ * fail later in the outbox.
+ */
 export function validateSightingForm(
   values: SightingFormValues,
   now: Date = new Date(),
+  lastSeenAt: string | null = null,
 ): SightingValidation {
   const note = values.note.trim();
   const body: CreateSightingBody = {
@@ -199,8 +221,9 @@ export function validateSightingForm(
   };
   const parsed = createSightingBodySchema.safeParse(body);
   const errors = parsed.success ? {} : sightingIssuesToErrors(parsed.error.issues);
-  if (!errors.seenAt && values.seenAt && isInFuture(values.seenAt, now)) {
-    errors.seenAt = sightingFieldMessage('seenAt');
+  if (!errors.seenAt && values.seenAt) {
+    const dateError = sightingSeenAtError(values.seenAt, lastSeenAt, now.getTime());
+    if (dateError) errors.seenAt = seenAtCodeMessage(dateError);
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, body };

@@ -57,4 +57,13 @@ describe('describeSightingError', () => {
       'sightings.form.errors.CANNOT_SIGHT_OWN_ALERT',
     );
   });
+
+  it('shows SEEN_AT_IN_FUTURE / SEEN_AT_BEFORE_LOSS under the date field', () => {
+    for (const code of ['SEEN_AT_IN_FUTURE', 'SEEN_AT_BEFORE_LOSS']) {
+      expect(describeSightingError(apiError(422, code), t)).toEqual({
+        fieldErrors: { seenAt: { key: `sightings.form.errors.${code}` } },
+        message: null,
+      });
+    }
+  });
 });

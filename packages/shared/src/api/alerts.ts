@@ -99,14 +99,15 @@ export const sightingPageSchema = cursorPageSchema(sightingSchema);
 /** A sighting's `seenAt` may be this far ahead of the server clock (phone clock skew). */
 export const SIGHTING_FUTURE_TOLERANCE_MS = 5 * 60_000;
 /**
- * ...and this far before the alert's `lastSeenAt` (the owner's time is often approximate;
- * the same one-day tolerance as the matching window).
+ * ...and this far before the alert's `lastSeenAt`: the alert form defaults `lastSeenAt` to
+ * "now" and owners often publish days after the animal went missing, so the reported time can
+ * be well after the real loss. Seven days still keeps old, unrelated dates out of the trail.
  */
-export const SIGHTING_BEFORE_LOSS_TOLERANCE_MS = 86_400_000;
+export const SIGHTING_BEFORE_LOSS_TOLERANCE_MS = 7 * 86_400_000;
 
 /**
  * Why a sighting's `seenAt` is out of range — `SEEN_AT_IN_FUTURE` (more than 5 min ahead of
- * `now`) or `SEEN_AT_BEFORE_LOSS` (over a day before the alert's `lastSeenAt`) — or null.
+ * `now`) or `SEEN_AT_BEFORE_LOSS` (over 7 days before the alert's `lastSeenAt`) — or null.
  * Pure, so the API, the web form and the app give the same answer.
  */
 export function sightingSeenAtError(

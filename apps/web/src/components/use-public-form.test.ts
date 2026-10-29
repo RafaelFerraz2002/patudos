@@ -67,7 +67,10 @@ async function setup(prepare: () => Prepared<Field> = () => ({ body: { ok: true 
       fallbackMessage: 'generic',
       prepare,
       onSuccess,
-      codeFields: { SEEN_AT_IN_FUTURE: 'seenAt', SEEN_AT_BEFORE_LOSS: 'seenAt' },
+      codeFields: {
+        SEEN_AT_IN_FUTURE: { field: 'seenAt', message: 'future message' },
+        SEEN_AT_BEFORE_LOSS: { field: 'seenAt', message: 'before loss message' },
+      },
     }),
   );
   hook.result.current.statusRef.current = statusEl;
@@ -158,9 +161,8 @@ describe('usePublicForm', () => {
     const { hook, submit } = await setup();
     await submit();
 
-    expect(hook.result.current.fieldErrors).toEqual({
-      seenAt: 'A data do avistamento é anterior ao desaparecimento do animal.',
-    });
+    // The form's own message for the code (the one its client-side check shows too).
+    expect(hook.result.current.fieldErrors).toEqual({ seenAt: 'before loss message' });
     expect(hook.result.current.status).toEqual({ ok: false, text: copy.form.fixErrors });
     expect(document.activeElement?.id).toBe('sighting-seenAt');
   });

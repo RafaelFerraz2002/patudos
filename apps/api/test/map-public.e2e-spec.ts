@@ -447,7 +447,7 @@ describe('map & public alert endpoints (e2e)', () => {
       const before = await http()
         .post(`${url}/sightings`)
         .send({
-          seenAt: new Date(lastSeenAt - 2 * 86_400_000).toISOString(),
+          seenAt: new Date(lastSeenAt - 8 * 86_400_000).toISOString(),
           location,
         })
         .expect(422);

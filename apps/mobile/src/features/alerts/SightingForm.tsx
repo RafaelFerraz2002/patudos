@@ -1,4 +1,4 @@
-import { type LatLng, SIGHTING_NOTE_MAX } from '@patudos/shared';
+import { type LatLng, SIGHTING_BEFORE_LOSS_TOLERANCE_MS, SIGHTING_NOTE_MAX } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,10 +29,12 @@ interface Props {
   alertId: string;
   /** The alert's last-seen point: where the map opens while the position is unknown. */
   near?: LatLng;
+  /** The alert's `lastSeenAt`: sightings more than 7 days before it are refused (API rule). */
+  lastSeenAt?: string;
 }
 
 /** "Vi este animal": where, when, a note and one optional photo. Queued when offline. */
-export function SightingForm({ alertId, near }: Props) {
+export function SightingForm({ alertId, near, lastSeenAt }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
@@ -45,6 +47,9 @@ export function SightingForm({ alertId, near }: Props) {
   const [errors, setErrors] = useState<SightingFieldErrors>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
+  const minimumDate = lastSeenAt
+    ? new Date(Date.parse(lastSeenAt) - SIGHTING_BEFORE_LOSS_TOLERANCE_MS)
+    : undefined;
 
   const message = (m: FieldMessage | undefined) => (m ? t(m.key, m.params) : undefined);
   const clearError = (field: SightingField) =>
@@ -53,12 +58,11 @@ export function SightingForm({ alertId, near }: Props) {
   const submit = () => {
     setApiError(null);
     const photo = uploads.entries[0];
-    const result = validateSightingForm({
-      seenAt,
-      location: pin.pin,
-      note,
-      photoId: photo?.photo?.id ?? null,
-    });
+    const result = validateSightingForm(
+      { seenAt, location: pin.pin, note, photoId: photo?.photo?.id ?? null },
+      new Date(),
+      lastSeenAt ?? null,
+    );
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -93,6 +97,7 @@ export function SightingForm({ alertId, near }: Props) {
           clearError('seenAt');
           setSeenAt(iso);
         }}
+        minimumDate={minimumDate}
         error={message(errors.seenAt)}
         disabled={locked}
       />

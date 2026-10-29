@@ -828,7 +828,7 @@ describe('alerts & sightings (e2e)', () => {
       expect(res.body.code).toBe('CANNOT_SIGHT_OWN_ALERT');
     });
 
-    it('bounds seenAt: at most 5 min ahead (SEEN_AT_IN_FUTURE) and not over a day before lastSeenAt (SEEN_AT_BEFORE_LOSS)', async () => {
+    it('bounds seenAt: at most 5 min ahead (SEEN_AT_IN_FUTURE) and not over 7 days before lastSeenAt (SEEN_AT_BEFORE_LOSS)', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const lastSeenAt = Date.now() - 3 * 86_400_000;
       const alert = await createTestAlert(app, owner.auth, animal.id, {
@@ -852,7 +852,7 @@ describe('alerts & sightings (e2e)', () => {
         expect(res.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE);
       }
       for (const before of [
-        new Date(lastSeenAt - 2 * 86_400_000),
+        new Date(lastSeenAt - 8 * 86_400_000),
         '1970-01-01T00:00:00.000Z',
       ]) {
         const res = await post(before).expect(422);
@@ -862,9 +862,10 @@ describe('alerts & sightings (e2e)', () => {
         await prisma.sighting.count({ where: { alertId: alert.id } }),
       ).toBe(0);
 
-      // Inside the tolerances: clock skew ahead, and a few hours before the reported loss.
+      // Inside the tolerances: clock skew ahead, and days before the reported loss (the owner
+      // published late; the alert form defaults lastSeenAt to "now").
       await post(new Date(Date.now() + 2 * 60_000)).expect(201);
-      await post(new Date(lastSeenAt - 12 * 3_600_000)).expect(201);
+      await post(new Date(lastSeenAt - 6 * 86_400_000)).expect(201);
       expect(
         await prisma.sighting.count({ where: { alertId: alert.id } }),
       ).toBe(2);

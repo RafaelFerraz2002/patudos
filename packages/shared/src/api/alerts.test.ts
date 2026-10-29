@@ -20,13 +20,16 @@ describe('sightingSeenAtError', () => {
     expect(sightingSeenAtError('2099-01-01T00:00:00.000Z', null, NOW)).toBe('SEEN_AT_IN_FUTURE');
   });
 
-  it('accepts up to a day before the loss and refuses earlier dates', () => {
+  it('accepts up to 7 days before the loss and refuses earlier dates', () => {
     expect(
       sightingSeenAtError(iso(LOST - SIGHTING_BEFORE_LOSS_TOLERANCE_MS), iso(LOST), NOW),
     ).toBeNull();
     expect(
       sightingSeenAtError(iso(LOST - SIGHTING_BEFORE_LOSS_TOLERANCE_MS - 1), new Date(LOST), NOW),
     ).toBe('SEEN_AT_BEFORE_LOSS');
+    // The owner published a few days late (lastSeenAt defaults to "now" in the form).
+    expect(sightingSeenAtError(iso(LOST - 5 * 86_400_000), iso(LOST), NOW)).toBeNull();
+    expect(SIGHTING_BEFORE_LOSS_TOLERANCE_MS).toBe(7 * 86_400_000);
     expect(sightingSeenAtError('1970-01-01T00:00:00.000Z', iso(LOST), NOW)).toBe(
       'SEEN_AT_BEFORE_LOSS',
     );
