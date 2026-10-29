@@ -43,6 +43,14 @@ export default function AlertDetailScreen() {
   // `focus`: a sighting to scroll to (the HAVE_IT / QR_SCAN push opens the alert on it).
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const alert = useAlert(id);
+  // The pull-to-refresh spinner follows the user's pulls only, never the background polling.
+  const [pulled, setPulled] = useState(false);
+  const { refetch } = alert;
+  const poll = useCallback(() => void refetch(), [refetch]);
+  const pull = useCallback(() => {
+    setPulled(true);
+    void refetch().finally(() => setPulled(false));
+  }, [refetch]);
   const notFound =
     alert.error instanceof ApiClientError &&
     (alert.error.statusCode === 404 || alert.error.code === 'ALERT_NOT_FOUND');
@@ -72,8 +80,9 @@ export default function AlertDetailScreen() {
           <AlertDetail
             alert={alert.data}
             focus={typeof focus === 'string' && focus ? focus : null}
-            refreshing={alert.isRefetching}
-            onRefresh={() => void alert.refetch()}
+            refreshing={pulled}
+            onRefresh={pull}
+            onPoll={poll}
           />
         )}
       </Screen>
@@ -95,11 +104,14 @@ function AlertDetail({
   focus,
   refreshing,
   onRefresh,
+  onPoll,
 }: {
   alert: Alert;
   focus: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  /** Background re-read (no spinner). */
+  onPoll: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -137,9 +149,9 @@ function AlertDetail({
   useEffect(() => {
     // Only right after creation: older alerts (before the count existed) stay without one.
     if (!counting || Date.now() - new Date(alert.createdAt).getTime() > NOTIFIED_WAIT_MS) return;
-    const timer = setTimeout(onRefresh, NOTIFIED_POLL_MS);
+    const timer = setTimeout(onPoll, NOTIFIED_POLL_MS);
     return () => clearTimeout(timer);
-  }, [counting, alert.createdAt, onRefresh]);
+  }, [counting, alert.createdAt, onPoll]);
   const now = new Date();
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
@@ -191,6 +203,7 @@ function AlertDetail({
         />
       ) : null}
       <ScrollView
+        testID="alert-detail-scroll"
         ref={scrollRef}
         contentContainerStyle={styles.content}
         refreshControl={

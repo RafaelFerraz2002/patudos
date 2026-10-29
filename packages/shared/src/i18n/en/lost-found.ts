@@ -125,10 +125,9 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       lastSeenMarker: 'Last known location',
       sightingMarker: 'Sighting {{index}}',
       photoLabel: 'Sighting photo',
-      notifiedCount_one: 'We told {{count}} person nearby',
-      notifiedCount_other: 'We told {{count}} people nearby',
-      notifiedNone:
-        'Nobody nearby has alerts switched on yet — share the alert and print the poster',
+      notifiedCount_one: 'The alert reached the app of {{count}} person nearby',
+      notifiedCount_other: 'The alert reached the app of {{count}} people nearby',
+      notifiedNone: 'Nobody nearby had alerts switched on — share the alert and print the poster',
       foundCardTitle: 'Found!',
       foundCardBody: '{{name}} is back home. Thank you to everyone who helped look.',
       haveItCardTitle: 'Someone says they have {{name}}',

@@ -123,10 +123,10 @@ const alerts = {
     lastSeenMarker: 'Último local conhecido',
     sightingMarker: 'Avistamento {{index}}',
     photoLabel: 'Foto do avistamento',
-    notifiedCount_one: 'Avisámos {{count}} pessoa perto',
-    notifiedCount_other: 'Avisámos {{count}} pessoas perto',
+    notifiedCount_one: 'O alerta chegou à app de {{count}} pessoa perto',
+    notifiedCount_other: 'O alerta chegou à app de {{count}} pessoas perto',
     notifiedNone:
-      'Ainda ninguém perto tem a zona de alertas ativa — partilha o alerta e imprime o cartaz',
+      'Ninguém perto tinha a zona de alertas ativa — partilha o alerta e imprime o cartaz',
     foundCardTitle: 'Encontrado!',
     foundCardBody: '{{name}} já voltou para casa. Obrigado a quem ajudou a procurar.',
     haveItCardTitle: 'Alguém diz ter {{name}}',

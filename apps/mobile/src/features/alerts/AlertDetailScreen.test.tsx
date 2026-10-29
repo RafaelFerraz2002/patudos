@@ -1,6 +1,6 @@
 import { type Alert, type PrivateUser, type Sighting } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
@@ -128,8 +128,27 @@ describe('AlertDetailScreen', () => {
     api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
     await render(<AlertDetailScreen />, { wrapper });
 
-    expect(await screen.findByText('Avisámos 3 pessoas perto')).toBeTruthy();
+    expect(await screen.findByText('O alerta chegou à app de 3 pessoas perto')).toBeTruthy();
   });
+
+  it('owner, while the count is pending: polls in the background without the pull spinner', async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get
+      .mockResolvedValueOnce({
+        ...baseAlert,
+        isMine: true,
+        notifiedCount: null,
+        createdAt: new Date().toISOString(),
+      })
+      // The poll stays in flight: a spinner tied to isRefetching would show now.
+      .mockReturnValue(new Promise(() => {}));
+    await render(<AlertDetailScreen />, { wrapper });
+    await screen.findByTestId('alert-share-primary');
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    const scroll = screen.getByTestId('alert-detail-scroll');
+    expect(scroll.props.refreshControl.props.refreshing).toBe(false);
+  }, 10_000);
 
   it('owner, ACTIVE: "Partilhar" is the main action, "Já o encontrei" a secondary one', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
@@ -150,7 +169,7 @@ describe('AlertDetailScreen', () => {
 
     expect(
       await screen.findByText(
-        'Ainda ninguém perto tem a zona de alertas ativa — partilha o alerta e imprime o cartaz',
+        'Ninguém perto tinha a zona de alertas ativa — partilha o alerta e imprime o cartaz',
       ),
     ).toBeTruthy();
     expect(screen.getByTestId('alert-share-primary')).toBeTruthy();
