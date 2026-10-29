@@ -44,6 +44,14 @@ function contextNotFound(): AppError {
   );
 }
 
+/** The stored key of a conversation to start: (contextType, contextId, otherUserId) + its owner. */
+interface StartTarget {
+  contextType: 'ALERT' | 'FOUND_REPORT' | 'QR_SCAN';
+  contextId: string;
+  ownerId: string;
+  otherUserId: string;
+}
+
 /** The columns access checks need. */
 export interface ConversationAccess {
   id: string;
@@ -95,15 +103,19 @@ export class ConversationsService {
   // ---------- commands ----------
 
   /**
-   * Called by the party who is not the context owner. Returns the existing conversation
-   * for (context, caller) when there is one (`created: false`).
+   * Starts (or reopens) a conversation. Usually called by the party who is not the context
+   * owner; the animal / alert owner can also start one from a signed-in QR find (`QR_SCAN`)
+   * or sighting (`SIGHTING`), which resolves to the same key the other side would create, so
+   * both directions land in one conversation. Returns the existing conversation for the key —
+   * or the one about the other side of a non-dismissed match between the same two people
+   * (an ALERT ↔ FOUND_REPORT pair) — with `created: false`.
    */
   async start(
     callerId: string,
     dto: CreateConversationDto,
   ): Promise<{ conversation: ConversationDto; created: boolean }> {
-    const ownerId = await this.contextOwner(callerId, dto);
-    if (ownerId === callerId) {
+    const target = await this.resolveStart(callerId, dto);
+    if (target.ownerId === target.otherUserId) {
       throw new AppError(
         CHAT_ERROR_CODES.CANNOT_CHAT_WITH_SELF,
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -111,14 +123,15 @@ export class ConversationsService {
       );
     }
     const key = {
-      contextType: dto.contextType,
-      contextId: dto.contextId,
-      otherUserId: callerId,
+      contextType: target.contextType,
+      contextId: target.contextId,
+      otherUserId: target.otherUserId,
     };
-    const existing = await this.prisma.conversation.findUnique({
-      where: { contextType_contextId_otherUserId: key },
-      select: { id: true },
-    });
+    const existing =
+      (await this.prisma.conversation.findUnique({
+        where: { contextType_contextId_otherUserId: key },
+        select: { id: true },
+      })) ?? (await this.findLinkedByMatch(target));
     if (existing)
       return {
         conversation: await this.get(callerId, existing.id),
@@ -126,7 +139,7 @@ export class ConversationsService {
       };
     try {
       const row = await this.prisma.conversation.create({
-        data: { ...key, ownerId },
+        data: { ...key, ownerId: target.ownerId },
         select: { id: true },
       });
       return { conversation: await this.get(callerId, row.id), created: true };
@@ -214,45 +227,151 @@ export class ConversationsService {
 
   // ---------- helpers ----------
 
-  /** Owner of the context if the caller may see it; otherwise 404 CONTEXT_NOT_FOUND. */
-  private async contextOwner(
+  /**
+   * The stored key + owner of the conversation `callerId` asks for, if they may start it;
+   * otherwise 404 CONTEXT_NOT_FOUND (unknown, not visible, someone else's record, blocked).
+   */
+  private async resolveStart(
     callerId: string,
     dto: CreateConversationDto,
-  ): Promise<string> {
+  ): Promise<StartTarget> {
     try {
-      if (dto.contextType === 'ALERT') {
-        const alert = await this.alerts.findVisibleOrThrow(
-          dto.contextId,
-          callerId,
-        );
-        return alert.ownerId;
+      switch (dto.contextType) {
+        case 'ALERT': {
+          const alert = await this.alerts.findVisibleOrThrow(
+            dto.contextId,
+            callerId,
+          );
+          return {
+            contextType: 'ALERT',
+            contextId: alert.id,
+            ownerId: alert.ownerId,
+            otherUserId: callerId,
+          };
+        }
+        case 'FOUND_REPORT': {
+          const report = await this.found.get(dto.contextId, callerId);
+          return {
+            contextType: 'FOUND_REPORT',
+            contextId: report.id,
+            ownerId: report.reporter.id,
+            otherUserId: callerId,
+          };
+        }
+        case 'QR_SCAN':
+          return await this.resolveQrScan(callerId, dto.contextId);
+        case 'SIGHTING':
+          return await this.resolveSighting(callerId, dto.contextId);
       }
-      if (dto.contextType === 'QR_SCAN') {
-        // contextId = one of the caller's own finds (QrScan): only someone who actually read
-        // the collar QR can reach the owner, and never while one blocked the other.
-        const scan = isUUID(dto.contextId)
-          ? await this.prisma.qrScan.findFirst({
-              where: { id: dto.contextId, scannerId: callerId },
-              select: { animal: { select: { ownerId: true } } },
-            })
-          : null;
-        if (!scan) throw contextNotFound();
-        const ownerId = scan.animal.ownerId;
-        if (
-          ownerId !== callerId &&
-          (await this.blocks.isBlockedEitherWay(ownerId, callerId))
-        )
-          throw contextNotFound();
-        return ownerId;
-      }
-      const report = await this.found.get(dto.contextId, callerId);
-      return report.reporter.id;
     } catch (err) {
       // The services' "visible or throw" already apply status and block rules.
       if (err instanceof AppError && err.getStatus() === 404)
         throw contextNotFound();
       throw err;
     }
+  }
+
+  /**
+   * contextId = a QrScan: the scanner's own find (they reach the animal owner) or a signed-in
+   * find of the caller's animal (the owner answers the scanner). Only someone who actually
+   * read the collar QR can reach the owner, and never while one blocked the other.
+   */
+  private async resolveQrScan(
+    callerId: string,
+    scanId: string,
+  ): Promise<StartTarget> {
+    const scan = isUUID(scanId)
+      ? await this.prisma.qrScan.findFirst({
+          where: {
+            id: scanId,
+            OR: [{ scannerId: callerId }, { animal: { ownerId: callerId } }],
+          },
+          select: { scannerId: true, animal: { select: { ownerId: true } } },
+        })
+      : null;
+    if (!scan) throw contextNotFound();
+    const ownerId = scan.animal.ownerId;
+    // The owner's own reading of the collar is answered by CANNOT_CHAT_WITH_SELF.
+    const otherUserId = scan.scannerId === callerId ? callerId : scan.scannerId;
+    // An anonymous find has nobody to talk to.
+    if (!otherUserId) throw contextNotFound();
+    await this.assertNotBlocked(ownerId, otherUserId);
+    return { contextType: 'QR_SCAN', contextId: scanId, ownerId, otherUserId };
+  }
+
+  /** contextId = a signed-in sighting on the caller's alert → the ALERT conversation. */
+  private async resolveSighting(
+    callerId: string,
+    sightingId: string,
+  ): Promise<StartTarget> {
+    const sighting = isUUID(sightingId)
+      ? await this.prisma.sighting.findFirst({
+          where: {
+            id: sightingId,
+            reporterId: { not: null },
+            alert: { ownerId: callerId },
+          },
+          select: { alertId: true, reporterId: true },
+        })
+      : null;
+    if (!sighting?.reporterId) throw contextNotFound();
+    await this.assertNotBlocked(callerId, sighting.reporterId);
+    return {
+      contextType: 'ALERT',
+      contextId: sighting.alertId,
+      ownerId: callerId,
+      otherUserId: sighting.reporterId,
+    };
+  }
+
+  private async assertNotBlocked(a: string, b: string): Promise<void> {
+    if (a !== b && (await this.blocks.isBlockedEitherWay(a, b)))
+      throw contextNotFound();
+  }
+
+  /**
+   * After a match the owner tends to open the found report and the finder the alert: the
+   * conversation the same two people already have about the other side of a non-dismissed
+   * match between this alert and found report (the parties are swapped there).
+   */
+  private async findLinkedByMatch(
+    target: StartTarget,
+  ): Promise<{ id: string } | null> {
+    const { contextType, contextId, ownerId, otherUserId } = target;
+    if (contextType === 'QR_SCAN') return null;
+    const linkedIds =
+      contextType === 'ALERT'
+        ? (
+            await this.prisma.match.findMany({
+              where: {
+                alertId: contextId,
+                dismissedAt: null,
+                foundReport: { reporterId: otherUserId },
+              },
+              select: { foundReportId: true },
+            })
+          ).map((m) => m.foundReportId)
+        : (
+            await this.prisma.match.findMany({
+              where: {
+                foundReportId: contextId,
+                dismissedAt: null,
+                alert: { ownerId: otherUserId },
+              },
+              select: { alertId: true },
+            })
+          ).map((m) => m.alertId);
+    if (linkedIds.length === 0) return null;
+    return this.prisma.conversation.findFirst({
+      where: {
+        contextType: contextType === 'ALERT' ? 'FOUND_REPORT' : 'ALERT',
+        contextId: { in: linkedIds },
+        ownerId: otherUserId,
+        otherUserId: ownerId,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
   }
 
   /** Maps rows, reading every context (title + thumb) in one query per context type. */

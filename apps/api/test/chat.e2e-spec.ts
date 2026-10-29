@@ -200,6 +200,131 @@ describe('chat (e2e)', () => {
       expect(res2.body.code).toBe('CONTEXT_NOT_FOUND');
     });
 
+    it('the alert owner starts the ALERT conversation from a signed-in sighting (SIGHTING)', async () => {
+      const { owner, alert } = await alertOwner('Pintas');
+      const reporter = await registerUser(app, { displayName: 'Rui' });
+      const sighting = await createTestSighting(app, reporter.auth, alert.id);
+
+      const res = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: sighting.id,
+      }).expect(201);
+      const conv = conversationSchema.parse(res.body);
+      // Stored like the reporter's own start: (ALERT, alertId, reporter).
+      expect(conv).toMatchObject({
+        contextType: 'ALERT',
+        contextId: alert.id,
+        contextTitle: 'Pintas',
+      });
+      expect(conv.other?.id).toBe(reporter.user.id);
+      const again = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: sighting.id,
+      }).expect(200);
+      expect(again.body.id).toBe(conv.id);
+      const theirs = await start(reporter, {
+        contextType: 'ALERT',
+        contextId: alert.id,
+      }).expect(200);
+      expect(theirs.body.id).toBe(conv.id);
+    });
+
+    it('SIGHTING start: only the alert owner, never an anonymous sighting or a blocked reporter (404)', async () => {
+      const { owner, alert } = await alertOwner();
+      const reporter = await registerUser(app);
+      const sighting = await createTestSighting(app, reporter.auth, alert.id);
+      const intruder = await registerUser(app);
+      for (const [user, contextId] of [
+        [intruder, sighting.id],
+        [reporter, sighting.id],
+        [owner, randomUUID()],
+      ] as const) {
+        const res = await start(user, {
+          contextType: 'SIGHTING',
+          contextId,
+        }).expect(404);
+        expect(res.body.code).toBe('CONTEXT_NOT_FOUND');
+      }
+
+      const anonymous = await prisma.sighting.create({
+        data: { alertId: alert.id, seenAt: new Date(), note: 'anónimo' },
+        select: { id: true },
+      });
+      const anon = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: anonymous.id,
+      }).expect(404);
+      expect(anon.body.code).toBe('CONTEXT_NOT_FOUND');
+
+      await http()
+        .post(`/v1/users/${owner.user.id}/block`)
+        .set(reporter.auth)
+        .expect((r) => expect(r.status).toBeLessThan(300));
+      const blocked = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: sighting.id,
+      }).expect(404);
+      expect(blocked.body.code).toBe('CONTEXT_NOT_FOUND');
+    });
+
+    it('reuses the conversation about the other side of a match between the same pair', async () => {
+      const { owner, alert } = await alertOwner();
+      const finder = await registerUser(app);
+      const { report } = await createTestFoundReport(app, finder.auth);
+      await prisma.match.create({
+        data: {
+          alertId: alert.id,
+          foundReportId: report.id,
+          strategy: 'rules-v1',
+          score: 80,
+          reasons: [],
+        },
+      });
+
+      // The owner opens the found report first; the finder then contacts them from the alert.
+      const fromOwner = await start(owner, {
+        contextType: 'FOUND_REPORT',
+        contextId: report.id,
+      }).expect(201);
+      const fromFinder = await start(finder, {
+        contextType: 'ALERT',
+        contextId: alert.id,
+      }).expect(200);
+      expect(fromFinder.body.id).toBe(fromOwner.body.id);
+      expect(fromFinder.body.contextType).toBe('FOUND_REPORT');
+
+      // A third user about the same alert gets their own conversation.
+      const third = await registerUser(app);
+      const theirs = await start(third, {
+        contextType: 'ALERT',
+        contextId: alert.id,
+      }).expect(201);
+      expect(theirs.body.id).not.toBe(fromOwner.body.id);
+
+      // A dismissed match no longer links the two contexts.
+      const other = await alertOwner();
+      const { report: report2 } = await createTestFoundReport(app, finder.auth);
+      await prisma.match.create({
+        data: {
+          alertId: other.alert.id,
+          foundReportId: report2.id,
+          strategy: 'rules-v1',
+          score: 80,
+          reasons: [],
+          dismissedAt: new Date(),
+        },
+      });
+      const a = await start(finder, {
+        contextType: 'ALERT',
+        contextId: other.alert.id,
+      }).expect(201);
+      const b = await start(other.owner, {
+        contextType: 'FOUND_REPORT',
+        contextId: report2.id,
+      }).expect(201);
+      expect(a.body.id).not.toBe(b.body.id);
+    });
+
     it('validates the body (422)', async () => {
       const other = await registerUser(app);
       const res = await start(other, {

@@ -729,6 +729,69 @@ describe('collar QR (e2e)', () => {
       const blockedB = await start(blocked, blockedScan).expect(404);
       expect(blockedB.body.code).toBe('CONTEXT_NOT_FOUND');
     });
+
+    it('the animal owner starts the same conversation from a signed-in scan', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const scanner = await registerUser(app, { displayName: 'Rui Leitor' });
+      const scanId = await createTestQrScan(
+        app,
+        animal.qrToken,
+        { message: 'Está comigo na Rua X' },
+        scanner.auth,
+      );
+
+      // The owner goes first: 201, the counterpart is the scanner.
+      const res = await start(owner, scanId).expect(201);
+      const conv = conversationSchema.parse(res.body);
+      expect(conv).toMatchObject({ contextType: 'QR_SCAN', contextId: scanId });
+      expect(conv.other?.id).toBe(scanner.user.id);
+      // Either side again → the same conversation (one key for both directions).
+      expect((await start(owner, scanId).expect(200)).body.id).toBe(conv.id);
+      const theirs = await start(scanner, scanId).expect(200);
+      expect(theirs.body.id).toBe(conv.id);
+      expect(theirs.body.other.id).toBe(owner.user.id);
+    });
+
+    it('owner start: anonymous scan, a third user or a block → 404 CONTEXT_NOT_FOUND', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const anonymous = await createTestQrScan(app, animal.qrToken, {
+        message: 'Encontrei-o no parque',
+      });
+      const anon = await start(owner, anonymous).expect(404);
+      expect(anon.body.code).toBe('CONTEXT_NOT_FOUND');
+
+      const scanner = await registerUser(app);
+      const scanId = await createTestQrScan(
+        app,
+        animal.qrToken,
+        {},
+        scanner.auth,
+      );
+      const intruder = await registerUser(app);
+      const third = await start(intruder, scanId).expect(404);
+      expect(third.body.code).toBe('CONTEXT_NOT_FOUND');
+
+      await http()
+        .post(`/v1/users/${scanner.user.id}/block`)
+        .set(owner.auth)
+        .expect((r) => expect(r.status).toBeLessThan(300));
+      const blocked = await start(owner, scanId).expect(404);
+      expect(blocked.body.code).toBe('CONTEXT_NOT_FOUND');
+
+      const other = await registerUser(app);
+      const otherScan = await createTestQrScan(
+        app,
+        animal.qrToken,
+        {},
+        other.auth,
+      );
+      await http()
+        .post(`/v1/users/${owner.user.id}/block`)
+        .set(other.auth)
+        .expect((r) => expect(r.status).toBeLessThan(300));
+      const blockedBy = await start(owner, otherScan).expect(404);
+      expect(blockedBy.body.code).toBe('CONTEXT_NOT_FOUND');
+    });
   });
 
   it('GET /me/export lists the scans of my animals and the ones I sent', async () => {
