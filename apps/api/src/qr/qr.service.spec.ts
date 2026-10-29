@@ -105,7 +105,7 @@ describe('QrService.found — alert gone before the sighting', () => {
     await expect(
       service.found(
         'tk1',
-        { message: null, contactPhone: null, location: POINT },
+        { message: 'Está comigo no café', contactPhone: null, location: POINT },
         null,
         '203.0.113.7',
       ),
