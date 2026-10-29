@@ -51,7 +51,11 @@ function AlertGate() {
   // The outbox needs the user id if the alert has to be queued offline.
   useMe();
 
-  if (animals.isPending) {
+  // Back from creating the first animal (`/animals/new?from=alert`): the list is still being
+  // refetched, so wait for it instead of flashing the "no animals" state.
+  const awaitingNewAnimal =
+    !!animalId && animals.isFetching && !animals.data?.some((a) => a.id === animalId);
+  if (animals.isPending || awaitingNewAnimal) {
     return (
       <Screen>
         <StateView kind="loading" title={t('common.loading')} />
@@ -79,7 +83,7 @@ function AlertGate() {
           body={t('alerts.form.noAnimalsBody')}
           icon="paw-outline"
           actionLabel={t('social.composer.addAnimal')}
-          onAction={() => router.push('/animals/new')}
+          onAction={() => router.push('/animals/new?from=alert')}
         />
       </Screen>
     );
