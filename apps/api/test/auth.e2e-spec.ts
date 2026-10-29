@@ -185,7 +185,7 @@ describe('auth (e2e)', () => {
       .expect(401);
   });
 
-  it('inside the grace window, replaying a token whose replacement was already used is refused', async () => {
+  it('inside the grace window, replaying a token whose replacement was already used revokes the family', async () => {
     const { tokens } = await registerUser(app);
     const second = authTokensSchema.parse(
       (
@@ -209,14 +209,14 @@ describe('auth (e2e)', () => {
       .send({ refreshToken: tokens.refreshToken })
       .expect(401);
     expect(replay.body.code).toBe('INVALID_REFRESH_TOKEN');
-    // The live branch is untouched by that 401 (the app signs out and its logout revokes it).
+    // Not a lost response (the client moved on): reuse → the live branch dies with the family.
     await http()
       .post('/v1/auth/refresh')
       .send({ refreshToken: third.refreshToken })
-      .expect(200);
+      .expect(401);
   });
 
-  it('rotates atomically: two parallel refreshes with the same token → exactly one succeeds', async () => {
+  it('rotates atomically: parallel refreshes with the same token leave exactly one live token', async () => {
     const prisma = app.get(PrismaService);
     const { tokens, user } = await registerUser(app);
 

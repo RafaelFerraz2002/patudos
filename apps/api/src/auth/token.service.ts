@@ -58,7 +58,8 @@ export class TokenService {
    * exactly one wins (the loser gets 401). Presenting a rotated token again within
    * REFRESH_REUSE_GRACE_SECONDS of its rotation is a lost response being retried: if its
    * replacement was never used, that replacement is revoked and a fresh one is issued on the
-   * same family (200). Otherwise reuse is theft and revokes the family (PLAN.md §8 decision 42).
+   * same family (200). If the replacement was already used, or the window has passed, reuse is
+   * theft and revokes the family (PLAN.md §8 decision 42).
    */
   async rotate(
     refreshToken: string,
@@ -153,8 +154,10 @@ export class TokenService {
    * A token that was already rotated or revoked. Rotated within the grace window and its
    * replacement never used → the client lost the response: revoke that replacement (nobody
    * has it, or whoever has it is not the client) and issue a fresh token on the same family.
-   * Rotated within the window but the replacement was used (or is being replaced right now)
-   * → 401 only. Anything else → someone else has it: revoke the whole family, then 401.
+   * The replacement already used (rotated) → a single-flight client never goes back to the old
+   * token, so it is reuse: revoke the whole family, then 401. The replacement revoked without
+   * being used (a concurrent retry won, or a logout) → 401 only. Outside the window, or a
+   * token that was revoked rather than rotated → reuse: revoke the family, then 401.
    */
   private async retryLostRotation(stored: {
     id: string;
@@ -183,14 +186,21 @@ export class TokenService {
       });
       return issued.tokens;
     });
-    if (!tokens) throw invalidRefresh();
+    if (!tokens) {
+      const successor = await this.prisma.refreshToken.findUnique({
+        where: { id: replacedById },
+        select: { replacedById: true },
+      });
+      if (successor?.replacedById) await this.revokeFamily(stored.familyId);
+      throw invalidRefresh();
+    }
     return { userId: stored.user.id, tokens };
   }
 
   /**
-   * A token that was already rotated or revoked. Just rotated (within the grace window) → 401
-   * only (a concurrent refresh lost the race); otherwise someone else has it → revoke the whole
-   * family, then 401.
+   * Final refusal of a token that was already rotated or revoked. Just rotated (within the
+   * grace window) → 401 only (a concurrent refresh lost the race on the same token);
+   * otherwise someone else has it → revoke the whole family, then 401.
    */
   private async rejectReuse(stored: {
     familyId: string;
