@@ -44,4 +44,11 @@ export const chat = {
   unread_other: '{{count}} mensagens por ler',
   callPhone: 'Ligar para {{phone}}',
   writeEmail: 'Enviar email para {{email}}',
+  noPhone: 'Ainda não tens telefone no perfil.',
+  addPhone: 'Adicionar em Editar perfil',
+  sharedContactsTitle: '{{name}} partilhou contactos contigo',
+  sharedPhone: 'Telefone: {{phone}}',
+  sharedEmail: 'Email: {{email}}',
+  callShort: 'Ligar',
+  emailShort: 'Email',
 } as const;

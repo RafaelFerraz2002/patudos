@@ -33,6 +33,7 @@ import {
   useSendMessage,
 } from '@/features/chat/queries';
 import { ScamNotice } from '@/features/chat/ScamNotice';
+import { SharedContactsCard } from '@/features/chat/SharedContactsCard';
 import { SharingSheet } from '@/features/chat/SharingSheet';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatShortDate } from '@/features/posts/time';
@@ -235,6 +236,13 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
         >
           {conversationContext(conversation, t, i18n.language)}
         </Text>
+        {other && !suspended ? (
+          <SharedContactsCard
+            name={otherName}
+            phone={conversation.otherContacts.phone}
+            email={conversation.otherContacts.email}
+          />
+        ) : null}
         {notice ? (
           <View style={styles.notice}>
             <Notice kind={notice.kind} text={notice.text} />

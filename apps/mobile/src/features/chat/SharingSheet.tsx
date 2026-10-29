@@ -1,7 +1,9 @@
 import { type Conversation } from '@patudos/shared';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
+import { useSession } from '@/auth/session-store';
 import { TextLink } from '@/components/ui/TextLink';
 import { MIN_TOUCH, spacing, useTheme } from '@/theme';
 import { useSetSharing } from './queries';
@@ -19,7 +21,8 @@ interface Props {
 
 /**
  * Conversation details: my phone/email sharing switches (PLAN §2: contacts only in chat, only
- * when opted in), the counterpart's shared contacts as tel:/mailto: links, report and block.
+ * when opted in; the phone one is locked, with a link to "Editar perfil", while the profile has
+ * no phone), the counterpart's shared contacts as tel:/mailto: links, report and block.
  */
 export function SharingSheet({
   conversation,
@@ -31,8 +34,18 @@ export function SharingSheet({
 }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const sharing = useSetSharing(conversation.id);
   const { phone, email } = conversation.otherContacts;
+  // Sharing a phone the profile doesn't have would share nothing while the switch says "on".
+  // Turning off an earlier share stays possible after the phone was removed.
+  const hasPhone = useSession((s) => !!s.user?.phone);
+  const phoneLocked = !hasPhone && !conversation.mySharing.phone;
+
+  const editProfile = () => {
+    onClose();
+    router.push('/profile/edit');
+  };
 
   const toggle = (field: 'phone' | 'email', value: boolean) =>
     sharing.mutate({ [field]: value }, { onError: () => onError(t('chat.sharingError')) });
@@ -63,11 +76,19 @@ export function SharingSheet({
         <Switch
           value={conversation.mySharing.phone}
           onValueChange={(value) => toggle('phone', value)}
+          disabled={phoneLocked}
+          accessibilityState={{ disabled: phoneLocked, checked: conversation.mySharing.phone }}
           accessibilityLabel={t('chat.sharePhone')}
           trackColor={{ true: colors.primary, false: colors.border }}
           thumbColor={colors.surface}
         />
       </View>
+      {phoneLocked ? (
+        <View style={styles.noPhone}>
+          <Text style={[styles.muted, { color: colors.muted }]}>{t('chat.noPhone')}</Text>
+          <TextLink label={t('chat.addPhone')} onPress={editProfile} style={styles.addPhone} />
+        </View>
+      ) : null}
       <View style={styles.switchRow}>
         <Text style={[styles.label, { color: colors.text }]}>{t('chat.shareEmail')}</Text>
         <Switch
@@ -109,4 +130,6 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontSize: 16 },
   heading: { fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
   muted: { fontSize: 14, lineHeight: 20 },
+  noPhone: { gap: spacing.xs },
+  addPhone: { justifyContent: 'flex-start', paddingHorizontal: 0 },
 });

@@ -1,7 +1,8 @@
 import { type Conversation, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
+import { Linking } from 'react-native';
 import { chatApi } from '@/api/chat';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
@@ -102,5 +103,53 @@ describe('ConversationScreen', () => {
 
     expect(await screen.findByLabelText('Enviar mensagem')).toBeTruthy();
     expect(screen.queryByTestId('chat-suspended')).toBeNull();
+  });
+
+  it("shows the counterpart's shared contacts at the top with call and email actions", async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    api.get.mockResolvedValue({
+      ...conversation(false),
+      otherContacts: { phone: '912345678', email: 'rui@example.com' },
+    });
+    await render(<ConversationScreen />, { wrapper });
+
+    expect(await screen.findByText('Rui partilhou contactos contigo')).toBeTruthy();
+    expect(screen.getByText('Telefone: 912345678')).toBeTruthy();
+    expect(screen.getByText('Email: rui@example.com')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Ligar para 912345678'));
+    expect(openURL).toHaveBeenCalledWith('tel:912345678');
+    await fireEvent.press(screen.getByLabelText('Enviar email para rui@example.com'));
+    expect(openURL).toHaveBeenCalledWith('mailto:rui@example.com');
+  });
+
+  it('shows only the phone row when only the phone is shared', async () => {
+    api.get.mockResolvedValue({
+      ...conversation(false),
+      otherContacts: { phone: '912345678', email: null },
+    });
+    await render(<ConversationScreen />, { wrapper });
+
+    expect(await screen.findByTestId('chat-shared-contacts')).toBeTruthy();
+    expect(screen.getByLabelText('Ligar para 912345678')).toBeTruthy();
+    expect(screen.queryByText(/^Email:/)).toBeNull();
+  });
+
+  it('no contact card when nothing is shared', async () => {
+    api.get.mockResolvedValue(conversation(false));
+    await render(<ConversationScreen />, { wrapper });
+
+    expect(await screen.findByLabelText('Enviar mensagem')).toBeTruthy();
+    expect(screen.queryByTestId('chat-shared-contacts')).toBeNull();
+  });
+
+  it('no contact card for a suspended counterpart (often a scam)', async () => {
+    api.get.mockResolvedValue({
+      ...conversation(true),
+      otherContacts: { phone: '912345678', email: null },
+    });
+    await render(<ConversationScreen />, { wrapper });
+
+    expect(await screen.findByTestId('chat-suspended')).toBeTruthy();
+    expect(screen.queryByTestId('chat-shared-contacts')).toBeNull();
   });
 });

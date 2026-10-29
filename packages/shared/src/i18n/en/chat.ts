@@ -46,4 +46,11 @@ export const chat: DeepStringify<typeof ptChat> = {
   unread_other: '{{count}} unread messages',
   callPhone: 'Call {{phone}}',
   writeEmail: 'Email {{email}}',
+  noPhone: "You don't have a phone number in your profile yet.",
+  addPhone: 'Add it in Edit profile',
+  sharedContactsTitle: '{{name}} shared their contacts with you',
+  sharedPhone: 'Phone: {{phone}}',
+  sharedEmail: 'Email: {{email}}',
+  callShort: 'Call',
+  emailShort: 'Email',
 };
