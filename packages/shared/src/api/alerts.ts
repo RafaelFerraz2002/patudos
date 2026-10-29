@@ -28,10 +28,14 @@ export const alertSchema = z.object({
   id: z.uuid(),
   publicSlug: z.string(),
   status: z.enum(ALERT_STATUS),
-  /** Exact by design (PLAN §2); the form warns the owner. */
   lastSeenAt: z.iso.datetime(),
-  lastSeenLocation: latLngSchema,
+  /**
+   * Exact by design while the alert is ACTIVE (PLAN §2; the form warns the owner). Null for
+   * everyone but the owner once it is resolved (a FOUND alert stays readable, decision 50).
+   */
+  lastSeenLocation: latLngSchema.nullable(),
   description: z.string().nullable(),
+  /** Null when there is none, and for everyone but the owner once the alert is resolved. */
   rewardCents: z.number().int().nullable(),
   animal: alertAnimalSchema,
   photos: z.array(photoSchema),

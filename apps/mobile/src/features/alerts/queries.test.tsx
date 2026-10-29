@@ -77,7 +77,7 @@ const alert: Alert = {
 const body = {
   animalId: ANIMAL_ID,
   lastSeenAt: alert.lastSeenAt,
-  lastSeenLocation: alert.lastSeenLocation,
+  lastSeenLocation: alert.lastSeenLocation!,
   description: null,
   rewardCents: null,
 };

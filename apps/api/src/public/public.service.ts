@@ -44,9 +44,12 @@ export class PublicService {
 
   async getAlert(slug: string): Promise<PublicAlertDto> {
     const row = await this.alerts.findPublicBySlug(slug);
+    // A FOUND alert's page has no map (no exact point), so no sightings either.
     const [alert, sightings] = await Promise.all([
       this.alerts.toDto(row, null),
-      this.sightings.latestPublic(row.id, PUBLIC_SIGHTINGS_MAX),
+      row.status === 'ACTIVE'
+        ? this.sightings.latestPublic(row.id, PUBLIC_SIGHTINGS_MAX)
+        : [],
     ]);
     return { ...alert, sightings };
   }

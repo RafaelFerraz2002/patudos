@@ -409,6 +409,57 @@ describe('alerts & sightings (e2e)', () => {
       }
     });
 
+    it('a FOUND alert is read-only for others: no exact point, no reward, no writes', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        rewardCents: 5000,
+      });
+      await http()
+        .post(`/v1/alerts/${alert.id}/found`)
+        .set(owner.auth)
+        .send({})
+        .expect(200);
+      const other = await registerUser(app);
+      for (const res of [
+        await getAlert(alert.id, other.auth).expect(200),
+        await getAlert(alert.id).expect(200),
+      ]) {
+        const dto = alertSchema.parse(res.body);
+        expect(dto).toMatchObject({
+          status: 'FOUND',
+          isMine: false,
+          lastSeenLocation: null,
+          rewardCents: null,
+        });
+      }
+      // The owner still sees everything.
+      const own = alertSchema.parse(
+        (await getAlert(alert.id, owner.auth).expect(200)).body,
+      );
+      expect(own).toMatchObject({ lastSeenLocation: PORTO, rewardCents: 5000 });
+      // Writes, the sightings list and new chats stay ACTIVE-only.
+      await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(other.auth)
+        .send({ seenAt: minutesAgo(5), location: PORTO })
+        .expect(422);
+      await http()
+        .get(`/v1/alerts/${alert.id}/sightings`)
+        .set(other.auth)
+        .expect(404);
+      await http()
+        .post('/v1/conversations')
+        .set(other.auth)
+        .send({ contextType: 'ALERT', contextId: alert.id })
+        .expect(404);
+      // Blocked either way: still 404.
+      await http()
+        .post(`/v1/users/${other.user.id}/block`)
+        .set(owner.auth)
+        .expect(204);
+      await getAlert(alert.id, other.auth).expect(404);
+    });
+
     it('a CANCELLED alert is 404 for others and 200 for the owner; unknown ids are 404', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);

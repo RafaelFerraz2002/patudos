@@ -100,7 +100,12 @@ function AlertDetail({
   const router = useRouter();
   const { width } = useWindowDimensions();
   const status = useSession((s) => s.status);
-  const sightings = useAlertSightings(alert.id, 'seenAt');
+  // Others can't list the sightings of a resolved alert (the API answers 404).
+  const sightings = useAlertSightings(
+    alert.id,
+    'seenAt',
+    alert.isMine || alert.status === 'ACTIVE',
+  );
   const actions = useAlertActions(alert);
   const chat = useOpenConversation((err) => {
     const generic = t('errors.INTERNAL_ERROR');
@@ -115,6 +120,10 @@ function AlertDetail({
 
   const active = alert.status === 'ACTIVE';
   const isOwner = alert.isMine;
+  // Someone else's resolved alert (FOUND: the happy ending for those who helped): read-only,
+  // without the last-seen point, the reward, the trail or any action.
+  const readOnly = !isOwner && !active;
+  const lastSeenPoint = alert.lastSeenLocation;
   const now = new Date();
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
@@ -128,7 +137,7 @@ function AlertDetail({
 
   return (
     <>
-      {!isOwner ? (
+      {!isOwner && !readOnly ? (
         <Stack.Screen
           options={{
             headerRight: () => (
@@ -179,6 +188,21 @@ function AlertDetail({
           {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
         </View>
 
+        {readOnly ? (
+          <View
+            testID="alert-found-card"
+            accessible
+            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.success }]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.foundCardTitle')}
+            </Text>
+            <Text style={[styles.value, { color: colors.text }]}>
+              {t('alerts.detail.foundCardBody', { name: alert.animal.name })}
+            </Text>
+          </View>
+        ) : null}
+
         <View
           style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
@@ -193,12 +217,12 @@ function AlertDetail({
                 : ''}
             </Text>
           </View>
-          <TextLink
-            label={t('common.openInMaps')}
-            onPress={() =>
-              openInMaps(alert.lastSeenLocation.lat, alert.lastSeenLocation.lng, alert.animal.name)
-            }
-          />
+          {lastSeenPoint ? (
+            <TextLink
+              label={t('common.openInMaps')}
+              onPress={() => openInMaps(lastSeenPoint.lat, lastSeenPoint.lng, alert.animal.name)}
+            />
+          ) : null}
           {alert.rewardCents ? (
             <View accessible>
               <Text style={[styles.label, { color: colors.muted }]}>
@@ -221,17 +245,19 @@ function AlertDetail({
           ) : null}
         </View>
 
-        <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-            {t('alerts.detail.trail')}
-          </Text>
-          <TrailMap
-            lastSeen={alert.lastSeenLocation}
-            lastSeenAt={alert.lastSeenAt}
-            sightings={trail}
-            showApproximateNote={!isOwner && trail.some((s) => s.approximate)}
-          />
-        </View>
+        {lastSeenPoint ? (
+          <View style={styles.block}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.trail')}
+            </Text>
+            <TrailMap
+              lastSeen={lastSeenPoint}
+              lastSeenAt={alert.lastSeenAt}
+              sightings={trail}
+              showApproximateNote={!isOwner && trail.some((s) => s.approximate)}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.block}>
           {isOwner ? (
@@ -292,41 +318,43 @@ function AlertDetail({
           ) : null}
         </View>
 
-        <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-            {t('alerts.detail.sightingsTitle', { count: alert.sightingsCount })}
-          </Text>
-          {sightings.isPending ? (
-            <StateView kind="loading" title={t('common.loading')} />
-          ) : sightings.isError ? (
-            <StateView
-              kind="error"
-              title={t('alerts.detail.sightingsError')}
-              actionLabel={t('common.retry')}
-              onAction={() => void sightings.refetch()}
-            />
-          ) : trail.length === 0 ? (
-            <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
-          ) : (
-            // Newest first; the number matches the marker on the trail map (oldest = 1).
-            trail
-              .map((sighting, index) => ({ sighting, step: index + 1 }))
-              .reverse()
-              .map(({ sighting, step }) => (
-                <SightingRow
-                  key={sighting.id}
-                  sighting={sighting}
-                  step={step}
-                  onMessage={
-                    isOwner
-                      ? () => chat.open({ contextType: 'SIGHTING', contextId: sighting.id })
-                      : undefined
-                  }
-                  messagePending={chat.pendingId === sighting.id}
-                />
-              ))
-          )}
-        </View>
+        {readOnly ? null : (
+          <View style={styles.block}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.sightingsTitle', { count: alert.sightingsCount })}
+            </Text>
+            {sightings.isPending ? (
+              <StateView kind="loading" title={t('common.loading')} />
+            ) : sightings.isError ? (
+              <StateView
+                kind="error"
+                title={t('alerts.detail.sightingsError')}
+                actionLabel={t('common.retry')}
+                onAction={() => void sightings.refetch()}
+              />
+            ) : trail.length === 0 ? (
+              <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
+            ) : (
+              // Newest first; the number matches the marker on the trail map (oldest = 1).
+              trail
+                .map((sighting, index) => ({ sighting, step: index + 1 }))
+                .reverse()
+                .map(({ sighting, step }) => (
+                  <SightingRow
+                    key={sighting.id}
+                    sighting={sighting}
+                    step={step}
+                    onMessage={
+                      isOwner
+                        ? () => chat.open({ contextType: 'SIGHTING', contextId: sighting.id })
+                        : undefined
+                    }
+                    messagePending={chat.pendingId === sighting.id}
+                  />
+                ))
+            )}
+          </View>
+        )}
       </ScrollView>
 
       <ActionSheet

@@ -7,6 +7,24 @@ import { type Prisma } from '../generated/prisma/client.js';
  *    hidden for them (blocked either way).
  * The nearby list mirrors this in SQL (alerts.geo.repository.ts), ACTIVE only.
  */
+/**
+ * The alert detail (`GET /alerts/:id`, `/alerts/slug/:slug`): like `alertVisibleWhere`, but a
+ * FOUND alert stays readable for everyone (the happy ending for those who helped, as on the
+ * web page), without the exact point or the reward (alert.mapper.ts). CANCELLED stays hidden;
+ * lists, the map, sightings, chats and every write keep `alertVisibleWhere` (ACTIVE only).
+ */
+export function alertDetailVisibleWhere(
+  viewerId: string | null,
+  hiddenUserIds: string[],
+): Prisma.LostAlertWhereInput {
+  const others: Prisma.LostAlertWhereInput = {
+    status: { in: ['ACTIVE', 'FOUND'] },
+    ...(hiddenUserIds.length ? { ownerId: { notIn: hiddenUserIds } } : {}),
+  };
+  if (!viewerId) return others;
+  return { OR: [{ ownerId: viewerId }, others] };
+}
+
 export function alertVisibleWhere(
   viewerId: string | null,
   hiddenUserIds: string[],

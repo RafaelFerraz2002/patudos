@@ -127,8 +127,8 @@ describe('map & public alert endpoints (e2e)', () => {
         species: 'DOG',
         title: 'Bolinhas',
         at: dog.alert.lastSeenAt,
-        lat: dog.alert.lastSeenLocation.lat,
-        lng: dog.alert.lastSeenLocation.lng,
+        lat: dog.alert.lastSeenLocation!.lat,
+        lng: dog.alert.lastSeenLocation!.lng,
       });
       expect(alert.thumb?.url).toContain('thumb.webp');
 
@@ -311,7 +311,10 @@ describe('map & public alert endpoints (e2e)', () => {
     });
 
     it('shows FOUND alerts (the happy ending) and 404s cancelled or unknown ones', async () => {
-      const found = await lostDog(remoteSpot());
+      const found = await lostDog(remoteSpot(), 'Bolinhas', {
+        rewardCents: 2000,
+      });
+      await createPublicSighting(app, found.alert.publicSlug);
       await http()
         .post(`/v1/alerts/${found.alert.id}/found`)
         .set(found.owner.auth)
@@ -321,6 +324,13 @@ describe('map & public alert endpoints (e2e)', () => {
         (await http().get(publicUrl(found.alert.publicSlug)).expect(200)).body,
       );
       expect(page.status).toBe('FOUND');
+      // Once found, the page no longer points at the owner's last-seen spot (often their
+      // home) nor offers the reward; the approximate sightings go with the map.
+      expect(page).toMatchObject({
+        lastSeenLocation: null,
+        rewardCents: null,
+        sightings: [],
+      });
 
       const cancelled = await lostDog(remoteSpot());
       await http()

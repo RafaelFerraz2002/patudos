@@ -126,6 +126,8 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       lastSeenMarker: 'Last known location',
       sightingMarker: 'Sighting {{index}}',
       photoLabel: 'Sighting photo',
+      foundCardTitle: 'Found!',
+      foundCardBody: '{{name}} is back home. Thank you to everyone who helped look.',
     },
     list: {
       empty: "You haven't created any alerts yet.",

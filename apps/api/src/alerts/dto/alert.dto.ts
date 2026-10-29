@@ -77,11 +77,18 @@ export class AlertDto implements Alert {
   @ApiProperty() lastSeenAt!: string;
   @ApiProperty({
     type: LatLngDto,
-    description: 'Exact by design (PLAN §2); the form warns the owner',
+    nullable: true,
+    description:
+      'Exact by design (PLAN §2); the form warns the owner. Null for non-owners once resolved',
   })
-  lastSeenLocation!: LatLngDto;
+  lastSeenLocation!: LatLngDto | null;
   @ApiProperty({ nullable: true, type: String }) description!: string | null;
-  @ApiProperty({ nullable: true, type: Number }) rewardCents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Null when none, and for non-owners once resolved',
+  })
+  rewardCents!: number | null;
   @ApiProperty({ type: AlertAnimalDto }) animal!: AlertAnimalDto;
   @ApiProperty({ type: [PhotoDto] }) photos!: PhotoDto[];
   @ApiProperty({ type: PublicUserDto }) owner!: PublicUserDto;

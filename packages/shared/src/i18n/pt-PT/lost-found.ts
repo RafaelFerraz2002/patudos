@@ -124,6 +124,8 @@ const alerts = {
     lastSeenMarker: 'Último local conhecido',
     sightingMarker: 'Avistamento {{index}}',
     photoLabel: 'Foto do avistamento',
+    foundCardTitle: 'Encontrado!',
+    foundCardBody: '{{name}} já voltou para casa. Obrigado a quem ajudou a procurar.',
   },
   list: {
     empty: 'Ainda não criaste nenhum alerta.',

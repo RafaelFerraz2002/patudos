@@ -59,12 +59,17 @@ export function useAlert(id: string | undefined) {
 }
 
 /** With `order: 'seenAt'` the API returns the whole trail (oldest first) in one page. */
-export function useAlertSightings(id: string | undefined, order: SightingsOrder = 'seenAt') {
+/** `enabled: false` for someone else's resolved alert (its sightings are not listed to them). */
+export function useAlertSightings(
+  id: string | undefined,
+  order: SightingsOrder = 'seenAt',
+  enabled = true,
+) {
   return useQuery({
     queryKey: alertKeys.sightings(id ?? '', order),
     queryFn: () => alertsApi.sightings(id as string, { order }),
     select: (page): Sighting[] => page.items,
-    enabled: !!id,
+    enabled: !!id && enabled,
   });
 }
 

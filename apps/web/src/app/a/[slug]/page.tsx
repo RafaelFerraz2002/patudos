@@ -32,6 +32,9 @@ export default async function AlertPage({ params }: Props) {
   const { slug } = await params;
   const alert = await getPublicAlert(slug);
   const active = alert.status === 'ACTIVE';
+  // A FOUND alert comes without the last-seen point (often the owner's home) or the reward:
+  // no map, only the photos and the happy ending (decision 50).
+  const lastSeen = active ? alert.lastSeenLocation : null;
   const lastSeenWhen = formatDateTime(alert.lastSeenAt);
 
   return (
@@ -49,7 +52,7 @@ export default async function AlertPage({ params }: Props) {
             <time dateTime={alert.lastSeenAt}>{lastSeenWhen}</time>
           </dd>
         </div>
-        {alert.rewardCents ? (
+        {active && alert.rewardCents ? (
           <div>
             <dt>{t('alerts.detail.reward')}</dt>
             <dd>{t('alerts.detail.rewardValue', { amount: formatEuros(alert.rewardCents) })}</dd>
@@ -65,48 +68,50 @@ export default async function AlertPage({ params }: Props) {
 
       {alert.description ? <p className="description">{alert.description}</p> : null}
 
-      <section aria-labelledby="map-title">
-        <h2 id="map-title">{copy.alert.mapTitle}</h2>
-        <AlertMap
-          mapLabel={copy.alert.mapLabel}
-          lastSeen={alert.lastSeenLocation}
-          lastSeenLabel={t('alerts.detail.lastSeenMarker')}
-          sightings={alert.sightings.map((s) => ({
-            id: s.id,
-            lat: s.location.lat,
-            lng: s.location.lng,
-            label: `${t('sightings.item.approximate')} · ${formatDateTime(s.seenAt)}`,
-          }))}
-        />
-        <ul className="legend">
-          <li>
-            <span className="legend__pin" aria-hidden="true" /> {copy.alert.legendLastSeen}
-          </li>
-          <li>
-            <span className="legend__circle" aria-hidden="true" /> {copy.alert.legendSightings}
-          </li>
-        </ul>
-        <p className="hint">
-          {alert.sightings.length > 0
-            ? t('alerts.detail.sightingsTitle', { count: alert.sightings.length })
-            : active
-              ? t('alerts.detail.noSightings')
-              : null}
-        </p>
-      </section>
+      {lastSeen ? (
+        <section aria-labelledby="map-title">
+          <h2 id="map-title">{copy.alert.mapTitle}</h2>
+          <AlertMap
+            mapLabel={copy.alert.mapLabel}
+            lastSeen={lastSeen}
+            lastSeenLabel={t('alerts.detail.lastSeenMarker')}
+            sightings={alert.sightings.map((s) => ({
+              id: s.id,
+              lat: s.location.lat,
+              lng: s.location.lng,
+              label: `${t('sightings.item.approximate')} · ${formatDateTime(s.seenAt)}`,
+            }))}
+          />
+          <ul className="legend">
+            <li>
+              <span className="legend__pin" aria-hidden="true" /> {copy.alert.legendLastSeen}
+            </li>
+            <li>
+              <span className="legend__circle" aria-hidden="true" /> {copy.alert.legendSightings}
+            </li>
+          </ul>
+          <p className="hint">
+            {alert.sightings.length > 0
+              ? t('alerts.detail.sightingsTitle', { count: alert.sightings.length })
+              : active
+                ? t('alerts.detail.noSightings')
+                : null}
+          </p>
+        </section>
+      ) : null}
 
       <section aria-labelledby="help-title">
-        {active ? (
+        {lastSeen ? (
           <>
             <h2 id="help-title">{copy.alert.helpTitle}</h2>
             <SightingForm
               slug={alert.publicSlug}
-              initialCenter={alert.lastSeenLocation}
+              initialCenter={lastSeen}
               lastSeenAt={alert.lastSeenAt}
             />
             <HaveItForm
               url={`/api/alerts/${encodeURIComponent(alert.publicSlug)}/have-it`}
-              initialCenter={alert.lastSeenLocation}
+              initialCenter={lastSeen}
             />
           </>
         ) : (
