@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { apiGet, ApiRequestError, visitorIp } from './api';
 import { copy } from './copy';
-import { interpolate } from './i18n';
+import { formatDateTime } from './format';
+import { interpolate, t } from './i18n';
 
 /**
  * The collar QR page, fetched once per request even though the page, `generateMetadata` and
@@ -26,6 +27,27 @@ export const getPublicQr = cache(async (token: string): Promise<PublicQrPage> =>
 export function qrPageUrl(token: string): string {
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
   return `${site}/q/${encodeURIComponent(token)}`;
+}
+
+/**
+ * What the collar page invites to share: nothing while the animal is not missing (the `/q`
+ * link is private — decision 39 — and "help it get home" would raise a false alarm), and the
+ * ACTIVE alert's public page `/a/<slug>` when it is, never the `/q` link.
+ */
+export function qrShare(
+  page: PublicQrPage,
+): { url: string; text: string; posterHref: string } | null {
+  const alert = page.activeAlert;
+  if (!alert) return null;
+  return {
+    url: alert.shareUrl,
+    text: t('alerts.detail.shareText', {
+      name: page.animal.name,
+      when: formatDateTime(alert.lastSeenAt),
+      url: alert.shareUrl,
+    }),
+    posterHref: `/a/${encodeURIComponent(alert.publicSlug)}/poster.pdf`,
+  };
 }
 
 export function qrTitle(page: PublicQrPage): string {
