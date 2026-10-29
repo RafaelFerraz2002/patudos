@@ -100,7 +100,7 @@ describe('animal profile of a lost animal', () => {
 
     expect(await screen.findByTestId('animal-missing-banner')).toBeTruthy();
     expect(
-      screen.getByText(`Desaparecido desde ${formatMissingSince(activeAlert.lastSeenAt, 'pt-PT')}`),
+      screen.getByText(`Desde ${formatMissingSince(activeAlert.lastSeenAt, 'pt-PT')}`),
     ).toBeTruthy();
     expect(screen.getByText('Desaparecido')).toBeTruthy();
 

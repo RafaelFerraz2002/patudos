@@ -138,7 +138,7 @@ export const animals: DeepStringify<typeof ptAnimals> = {
     deleteConfirm: 'Yes, delete',
     deleteError: "Couldn't delete. Please try again.",
     galleryLabel: '{{name}}’s photo gallery',
-    missingSince: 'Missing since {{when}}',
+    missingSince: 'Since {{when}}',
     missingBody: 'If you see it, let the owner know through the alert.',
     missingOpen: 'View alert',
   },
