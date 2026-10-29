@@ -26,6 +26,7 @@ import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
 import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
+import { useHandledHaveIts } from '@/features/alerts/handled-have-it-store';
 import { HaveItCard, latestHaveIt } from '@/features/alerts/HaveItCard';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
@@ -160,7 +161,8 @@ function AlertDetail({
   const steps = trailSteps(trail);
   const closeSheet = () => setSheet(null);
   // Owner: the newest "Está comigo" (web, app or collar QR find) is pinned at the top.
-  const haveIt = isOwner && active ? latestHaveIt(trail) : null;
+  const handledHaveIts = useHandledHaveIts((s) => s.ids);
+  const haveIt = isOwner && active ? latestHaveIt(trail, handledHaveIts) : null;
   const haveItCount = haveIt ? trail.filter((s) => s.kind === 'HAVE_IT').length : 0;
 
   // Scroll to a sighting once both the list and its row have been laid out.
@@ -227,6 +229,12 @@ function AlertDetail({
               onMessage={() => messageReporter(haveIt.id)}
               messagePending={chat.pendingId === haveIt.id}
               onSeeAll={() => scrollToSighting(haveIt.id)}
+              onHandled={() => useHandledHaveIts.getState().markHandled(haveIt.id)}
+              onOpenMap={
+                haveIt.locationProvided
+                  ? () => openInMaps(haveIt.location.lat, haveIt.location.lng, alert.animal.name)
+                  : undefined
+              }
             />
           </View>
         ) : null}

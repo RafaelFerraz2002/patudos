@@ -19,13 +19,20 @@ interface Props {
   messagePending?: boolean;
   /** Scrolls to the "Está comigo" rows of the list. */
   onSeeAll: () => void;
+  /** "Já tratei": unpins this one (the next untreated one, if any, takes its place). */
+  onHandled: () => void;
+  /** The finder gave a location: opens it in the maps app. */
+  onOpenMap?: () => void;
 }
 
-/** The most recently reported HAVE_IT sighting, or null. */
-export function latestHaveIt(sightings: readonly Sighting[]): Sighting | null {
+/** The most recently reported HAVE_IT sighting not marked "Já tratei", or null. */
+export function latestHaveIt(
+  sightings: readonly Sighting[],
+  handled: readonly string[] = [],
+): Sighting | null {
   let latest: Sighting | null = null;
   for (const s of sightings) {
-    if (s.kind !== 'HAVE_IT') continue;
+    if (s.kind !== 'HAVE_IT' || handled.includes(s.id)) continue;
     if (!latest || s.createdAt > latest.createdAt) latest = s;
   }
   return latest;
@@ -33,8 +40,9 @@ export function latestHaveIt(sightings: readonly Sighting[]): Sighting | null {
 
 /**
  * Owner, ACTIVE alert: "Alguém diz ter o Bolinhas" pinned at the top of the alert with the
- * newest "Está comigo" — the most actionable news there is — and the ways to reach them:
- * "Ligar" (primary) when they left a phone, "Enviar mensagem" when they have an account.
+ * newest untreated "Está comigo" — the most actionable news there is — and the ways to reach
+ * them: "Ligar" (primary) when they left a phone, "Enviar mensagem" when they have an account,
+ * "Abrir no mapa" when they said where the animal is. "Já tratei" unpins it.
  */
 export function HaveItCard({
   sighting,
@@ -43,6 +51,8 @@ export function HaveItCard({
   onMessage,
   messagePending,
   onSeeAll,
+  onHandled,
+  onOpenMap,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -81,7 +91,10 @@ export function HaveItCard({
         <Button
           testID="have-it-call"
           label={t('sightings.item.callNumber', { phone })}
-          onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`)}
+          // No telephony (a tablet): nothing to do, never an unhandled rejection.
+          onPress={() =>
+            void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => undefined)
+          }
         />
       ) : null}
       {sighting.reporter ? (
@@ -93,7 +106,20 @@ export function HaveItCard({
           loading={messagePending}
         />
       ) : null}
+      {onOpenMap ? (
+        <Button
+          testID="have-it-map"
+          label={t('common.openInMaps')}
+          variant="secondary"
+          onPress={onOpenMap}
+        />
+      ) : null}
       <TextLink label={t('alerts.detail.haveItSeeAll', { count })} onPress={onSeeAll} />
+      <TextLink
+        testID="have-it-handled"
+        label={t('alerts.detail.haveItHandled')}
+        onPress={onHandled}
+      />
     </View>
   );
 }

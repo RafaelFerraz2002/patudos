@@ -133,6 +133,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       foundCardBody: '{{name}} is back home. Thank you to everyone who helped look.',
       haveItCardTitle: 'Someone says they have {{name}}',
       haveItCardMeta: '{{who}} · {{when}}',
+      haveItHandled: "I've dealt with this",
       haveItSeeAll_one: 'See the report in the list',
       haveItSeeAll_other: 'See the {{count}} reports in the list',
       pushBanner: 'Turn on notifications to know right away when someone sees {{name}}.',

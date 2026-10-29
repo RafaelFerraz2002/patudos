@@ -8,13 +8,15 @@ interface Props {
   prefix?: string;
   disabled?: boolean;
   style?: ViewStyle;
+  testID?: string;
 }
 
 /** Inline navigation link with a full 44 pt touch target. */
-export function TextLink({ label, onPress, prefix, disabled, style }: Props) {
+export function TextLink({ label, onPress, prefix, disabled, style, testID }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="link"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}

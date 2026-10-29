@@ -132,6 +132,7 @@ const alerts = {
     foundCardBody: '{{name}} já voltou para casa. Obrigado a quem ajudou a procurar.',
     haveItCardTitle: 'Alguém diz ter {{name}}',
     haveItCardMeta: '{{who}} · {{when}}',
+    haveItHandled: 'Já tratei deste aviso',
     haveItSeeAll_one: 'Ver o aviso na lista',
     haveItSeeAll_other: 'Ver os {{count}} avisos na lista',
     pushBanner: 'Ativa as notificações para saberes logo quando alguém vir {{name}}.',

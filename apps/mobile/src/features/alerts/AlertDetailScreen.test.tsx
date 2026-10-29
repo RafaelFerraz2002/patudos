@@ -1,11 +1,12 @@
 import { type Alert, type PrivateUser, type Sighting } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
 import AlertDetailScreen from '../../../app/alerts/[id]/index';
+import { useHandledHaveIts } from './handled-have-it-store';
 
 const ALERT_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 const OWNER = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
@@ -213,6 +214,7 @@ describe('AlertDetailScreen', () => {
     });
 
     beforeEach(() => {
+      useHandledHaveIts.setState({ ids: [] });
       useSession.setState({ user: { id: OWNER } as PrivateUser });
       api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
       api.sightings.mockResolvedValue({ items: [olderHaveIt, seen, haveIt], nextCursor: null });
@@ -227,6 +229,32 @@ describe('AlertDetailScreen', () => {
       expect(within(card).getByText('Ligar · +351913000111')).toBeTruthy();
       expect(within(card).getByText('Enviar mensagem')).toBeTruthy();
       expect(within(card).getByText('Ver os 2 avisos na lista')).toBeTruthy();
+    });
+
+    it('"Já tratei" hides the card and shows the next untreated one; "Abrir no mapa" when located', async () => {
+      await render(<AlertDetailScreen />, { wrapper });
+
+      let card = await screen.findByTestId('alert-have-it-card');
+      expect(within(card).getByText('Abrir no mapa')).toBeTruthy();
+      await fireEvent.press(within(card).getByTestId('have-it-handled'));
+
+      card = screen.getByTestId('alert-have-it-card');
+      expect(within(card).getByText('Está comigo no café')).toBeTruthy();
+      expect(useHandledHaveIts.getState().ids).toEqual([haveIt.id]);
+      await fireEvent.press(within(card).getByTestId('have-it-handled'));
+      expect(screen.queryByTestId('alert-have-it-card')).toBeNull();
+      // The rows stay in the list.
+      expect(screen.getAllByTestId('sighting-row-HAVE_IT')).toHaveLength(2);
+    });
+
+    it('no "Abrir no mapa" when the finder gave no location', async () => {
+      api.sightings.mockResolvedValue({
+        items: [{ ...haveIt, locationProvided: false }],
+        nextCursor: null,
+      });
+      await render(<AlertDetailScreen />, { wrapper });
+      const card = await screen.findByTestId('alert-have-it-card');
+      expect(within(card).queryByText('Abrir no mapa')).toBeNull();
     });
 
     it('gives the HAVE_IT rows their own variant in the list', async () => {
