@@ -26,9 +26,9 @@ import { computeAge } from '@/features/animals/age';
 import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
 import { describeFollowError, useToggleFollow } from '@/features/animals/follow';
 import { breedName } from '@/features/animals/labels';
+import { MissingBanner } from '@/features/animals/MissingBanner';
 import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
-import { useMyAlerts } from '@/features/alerts/queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
 import { getErrorCode } from '@/features/auth/error-message';
 import { useQrInfo } from '@/features/qr/queries';
@@ -138,6 +138,10 @@ function AnimalDetail({ animal }: { animal: Animal }) {
             />
           ) : null}
         </View>
+        {animal.activeAlert ? (
+          // Lost right now: impossible to miss, for everyone, right under the name.
+          <MissingBanner alert={animal.activeAlert} animalName={animal.name} isOwner={isOwner} />
+        ) : null}
         {!isOwner ? (
           <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />
         ) : null}
@@ -176,7 +180,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
         ))}
       </View>
 
-      {isOwner ? <LostAlertEntry animalId={animal.id} /> : null}
+      {isOwner && !animal.activeAlert ? <LostAlertEntry animalId={animal.id} /> : null}
 
       {isOwner ? <QrEntry animalId={animal.id} /> : null}
 
@@ -189,25 +193,10 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   );
 }
 
-/** Owner: "Desapareceu?" → the alert form, or a link to the animal's ACTIVE alert. */
+/** Owner, not lost: "Desapareceu?" → the alert form (an ACTIVE alert shows MissingBanner). */
 function LostAlertEntry({ animalId }: { animalId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const myAlerts = useMyAlerts('ACTIVE');
-  const active = myAlerts.data?.find((alert) => alert.animal.id === animalId);
-
-  if (active) {
-    return (
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={t('alerts.detail.activeBanner')}
-        onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: active.id } })}
-        style={({ pressed }) => [styles.lostEntry, { opacity: pressed ? 0.8 : 1 }]}
-      >
-        <Notice kind="info" text={t('alerts.detail.activeBanner')} />
-      </Pressable>
-    );
-  }
   return (
     <View style={styles.lostEntry}>
       <Button

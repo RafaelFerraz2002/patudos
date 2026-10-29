@@ -120,7 +120,6 @@ const alerts = {
     posterError: 'Não foi possível descarregar o cartaz. Tenta outra vez.',
     foundDone: 'Alerta fechado. Ainda bem que voltou para casa!',
     cancelled: 'Alerta cancelado.',
-    activeBanner: 'Este animal tem um alerta de desaparecimento ativo. Toca para o abrires.',
     lastSeenMarker: 'Último local conhecido',
     sightingMarker: 'Avistamento {{index}}',
     photoLabel: 'Foto do avistamento',

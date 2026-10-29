@@ -122,7 +122,6 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       posterError: "Couldn't download the poster. Please try again.",
       foundDone: "Alert closed. We're so glad they're home!",
       cancelled: 'Alert cancelled.',
-      activeBanner: 'This pet has an active missing alert. Tap to open it.',
       lastSeenMarker: 'Last known location',
       sightingMarker: 'Sighting {{index}}',
       photoLabel: 'Sighting photo',
