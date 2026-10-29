@@ -122,6 +122,7 @@ const alerts = {
     cancelled: 'Alerta cancelado.',
     lastSeenMarker: 'Último local conhecido',
     sightingMarker: 'Avistamento {{index}}',
+    haveItMarker: 'Está comigo · {{when}}',
     photoLabel: 'Foto do avistamento',
     notifiedCount_one: 'O alerta chegou à app de {{count}} pessoa perto',
     notifiedCount_other: 'O alerta chegou à app de {{count}} pessoas perto',

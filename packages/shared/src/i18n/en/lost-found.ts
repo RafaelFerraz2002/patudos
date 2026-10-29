@@ -124,6 +124,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       cancelled: 'Alert cancelled.',
       lastSeenMarker: 'Last known location',
       sightingMarker: 'Sighting {{index}}',
+      haveItMarker: "It's with me · {{when}}",
       photoLabel: 'Sighting photo',
       notifiedCount_one: 'The alert reached the app of {{count}} person nearby',
       notifiedCount_other: 'The alert reached the app of {{count}} people nearby',

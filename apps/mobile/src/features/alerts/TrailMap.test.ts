@@ -1,5 +1,5 @@
 import { type Sighting } from '@patudos/shared';
-import { shouldFit, trailPoints } from './TrailMap';
+import { shouldFit, trailPoints, trailSteps } from './TrailMap';
 
 describe('shouldFit', () => {
   it('waits for the map to be ready', () => {
@@ -45,5 +45,23 @@ describe('locatedSightings', () => {
     ]);
     // The trail ends at the last located sighting, not back at the owner's door.
     expect(points.map((p) => p.location.lat)).toEqual([41.1, 41.3]);
+  });
+});
+
+describe('trailSteps', () => {
+  it('numbers only located "Vi-o" sightings: a located "Está comigo" gets no number', () => {
+    const s = (id: string, kind: Sighting['kind'], locationProvided = true) =>
+      ({ id, kind, locationProvided }) as Sighting;
+    // Oldest first: SEEN, HAVE_IT (located), SEEN, SEEN without location.
+    const steps = trailSteps([
+      s('a', 'SEEN'),
+      s('h', 'HAVE_IT'),
+      s('b', 'SEEN'),
+      s('c', 'SEEN', false),
+    ]);
+    expect([...steps.entries()]).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
   });
 });

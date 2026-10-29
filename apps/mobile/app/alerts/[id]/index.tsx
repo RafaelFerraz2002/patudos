@@ -29,7 +29,7 @@ import { formatEuros } from '@/features/alerts/form-mapping';
 import { HaveItCard, latestHaveIt } from '@/features/alerts/HaveItCard';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
-import { locatedSightings, TrailMap } from '@/features/alerts/TrailMap';
+import { TrailMap, trailSteps } from '@/features/alerts/TrailMap';
 import { useAlertActions } from '@/features/alerts/use-alert-actions';
 import { getErrorCode } from '@/features/auth/error-message';
 import { useOpenConversation } from '@/features/chat/use-open-conversation';
@@ -156,8 +156,8 @@ function AlertDetail({
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
   const trail = sightings.data ?? [];
-  // Trail numbers (oldest = 1) only for the sightings drawn on the map.
-  const steps = new Map(locatedSightings(trail).map((s, index) => [s.id, index + 1]));
+  // Trail numbers (oldest = 1), the same as the markers on the map ("Está comigo" has none).
+  const steps = trailSteps(trail);
   const closeSheet = () => setSheet(null);
   // Owner: the newest "Está comigo" (web, app or collar QR find) is pinned at the top.
   const haveIt = isOwner && active ? latestHaveIt(trail) : null;

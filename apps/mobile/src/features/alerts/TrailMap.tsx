@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { type LatLng, type Sighting } from '@patudos/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,19 @@ export function locatedSightings(sightings: Sighting[]): Sighting[] {
   return sightings.filter((s) => s.locationProvided);
 }
 
+/**
+ * Trail numbers (oldest = 1) of `sightings` (oldest first): only located "Vi-o" sightings. A
+ * located "Está comigo" is drawn with its own hand marker and its row shows the hand, so the
+ * numbers on the map and in the list always match.
+ */
+export function trailSteps(sightings: readonly Sighting[]): Map<string, number> {
+  const steps = new Map<string, number>();
+  for (const s of sightings) {
+    if (s.locationProvided && s.kind !== 'HAVE_IT') steps.set(s.id, steps.size + 1);
+  }
+  return steps;
+}
+
 /** Points of the trail in time order: the last-seen spot and every located sighting. */
 export function trailPoints(lastSeen: LatLng, lastSeenAt: string, sightings: Sighting[]) {
   return [
@@ -54,6 +68,7 @@ export function TrailMap({
 }: Props) {
   const { t, i18n } = useTranslation();
   const sightings = useMemo(() => locatedSightings(allSightings), [allSightings]);
+  const steps = useMemo(() => trailSteps(allSightings), [allSightings]);
   const { colors } = useTheme();
   const mapRef = useRef<MapView>(null);
   const now = new Date();
@@ -93,14 +108,42 @@ export function TrailMap({
             description={formatRelativeTime(lastSeenAt, now, i18n.language, t)}
             accessibilityLabel={t('alerts.detail.lastSeenMarker')}
           />
-          {sightings.map((s, index) => {
+          {sightings.map((s) => {
             const when = formatRelativeTime(s.seenAt, now, i18n.language, t);
+            const step = steps.get(s.id);
+            if (step === undefined) {
+              // "Está comigo": where the animal is now, in the success colour, no number.
+              const label = t('alerts.detail.haveItMarker', { when });
+              return (
+                <Marker
+                  key={s.id}
+                  coordinate={toMap(s.location)}
+                  title={label}
+                  accessibilityLabel={label}
+                  anchor={{ x: 0.5, y: 0.5 }}
+                >
+                  <View
+                    style={[
+                      styles.step,
+                      { backgroundColor: colors.surface, borderColor: colors.success },
+                    ]}
+                  >
+                    <Ionicons
+                      name="hand-left"
+                      size={16}
+                      color={colors.success}
+                      accessibilityElementsHidden
+                    />
+                  </View>
+                </Marker>
+              );
+            }
             return (
               <Marker
                 key={s.id}
                 coordinate={toMap(s.location)}
-                title={t('alerts.detail.trailStep', { index: index + 1, when })}
-                accessibilityLabel={t('alerts.detail.sightingMarker', { index: index + 1 })}
+                title={t('alerts.detail.trailStep', { index: step, when })}
+                accessibilityLabel={t('alerts.detail.sightingMarker', { index: step })}
                 anchor={{ x: 0.5, y: 0.5 }}
               >
                 <View
@@ -109,7 +152,7 @@ export function TrailMap({
                     { backgroundColor: colors.surface, borderColor: colors.primary },
                   ]}
                 >
-                  <Text style={[styles.stepText, { color: colors.primary }]}>{index + 1}</Text>
+                  <Text style={[styles.stepText, { color: colors.primary }]}>{step}</Text>
                 </View>
               </Marker>
             );
