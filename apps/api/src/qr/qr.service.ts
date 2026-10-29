@@ -241,7 +241,7 @@ export class QrService {
       return row.id;
     });
 
-    const sightingId = isOwner
+    const haveIt = isOwner
       ? null
       : await this.haveItSighting(animal.id, scannerId, {
           location,
@@ -249,10 +249,10 @@ export class QrService {
           contactPhone,
           ipHash,
         });
-    if (sightingId) {
+    if (haveIt) {
       await this.prisma.qrScan.update({
         where: { id: scanId },
-        data: { sightingId },
+        data: { sightingId: haveIt.sightingId },
       });
     }
 
@@ -263,6 +263,8 @@ export class QrService {
           scanId,
           animalName: animal.name,
           hasContact: !!contactPhone,
+          // Found while lost: the tap opens the alert on this find (its HAVE_IT sighting).
+          ...(haveIt ?? {}),
         }),
       );
     }
@@ -293,7 +295,7 @@ export class QrService {
       contactPhone: string | null;
       ipHash: string | null;
     },
-  ): Promise<string | null> {
+  ): Promise<{ alertId: string; sightingId: string } | null> {
     const alert = await this.prisma.lostAlert.findFirst({
       where: { animalId, status: 'ACTIVE' },
       select: { id: true },
@@ -323,7 +325,7 @@ export class QrService {
           skipNotify: true,
         },
       );
-      return sighting.id;
+      return { alertId: alert.id, sightingId: sighting.id };
     } catch (err) {
       // Resolved or deleted in the meantime: the find is still stored (and notified) as a scan.
       if (

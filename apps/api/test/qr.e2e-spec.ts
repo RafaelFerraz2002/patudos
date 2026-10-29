@@ -257,7 +257,12 @@ describe('collar QR (e2e)', () => {
 
       const notes = (await notificationsOf(owner.user.id)).slice(before);
       expect(notes.map((n) => n.type)).toEqual(['QR_SCAN']);
-      expect(notes[0]!.payload).toMatchObject({ hasContact: false });
+      // The tap opens the alert on this find.
+      expect(notes[0]!.payload).toMatchObject({
+        hasContact: false,
+        alertId: alert.id,
+        sightingId: row.sightingId,
+      });
 
       // Anonymous, without a location: the sighting goes on the alert's last-seen point.
       const anon = await createTestQrScan(app, animal.qrToken, {});
