@@ -119,16 +119,18 @@ describe('QrFoundForm', () => {
     startChat.mockResolvedValue({ id: CONVERSATION_ID } as Awaited<
       ReturnType<typeof chatApi.start>
     >);
-    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    const again = await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
     expect(screen.queryByTestId('qr-found-submit')).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByTestId('qr-contact-owner'));
     });
     expect(startChat).toHaveBeenCalledWith({ contextType: 'QR_SCAN', contextId: SCAN_ID });
+    await again.unmount();
 
     // Another collar, or another account on the same phone: the empty form.
-    await render(<QrFoundForm token="tk2" animalName="Mia" />, { wrapper });
+    const other = await render(<QrFoundForm token="tk2" animalName="Mia" />, { wrapper });
     expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
+    await other.unmount();
     useSession.setState({
       user: { id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d' } as PrivateUser,
     });
