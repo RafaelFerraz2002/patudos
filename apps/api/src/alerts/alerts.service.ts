@@ -398,17 +398,26 @@ export class AlertsService {
     const alert = await this.get(id, ownerId);
     afterResponse('alert-created', () =>
       Promise.all([
-        this.notifications.notifyNearby({
-          type: 'ALERT_NEARBY',
-          point: dto.lastSeenLocation,
-          excludeUserId: ownerId,
-          payload: (distanceKm) => ({
-            alertId: id,
-            animalName: animal.name,
-            species: animal.species,
-            distanceKm,
-          }),
-        }),
+        this.notifications
+          .notifyNearby({
+            type: 'ALERT_NEARBY',
+            point: dto.lastSeenLocation,
+            excludeUserId: ownerId,
+            payload: (distanceKm) => ({
+              alertId: id,
+              animalName: animal.name,
+              species: animal.species,
+              distanceKm,
+            }),
+          })
+          // Shown to the owner: "Avisámos N pessoas perto" (or share it now when 0).
+          .then(({ notified }) =>
+            this.prisma.lostAlert.update({
+              where: { id },
+              data: { notifiedCount: notified },
+              select: { id: true },
+            }),
+          ),
         this.matching.runForAlert(id),
       ]),
     );

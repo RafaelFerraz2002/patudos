@@ -52,6 +52,7 @@ function alertRow(): AlertRow {
     lastSeenAt: new Date('2026-09-20T08:30:00.000Z'),
     description: 'Fugiu',
     rewardCents: 2500,
+    notifiedCount: 4,
     snapshot: {},
     clientRequestId: null,
     resolvedAt: null,
@@ -148,6 +149,7 @@ describe('toAlertDto', () => {
       lastSeenAt: '2026-09-20T08:30:00.000Z',
       shareUrl: 'http://localhost:3001/a/bolinhas-abc123',
       rewardCents: 2500,
+      notifiedCount: 4,
       resolvedAt: null,
     });
     expect(dto.animal).toEqual({
@@ -177,6 +179,7 @@ describe('toAlertDto', () => {
       expect(dto).toMatchObject({
         isMine: false,
         matchesCount: 0,
+        notifiedCount: null,
         // "Have it" sightings are private to the owner: not counted for others.
         sightingsCount: 3,
       });

@@ -28,6 +28,7 @@ import {
   makeAdmin,
   minutesAgo,
   registerUser,
+  remoteSpot,
   TEST_PASSWORD,
   type TestUser,
   uploadTestPhoto,
@@ -407,6 +408,50 @@ describe('alerts & sightings (e2e)', () => {
         ])
           expect(raw).not.toContain(leak);
       }
+    });
+
+    it('tells the owner how many people nearby were notified (notifiedCount)', async () => {
+      const spot = remoteSpot();
+      const { owner, animal } = await ownerWithAnimal();
+      for (let i = 0; i < 2; i++) {
+        const neighbour = await registerUser(app);
+        await http()
+          .put('/v1/me/alert-zone')
+          .set(neighbour.auth)
+          .send({ location: spot, radiusM: 5000 })
+          .expect(200);
+      }
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenLocation: spot,
+      });
+      // Counted after the response.
+      expect(alert.notifiedCount).toBeNull();
+      await flushBackgroundJobs();
+      const own = alertSchema.parse(
+        (await getAlert(alert.id, owner.auth).expect(200)).body,
+      );
+      expect(own.notifiedCount).toBe(2);
+      // Owner-only.
+      const other = await registerUser(app);
+      expect(
+        (await getAlert(alert.id, other.auth).expect(200)).body.notifiedCount,
+      ).toBeNull();
+
+      // Nobody's zone covers the spot: 0, not null.
+      const lonely = await ownerWithAnimal('Sozinho');
+      const alone = await createTestAlert(
+        app,
+        lonely.owner.auth,
+        lonely.animal.id,
+        {
+          lastSeenLocation: remoteSpot(),
+        },
+      );
+      await flushBackgroundJobs();
+      expect(
+        (await getAlert(alone.id, lonely.owner.auth).expect(200)).body
+          .notifiedCount,
+      ).toBe(0);
     });
 
     it('a FOUND alert is read-only for others: no exact point, no reward, no writes', async () => {

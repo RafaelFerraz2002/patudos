@@ -100,6 +100,7 @@ export function toAlertDto(row: AlertRow, ctx: AlertMapContext): AlertDto {
     owner: ctx.users.toPublicDto(row.owner),
     sightingsCount: row._count.sightings + (isMine ? row.sightings.length : 0),
     matchesCount: isMine ? row._count.matches : 0,
+    notifiedCount: isMine ? row.notifiedCount : null,
     isMine,
     shareUrl: alertShareUrl(ctx.webBaseUrl, row.publicSlug),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,

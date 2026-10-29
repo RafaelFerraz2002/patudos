@@ -1,6 +1,6 @@
 import { type Alert } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Linking,
@@ -124,6 +124,16 @@ function AlertDetail({
   // without the last-seen point, the reward, the trail or any action.
   const readOnly = !isOwner && !active;
   const lastSeenPoint = alert.lastSeenLocation;
+  // How many people nearby the alert reached (owner only; counted just after creation).
+  const notified = isOwner && active ? alert.notifiedCount : null;
+  const nobodyNotified = notified === 0;
+  const counting = isOwner && active && alert.notifiedCount === null;
+  useEffect(() => {
+    // Only right after creation: older alerts (before the count existed) stay without one.
+    if (!counting || Date.now() - new Date(alert.createdAt).getTime() > NOTIFIED_WAIT_MS) return;
+    const timer = setTimeout(onRefresh, NOTIFIED_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [counting, alert.createdAt, onRefresh]);
   const now = new Date();
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
@@ -265,7 +275,44 @@ function AlertDetail({
           {isOwner ? (
             active ? (
               <>
-                <Button label={t('alerts.detail.markFound')} onPress={() => setSheet('found')} />
+                {notified !== null ? (
+                  <View
+                    testID="alert-notified"
+                    style={[
+                      styles.notified,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: nobodyNotified ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.value, { color: colors.text }]}>
+                      {nobodyNotified
+                        ? t('alerts.detail.notifiedNone')
+                        : t('alerts.detail.notifiedCount', { count: notified })}
+                    </Text>
+                    {nobodyNotified ? (
+                      // Nobody gets a push: sharing and the poster are what reaches people now.
+                      <>
+                        <Button
+                          testID="alert-share-primary"
+                          label={t('alerts.detail.share')}
+                          onPress={() => void actions.share()}
+                        />
+                        <Button
+                          label={t('alerts.detail.poster')}
+                          onPress={actions.downloadPoster}
+                          loading={actions.posterPending}
+                        />
+                      </>
+                    ) : null}
+                  </View>
+                ) : null}
+                <Button
+                  label={t('alerts.detail.markFound')}
+                  variant={nobodyNotified ? 'secondary' : 'primary'}
+                  onPress={() => setSheet('found')}
+                />
                 <Button
                   label={t('alerts.detail.matchesCount', { count: alert.matchesCount })}
                   variant="secondary"
@@ -273,21 +320,23 @@ function AlertDetail({
                     router.push({ pathname: '/alerts/[id]/matches', params: { id: alert.id } })
                   }
                 />
-                <View style={styles.row}>
-                  <Button
-                    label={t('alerts.detail.share')}
-                    variant="secondary"
-                    onPress={() => void actions.share()}
-                    style={styles.flex}
-                  />
-                  <Button
-                    label={t('alerts.detail.poster')}
-                    variant="secondary"
-                    onPress={actions.downloadPoster}
-                    loading={actions.posterPending}
-                    style={styles.flex}
-                  />
-                </View>
+                {nobodyNotified ? null : (
+                  <View style={styles.row}>
+                    <Button
+                      label={t('alerts.detail.share')}
+                      variant="secondary"
+                      onPress={() => void actions.share()}
+                      style={styles.flex}
+                    />
+                    <Button
+                      label={t('alerts.detail.poster')}
+                      variant="secondary"
+                      onPress={actions.downloadPoster}
+                      loading={actions.posterPending}
+                      style={styles.flex}
+                    />
+                  </View>
+                )}
                 <Button
                   testID="alert-cancel"
                   label={t('alerts.detail.cancel')}
@@ -418,6 +467,10 @@ function AlertDetail({
   );
 }
 
+/** After creating an alert, re-read it every few seconds until the fan-out stored its count. */
+const NOTIFIED_POLL_MS = 3_000;
+const NOTIFIED_WAIT_MS = 2 * 60_000;
+
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xl * 2, gap: spacing.md },
   block: { paddingHorizontal: spacing.md, gap: spacing.sm },
@@ -435,6 +488,7 @@ const styles = StyleSheet.create({
   value: { fontSize: 16, lineHeight: 22 },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm },
+  notified: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   flex: { flex: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
 });

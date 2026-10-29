@@ -124,6 +124,10 @@ const alerts = {
     lastSeenMarker: 'Último local conhecido',
     sightingMarker: 'Avistamento {{index}}',
     photoLabel: 'Foto do avistamento',
+    notifiedCount_one: 'Avisámos {{count}} pessoa perto',
+    notifiedCount_other: 'Avisámos {{count}} pessoas perto',
+    notifiedNone:
+      'Ainda ninguém perto tem a zona de alertas ativa — partilha o alerta e imprime o cartaz',
     foundCardTitle: 'Encontrado!',
     foundCardBody: '{{name}} já voltou para casa. Obrigado a quem ajudou a procurar.',
   },

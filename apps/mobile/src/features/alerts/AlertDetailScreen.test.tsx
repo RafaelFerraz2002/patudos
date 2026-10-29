@@ -59,6 +59,7 @@ const baseAlert: Alert = {
   owner: { id: OWNER, displayName: 'Ana', avatar: null, createdAt: '2026-01-01T00:00:00.000Z' },
   sightingsCount: 0,
   matchesCount: 0,
+  notifiedCount: null,
   isMine: false,
   shareUrl: 'https://patudos.test/a/bolinhas-ab12',
   resolvedAt: null,
@@ -118,5 +119,30 @@ describe('AlertDetailScreen', () => {
     expect(await screen.findByText('Vi este animal')).toBeTruthy();
     expect(screen.getByText('Percurso dos avistamentos')).toBeTruthy();
     expect(screen.queryByText('Encontrado!')).toBeNull();
+  });
+
+  it('owner: tells how many people nearby were notified', async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(await screen.findByText('Avisámos 3 pessoas perto')).toBeTruthy();
+    expect(screen.queryByTestId('alert-share-primary')).toBeNull();
+  });
+
+  it('owner, nobody notified: share and poster become the main actions', async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 0 });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        'Ainda ninguém perto tem a zona de alertas ativa — partilha o alerta e imprime o cartaz',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('alert-share-primary')).toBeTruthy();
+    // Not twice: the secondary share/poster row is gone.
+    expect(screen.getAllByText('Partilhar')).toHaveLength(1);
+    expect(screen.getAllByText('Cartaz para imprimir')).toHaveLength(1);
   });
 });

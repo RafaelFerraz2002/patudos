@@ -89,6 +89,13 @@ export class AlertDto implements Alert {
     description: 'Null when none, and for non-owners once resolved',
   })
   rewardCents!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Owner only: people nearby told when the alert went out; null for others and until then',
+  })
+  notifiedCount!: number | null;
   @ApiProperty({ type: AlertAnimalDto }) animal!: AlertAnimalDto;
   @ApiProperty({ type: [PhotoDto] }) photos!: PhotoDto[];
   @ApiProperty({ type: PublicUserDto }) owner!: PublicUserDto;

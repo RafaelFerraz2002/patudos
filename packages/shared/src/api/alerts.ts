@@ -43,6 +43,11 @@ export const alertSchema = z.object({
   sightingsCount: z.number().int(),
   /** Non-dismissed matches; only meaningful (non-zero) for the owner. */
   matchesCount: z.number().int(),
+  /**
+   * Owner only: how many people nearby were told when the alert went out (their alert zone
+   * covered the last-seen point). Null for others and until that fan-out has run.
+   */
+  notifiedCount: z.number().int().nullable(),
   isMine: z.boolean(),
   /** Link to the public web page of the alert; always present (anyone can share it). */
   shareUrl: z.string(),

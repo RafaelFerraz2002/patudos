@@ -69,6 +69,7 @@ const alert: Alert = {
   owner,
   sightingsCount: 0,
   matchesCount: 0,
+  notifiedCount: null,
   isMine: true,
   shareUrl: 'https://patudos.test/a/bolinhas-abc',
   resolvedAt: null,
