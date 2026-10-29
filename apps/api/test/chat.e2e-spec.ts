@@ -19,6 +19,7 @@ import {
   createTestFoundReport,
   createReadyPhotoRow,
   createTestPost,
+  createTestQrScan,
   createTestSighting,
   registerUser,
   sendTestMessage,
@@ -227,6 +228,83 @@ describe('chat (e2e)', () => {
         contextId: alert.id,
       }).expect(200);
       expect(theirs.body.id).toBe(conv.id);
+    });
+
+    it('a signed-in collar find on a lost animal: QR_SCAN, SIGHTING and ALERT starts share one conversation', async () => {
+      const owner = await registerUser(app, { displayName: 'Dona Ana' });
+      const animal = await createTestAnimal(app, owner.auth, { name: 'Bobi' });
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const scanner = await registerUser(app, { displayName: 'Rui' });
+      const scanId = await createTestQrScan(
+        app,
+        animal.qrToken!,
+        { message: 'Está comigo' },
+        scanner.auth,
+      );
+      const scan = await prisma.qrScan.findUniqueOrThrow({
+        where: { id: scanId },
+        select: { sightingId: true },
+      });
+      expect(scan.sightingId).toBeTruthy();
+
+      // The scanner writes first from /q/<token>; the owner answers from the alert's card.
+      const fromScanner = await start(scanner, {
+        contextType: 'QR_SCAN',
+        contextId: scanId,
+      }).expect(201);
+      const fromOwner = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: scan.sightingId!,
+      }).expect(200);
+      expect(fromOwner.body.id).toBe(fromScanner.body.id);
+      // The scanner opening the alert itself also lands there.
+      const fromAlert = await start(scanner, {
+        contextType: 'ALERT',
+        contextId: alert.id,
+      }).expect(200);
+      expect(fromAlert.body.id).toBe(fromScanner.body.id);
+
+      // Reverse order: the owner starts from the sighting before the scanner writes.
+      const scanner2 = await registerUser(app, { displayName: 'Marta' });
+      const scan2Id = await createTestQrScan(
+        app,
+        animal.qrToken!,
+        { message: 'Também o vi' },
+        scanner2.auth,
+      );
+      const scan2 = await prisma.qrScan.findUniqueOrThrow({
+        where: { id: scan2Id },
+        select: { sightingId: true },
+      });
+      const ownerFirst = await start(owner, {
+        contextType: 'SIGHTING',
+        contextId: scan2.sightingId!,
+      }).expect(201);
+      expect(ownerFirst.body.contextType).toBe('QR_SCAN');
+      const scannerAfter = await start(scanner2, {
+        contextType: 'QR_SCAN',
+        contextId: scan2Id,
+      }).expect(200);
+      expect(scannerAfter.body.id).toBe(ownerFirst.body.id);
+      expect(ownerFirst.body.id).not.toBe(fromScanner.body.id);
+
+      // A conversation the scanner already had on the alert is reused by the collar find.
+      const scanner3 = await registerUser(app);
+      const onAlert = await start(scanner3, {
+        contextType: 'ALERT',
+        contextId: alert.id,
+      }).expect(201);
+      const scan3Id = await createTestQrScan(
+        app,
+        animal.qrToken!,
+        { message: 'Encontrei-o' },
+        scanner3.auth,
+      );
+      const viaScan = await start(scanner3, {
+        contextType: 'QR_SCAN',
+        contextId: scan3Id,
+      }).expect(200);
+      expect(viaScan.body.id).toBe(onAlert.body.id);
     });
 
     it('SIGHTING start: only the alert owner, never an anonymous sighting or a blocked reporter (404)', async () => {

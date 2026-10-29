@@ -107,8 +107,9 @@ export class ConversationsService {
    * owner; the animal / alert owner can also start one from a signed-in QR find (`QR_SCAN`)
    * or sighting (`SIGHTING`), which resolves to the same key the other side would create, so
    * both directions land in one conversation. Returns the existing conversation for the key —
-   * or the one about the other side of a non-dismissed match between the same two people
-   * (an ALERT ↔ FOUND_REPORT pair) — with `created: false`.
+   * or a linked one between the same two people: the other side of a non-dismissed match
+   * (ALERT ↔ FOUND_REPORT), or a signed-in collar find that became a HAVE_IT sighting on the
+   * animal's alert (QR_SCAN ↔ ALERT) — with `created: false`.
    */
   async start(
     callerId: string,
@@ -131,7 +132,9 @@ export class ConversationsService {
       (await this.prisma.conversation.findUnique({
         where: { contextType_contextId_otherUserId: key },
         select: { id: true },
-      })) ?? (await this.findLinkedByMatch(target));
+      })) ??
+      (await this.findLinkedByMatch(target)) ??
+      (await this.findLinkedByScan(target));
     if (existing)
       return {
         conversation: await this.get(callerId, existing.id),
@@ -292,14 +295,18 @@ export class ConversationsService {
     if (!scan) throw contextNotFound();
     const ownerId = scan.animal.ownerId;
     // The owner's own reading of the collar is answered by CANNOT_CHAT_WITH_SELF.
-    const otherUserId = scan.scannerId === callerId ? callerId : scan.scannerId;
+    const otherUserId = scan.scannerId;
     // An anonymous find has nobody to talk to.
     if (!otherUserId) throw contextNotFound();
     await this.assertNotBlocked(ownerId, otherUserId);
     return { contextType: 'QR_SCAN', contextId: scanId, ownerId, otherUserId };
   }
 
-  /** contextId = a signed-in sighting on the caller's alert → the ALERT conversation. */
+  /**
+   * contextId = a signed-in sighting on the caller's alert → the ALERT conversation, or the
+   * QR_SCAN one when the sighting is the HAVE_IT of a collar find (the scanner reaches the
+   * owner from /q/<token> with that key).
+   */
   private async resolveSighting(
     callerId: string,
     sightingId: string,
@@ -316,6 +323,17 @@ export class ConversationsService {
       : null;
     if (!sighting?.reporterId) throw contextNotFound();
     await this.assertNotBlocked(callerId, sighting.reporterId);
+    const scan = await this.prisma.qrScan.findFirst({
+      where: { sightingId, scannerId: sighting.reporterId },
+      select: { id: true },
+    });
+    if (scan)
+      return {
+        contextType: 'QR_SCAN',
+        contextId: scan.id,
+        ownerId: callerId,
+        otherUserId: sighting.reporterId,
+      };
     return {
       contextType: 'ALERT',
       contextId: sighting.alertId,
@@ -368,6 +386,64 @@ export class ConversationsService {
         contextId: { in: linkedIds },
         ownerId: otherUserId,
         otherUserId: ownerId,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+  }
+
+  /**
+   * A signed-in collar find on an animal with an ACTIVE alert also files a HAVE_IT sighting
+   * there, so the same two people can reach each other through the scan (QR_SCAN) or the
+   * alert (ALERT): reuse the conversation they already have on the other key. Same parties
+   * on both sides (owner = animal/alert owner, other = scanner).
+   */
+  private async findLinkedByScan(
+    target: StartTarget,
+  ): Promise<{ id: string } | null> {
+    const { contextType, contextId, ownerId, otherUserId } = target;
+    if (contextType === 'FOUND_REPORT') return null;
+    if (contextType === 'QR_SCAN') {
+      const scan = await this.prisma.qrScan.findUnique({
+        where: { id: contextId },
+        select: { sightingId: true },
+      });
+      if (!scan?.sightingId) return null;
+      const sighting = await this.prisma.sighting.findUnique({
+        where: { id: scan.sightingId },
+        select: { alertId: true },
+      });
+      if (!sighting) return null;
+      return this.prisma.conversation.findFirst({
+        where: {
+          contextType: 'ALERT',
+          contextId: sighting.alertId,
+          ownerId,
+          otherUserId,
+        },
+        select: { id: true },
+      });
+    }
+    const sightingIds = (
+      await this.prisma.sighting.findMany({
+        where: { alertId: contextId, reporterId: otherUserId, kind: 'HAVE_IT' },
+        select: { id: true },
+      })
+    ).map((s) => s.id);
+    if (sightingIds.length === 0) return null;
+    const scanIds = (
+      await this.prisma.qrScan.findMany({
+        where: { sightingId: { in: sightingIds }, scannerId: otherUserId },
+        select: { id: true },
+      })
+    ).map((s) => s.id);
+    if (scanIds.length === 0) return null;
+    return this.prisma.conversation.findFirst({
+      where: {
+        contextType: 'QR_SCAN',
+        contextId: { in: scanIds },
+        ownerId,
+        otherUserId,
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
