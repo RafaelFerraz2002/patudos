@@ -29,6 +29,8 @@ import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
 import { TrailMap } from '@/features/alerts/TrailMap';
 import { useAlertActions } from '@/features/alerts/use-alert-actions';
+import { getErrorCode } from '@/features/auth/error-message';
+import { useOpenConversation } from '@/features/chat/use-open-conversation';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatRelativeTime } from '@/features/posts/time';
@@ -100,6 +102,14 @@ function AlertDetail({
   const status = useSession((s) => s.status);
   const sightings = useAlertSightings(alert.id, 'seenAt');
   const actions = useAlertActions(alert);
+  const chat = useOpenConversation((err) => {
+    const generic = t('errors.INTERNAL_ERROR');
+    const code = getErrorCode(err);
+    actions.setNotice({
+      kind: 'error',
+      text: code ? t(`errors.${code}`, { defaultValue: generic }) : generic,
+    });
+  });
   const [sheet, setSheet] = useState<'found' | 'cancel' | 'report' | null>(null);
   const [publishReunion, setPublishReunion] = useState(true);
 
@@ -303,7 +313,17 @@ function AlertDetail({
               .map((sighting, index) => ({ sighting, step: index + 1 }))
               .reverse()
               .map(({ sighting, step }) => (
-                <SightingRow key={sighting.id} sighting={sighting} step={step} />
+                <SightingRow
+                  key={sighting.id}
+                  sighting={sighting}
+                  step={step}
+                  onMessage={
+                    isOwner
+                      ? () => chat.open({ contextType: 'SIGHTING', contextId: sighting.id })
+                      : undefined
+                  }
+                  messagePending={chat.pendingId === sighting.id}
+                />
               ))
           )}
         </View>

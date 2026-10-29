@@ -192,6 +192,7 @@ export const qr: DeepStringify<typeof ptQr> = {
   scanWithContact: 'Left a contact',
   call: 'Call {{phone}}',
   openAlert: 'View on the alert',
+  sendMessage: 'Send a message',
   tagTitle: 'Found me?',
   imageLabel: "{{name}}'s QR code",
   imageError: "Couldn't load the code image.",

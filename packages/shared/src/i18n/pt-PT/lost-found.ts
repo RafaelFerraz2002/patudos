@@ -165,6 +165,7 @@ const sightings = {
     approximate: 'Local aproximado',
     call: 'Ligar',
     callNumber: 'Ligar · {{phone}}',
+    sendMessage: 'Enviar mensagem',
   },
 };
 

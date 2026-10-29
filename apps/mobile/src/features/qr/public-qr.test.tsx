@@ -8,6 +8,7 @@ import { apiFetch } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
 import { QrFoundForm } from './QrFoundForm';
+import { useSentScans } from './sent-scans-store';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -69,6 +70,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useSentScans.setState({ items: [] });
   client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   authedFetchMock.mockResolvedValue({ id: SCAN_ID });
   apiFetchMock.mockResolvedValue({ id: SCAN_ID });
@@ -103,6 +105,35 @@ describe('QrFoundForm', () => {
       pathname: '/chat/[id]',
       params: { id: CONVERSATION_ID },
     });
+  });
+
+  it('signed in: reopening the page shows "Falar com o dono" on the find already sent', async () => {
+    signIn();
+    const first = await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    await sendFind('Está comigo');
+    expect(useSentScans.getState().items).toEqual([
+      { token: 'tk1', userId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', scanId: SCAN_ID },
+    ]);
+    await first.unmount();
+
+    startChat.mockResolvedValue({ id: CONVERSATION_ID } as Awaited<
+      ReturnType<typeof chatApi.start>
+    >);
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    expect(screen.queryByTestId('qr-found-submit')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('qr-contact-owner'));
+    });
+    expect(startChat).toHaveBeenCalledWith({ contextType: 'QR_SCAN', contextId: SCAN_ID });
+
+    // Another collar, or another account on the same phone: the empty form.
+    await render(<QrFoundForm token="tk2" animalName="Mia" />, { wrapper });
+    expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
+    useSession.setState({
+      user: { id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d' } as PrivateUser,
+    });
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
   });
 
   it('anonymous: invites to sign in before sending and comes back to the QR page', async () => {

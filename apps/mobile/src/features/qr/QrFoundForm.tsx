@@ -14,6 +14,7 @@ import { getErrorCode } from '@/features/auth/error-message';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { radius, spacing, useTheme } from '@/theme';
 import { useQrFound } from './queries';
+import { useSentScanId, useSentScans } from './sent-scans-store';
 import { useContactOwnerFromScan } from './use-qr-actions';
 
 interface Props {
@@ -25,13 +26,16 @@ interface Props {
  * "Encontrei este animal" from the app: message, optional phone and optional location (the map
  * only mounts when asked for). Signed in, the find records the scanner and "Falar com o dono"
  * opens a chat on the scan. Signed out, the user is invited to sign in *before* sending (and is
- * brought back here afterwards), since an anonymous find can never become a chat.
+ * brought back here afterwards), since an anonymous find can never become a chat. A signed-in
+ * find is remembered per token, so coming back to the page shows "Falar com o dono" on it.
  */
 export function QrFoundForm({ token, animalName }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const signedIn = useSession((s) => s.status === 'signedIn');
+  const userId = useSession((s) => s.user?.id ?? null);
+  const rememberedScanId = useSentScanId(token, signedIn ? userId : null);
   const found = useQrFound(token);
   const contact = useContactOwnerFromScan();
 
@@ -65,27 +69,32 @@ export function QrFoundForm({ token, animalName }: Props) {
         location: withLocation ? location : null,
       },
       {
-        onSuccess: ({ id }) => setSent({ id, signedIn, phone: !!trimmedPhone }),
+        onSuccess: ({ id }) => {
+          setSent({ id, signedIn, phone: !!trimmedPhone });
+          if (signedIn && userId) useSentScans.getState().remember({ token, userId, scanId: id });
+        },
         onError: (err) => setError(describe(err)),
       },
     );
   };
 
-  if (sent) {
+  const shown =
+    sent ?? (rememberedScanId ? { id: rememberedScanId, signedIn: true, phone: false } : null);
+  if (shown) {
     return (
       <View style={styles.form}>
         <Notice kind="success" text={t('qr.found.thanks', { name: animalName })} />
-        {sent.signedIn ? (
+        {shown.signedIn ? (
           <>
             {contact.isError ? <Notice kind="error" text={describe(contact.error)} /> : null}
             <Button
               testID="qr-contact-owner"
               label={t('qr.found.contactOwner')}
-              onPress={() => contact.mutate(sent.id)}
+              onPress={() => contact.mutate(shown.id)}
               loading={contact.isPending}
             />
           </>
-        ) : sent.phone ? null : (
+        ) : shown.phone ? null : (
           // An anonymous scan can't become a chat later; the phone is the only way back.
           <Notice kind="info" text={t('qr.found.phoneNextTime')} />
         )}

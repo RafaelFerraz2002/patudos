@@ -12,10 +12,16 @@ interface Props {
   sighting: Sighting;
   /** Position on the trail map (1-based, oldest first). */
   step: number;
+  /** Alert owner, reporter with an account: "Enviar mensagem" opens the chat with them. */
+  onMessage?: () => void;
+  messagePending?: boolean;
 }
 
-/** One sighting: trail number, kind, when, who, note, photo and — for HAVE_IT — a call button. */
-export function SightingRow({ sighting, step }: Props) {
+/**
+ * One sighting: trail number, kind, when, who, note, photo, a message button (owner, signed-in
+ * reporter) and — for HAVE_IT — a call button.
+ */
+export function SightingRow({ sighting, step, onMessage, messagePending }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const when = formatRelativeTime(sighting.seenAt, new Date(), i18n.language, t);
@@ -54,6 +60,15 @@ export function SightingRow({ sighting, step }: Props) {
             />
           ) : null}
         </View>
+      ) : null}
+      {sighting.reporter && onMessage ? (
+        <Button
+          testID="sighting-message"
+          label={t('sightings.item.sendMessage')}
+          variant="secondary"
+          onPress={onMessage}
+          loading={messagePending}
+        />
       ) : null}
       {phone ? (
         <Button

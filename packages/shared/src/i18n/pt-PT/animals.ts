@@ -192,6 +192,7 @@ export const qr = {
   scanWithContact: 'Deixou contacto',
   call: 'Ligar para {{phone}}',
   openAlert: 'Ver no alerta',
+  sendMessage: 'Enviar mensagem',
   tagTitle: 'Encontraste-me?',
   imageLabel: 'Código QR de {{name}}',
   imageError: 'Não foi possível carregar a imagem do código.',

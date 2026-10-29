@@ -166,6 +166,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       approximate: 'Approximate location',
       call: 'Call',
       callNumber: 'Call · {{phone}}',
+      sendMessage: 'Send a message',
     },
   },
   found: {

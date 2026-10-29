@@ -12,6 +12,8 @@ import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { useMyAlerts } from '@/features/alerts/queries';
 import { useAnimal } from '@/features/animals/queries';
+import { getErrorCode } from '@/features/auth/error-message';
+import { useOpenConversation } from '@/features/chat/use-open-conversation';
 import { QrPreview } from '@/features/qr/QrPreview';
 import { useQrInfo, useQrScans } from '@/features/qr/queries';
 import { ScanRow } from '@/features/qr/ScanRow';
@@ -87,6 +89,12 @@ function QrContent({
   const scans = useQrScans(animalId);
   const actions = useQrActions(animalId, info);
   const [confirming, setConfirming] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const chat = useOpenConversation((err) => {
+    const generic = t('errors.INTERNAL_ERROR');
+    const code = getErrorCode(err);
+    setChatError(code ? t(`errors.${code}`, { defaultValue: generic }) : generic);
+  });
   const myAlerts = useMyAlerts('ACTIVE');
   const activeAlert = myAlerts.data?.find((alert) => alert.animal.id === animalId);
   const items: QrScan[] = scans.data?.pages.flatMap((page) => page.items) ?? [];
@@ -108,6 +116,7 @@ function QrContent({
         onShareLink={() => void actions.shareLink()}
       />
       {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
+      {chatError ? <Notice kind="error" text={chatError} /> : null}
       <Button
         testID="qr-share-pdf"
         label={t('qr.share')}
@@ -157,6 +166,11 @@ function QrContent({
             scan={item}
             animalName={name}
             onOpenAlert={item.sightingId ? openAlert : undefined}
+            onMessage={() => {
+              setChatError(null);
+              chat.open({ contextType: 'QR_SCAN', contextId: item.id });
+            }}
+            messagePending={chat.pendingId === item.id}
           />
         )}
         ListHeaderComponent={header}

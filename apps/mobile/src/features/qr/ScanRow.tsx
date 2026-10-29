@@ -10,6 +10,9 @@ interface Props {
   scan: QrScan;
   /** The animal's ACTIVE alert, when there is one: shows "Ver no alerta". */
   onOpenAlert?: () => void;
+  /** Signed-in scanner: "Enviar mensagem" opens (or reopens) the chat on this find. */
+  onMessage?: () => void;
+  messagePending?: boolean;
   /** Label of the pin when the exact location opens in the maps app. */
   animalName: string;
 }
@@ -23,10 +26,10 @@ function openInMaps(lat: number, lng: number, label: string) {
 }
 
 /**
- * One find sent from the QR page (owner only): who and when, the message, a call button and
- * the exact location the finder shared.
+ * One find sent from the QR page (owner only): who and when, the message, a message button
+ * (signed-in scanner), a call button and the exact location the finder shared.
  */
-export function ScanRow({ scan, onOpenAlert, animalName }: Props) {
+export function ScanRow({ scan, onOpenAlert, onMessage, messagePending, animalName }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const when = formatRelativeTime(scan.createdAt, new Date(), i18n.language, t);
@@ -55,6 +58,14 @@ export function ScanRow({ scan, onOpenAlert, animalName }: Props) {
       </View>
       {scan.message ? (
         <Text style={[styles.message, { color: colors.text }]}>{scan.message}</Text>
+      ) : null}
+      {scan.scanner && onMessage ? (
+        <Button
+          testID="qr-scan-message"
+          label={t('qr.sendMessage')}
+          onPress={onMessage}
+          loading={messagePending}
+        />
       ) : null}
       {phone ? (
         <Button
