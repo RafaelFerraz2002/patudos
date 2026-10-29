@@ -52,6 +52,17 @@ export const setAnimalPhotosBodySchema = z.object({
   photoIds: z.array(z.uuid()).max(ANIMAL_MAX_PHOTOS),
 });
 
+/**
+ * The animal's ACTIVE lost alert, as anyone may see it on the profile (the "Desaparecido desde"
+ * badge and the link to the alert). Never the last-seen point: that lives on the alert itself.
+ */
+export const animalActiveAlertSchema = z.object({
+  id: z.uuid(),
+  publicSlug: z.string(),
+  lastSeenAt: z.iso.datetime(),
+});
+export type AnimalActiveAlert = z.infer<typeof animalActiveAlertSchema>;
+
 /** What anyone can see about an animal. */
 export const publicAnimalSchema = z.object({
   id: z.uuid(),
@@ -72,6 +83,8 @@ export const publicAnimalSchema = z.object({
   postsCount: z.number().int(),
   /** False for anonymous callers and for the owner. */
   followedByMe: z.boolean(),
+  /** Null unless the animal is lost right now (an ACTIVE alert). */
+  activeAlert: animalActiveAlertSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type PublicAnimal = z.infer<typeof publicAnimalSchema>;

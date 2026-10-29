@@ -14,6 +14,12 @@ export function animalInclude(users: UsersService) {
     breed: true,
     photos: { include: { photo: true }, orderBy: { position: 'asc' } },
     owner: { select: users.publicSelect },
+    // At most one ACTIVE alert per animal (partial unique index).
+    alerts: {
+      where: { status: 'ACTIVE' },
+      select: { id: true, publicSlug: true, lastSeenAt: true },
+      take: 1,
+    },
   } satisfies Prisma.AnimalInclude;
 }
 
@@ -71,6 +77,13 @@ export function toPublicAnimalDto(
     followersCount: row.followersCount,
     postsCount: row.postsCount,
     followedByMe,
+    activeAlert: row.alerts[0]
+      ? {
+          id: row.alerts[0].id,
+          publicSlug: row.alerts[0].publicSlug,
+          lastSeenAt: row.alerts[0].lastSeenAt.toISOString(),
+        }
+      : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
