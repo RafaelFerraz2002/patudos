@@ -52,6 +52,11 @@ export interface CreateSightingOptions {
    */
   publicLocation?: LatLng;
   /**
+   * false: the finder gave no location and `dto.location` is the alert's last-seen point
+   * (a placeholder the trail and the map skip). Default true.
+   */
+  locationProvided?: boolean;
+  /**
    * No SIGHTING/HAVE_IT notification: the caller notifies the owner itself (a QR find sends
    * one QR_SCAN push, not two).
    */
@@ -132,6 +137,7 @@ export class SightingsService {
             photoId: dto.photoId ?? null,
             contactPhone: opts.contactPhone ?? null,
             ipHash: opts.ipHash ?? null,
+            locationProvided: opts.locationProvided ?? true,
             clientRequestId: idemKey,
           },
           select: { id: true },

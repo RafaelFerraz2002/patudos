@@ -40,6 +40,11 @@ export class SightingDto implements Sighting {
   })
   location!: LatLngDto;
   @ApiProperty() approximate!: boolean;
+  @ApiProperty({
+    description:
+      "false: sent without a location; `location` is the alert's last-seen point (placeholder, never drawn)",
+  })
+  locationProvided!: boolean;
   @ApiProperty({ nullable: true, type: String }) note!: string | null;
   @ApiProperty({ type: PhotoDto, nullable: true }) photo!: PhotoDto | null;
   @ApiProperty({

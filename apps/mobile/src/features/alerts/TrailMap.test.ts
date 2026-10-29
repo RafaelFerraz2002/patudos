@@ -21,11 +21,29 @@ describe('shouldFit', () => {
 describe('trailPoints', () => {
   it('orders the last-seen spot and the sightings by time', () => {
     const sighting = (id: string, seenAt: string, lat: number) =>
-      ({ id, seenAt, location: { lat, lng: -8.6 } }) as Sighting;
+      ({ id, seenAt, location: { lat, lng: -8.6 }, locationProvided: true }) as Sighting;
     const points = trailPoints({ lat: 41.1, lng: -8.6 }, '2026-09-26T10:00:00.000Z', [
       sighting('b', '2026-09-26T12:00:00.000Z', 41.3),
       sighting('a', '2026-09-26T09:00:00.000Z', 41.0),
     ]);
     expect(points.map((p) => p.location.lat)).toEqual([41.0, 41.1, 41.3]);
+  });
+});
+
+describe('locatedSightings', () => {
+  it('skips sightings sent without a location (placeholder point on the last-seen spot)', () => {
+    const base = { seenAt: '2026-09-26T18:00:00.000Z', location: { lat: 41.1, lng: -8.6 } };
+    const points = trailPoints({ lat: 41.1, lng: -8.6 }, '2026-09-26T10:00:00.000Z', [
+      {
+        ...base,
+        id: 'seen',
+        seenAt: '2026-09-26T15:00:00.000Z',
+        location: { lat: 41.3, lng: -8.6 },
+        locationProvided: true,
+      } as Sighting,
+      { ...base, id: 'have-it', locationProvided: false } as Sighting,
+    ]);
+    // The trail ends at the last located sighting, not back at the owner's door.
+    expect(points.map((p) => p.location.lat)).toEqual([41.1, 41.3]);
   });
 });

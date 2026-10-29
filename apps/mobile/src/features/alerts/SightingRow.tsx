@@ -10,8 +10,8 @@ const THUMB = 64;
 
 interface Props {
   sighting: Sighting;
-  /** Position on the trail map (1-based, oldest first). */
-  step: number;
+  /** Position on the trail map (1-based, oldest first); null when sent without a location. */
+  step: number | null;
   /** Alert owner, reporter with an account: "Enviar mensagem" opens the chat with them. */
   onMessage?: () => void;
   messagePending?: boolean;
@@ -31,15 +31,23 @@ export function SightingRow({ sighting, step, onMessage, messagePending }: Props
   return (
     <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.header} accessible>
-        <View style={[styles.step, { borderColor: colors.primary }]}>
-          <Text style={[styles.stepText, { color: colors.primary }]}>{step}</Text>
+        <View
+          style={[styles.step, { borderColor: step === null ? colors.border : colors.primary }]}
+        >
+          <Text style={[styles.stepText, { color: step === null ? colors.muted : colors.primary }]}>
+            {step ?? '–'}
+          </Text>
         </View>
         <View style={styles.flex}>
           <Text style={[styles.title, { color: colors.text }]}>
             {t(`sightings.kind.${sighting.kind}`)} · {when}
           </Text>
           <Text style={[styles.meta, { color: colors.muted }]}>
-            {sighting.approximate ? `${who} · ${t('sightings.item.approximate')}` : who}
+            {!sighting.locationProvided
+              ? `${who} · ${t('sightings.item.noLocation')}`
+              : sighting.approximate
+                ? `${who} · ${t('sightings.item.approximate')}`
+                : who}
           </Text>
         </View>
       </View>

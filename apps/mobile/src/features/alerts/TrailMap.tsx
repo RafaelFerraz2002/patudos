@@ -10,7 +10,7 @@ import { MAP_HEIGHT } from './LocationPicker';
 interface Props {
   lastSeen: LatLng;
   lastSeenAt: string;
-  /** Oldest first (`order=seenAt`). */
+  /** Oldest first (`order=seenAt`); those without a location are skipped. */
   sightings: Sighting[];
   /** Non-owners get fuzzed sighting positions; say so under the map. */
   showApproximateNote: boolean;
@@ -20,11 +20,19 @@ const toMap = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 const EDGE = { top: 48, right: 48, bottom: 48, left: 48 };
 const MARKER = 28;
 
-/** Points of the trail in time order: the last-seen spot and every sighting. */
+/**
+ * Sightings drawn on the trail: those sent without a location carry the last-seen point as a
+ * placeholder and would end the trail where the animal is not.
+ */
+export function locatedSightings(sightings: Sighting[]): Sighting[] {
+  return sightings.filter((s) => s.locationProvided);
+}
+
+/** Points of the trail in time order: the last-seen spot and every located sighting. */
 export function trailPoints(lastSeen: LatLng, lastSeenAt: string, sightings: Sighting[]) {
   return [
     { at: lastSeenAt, location: lastSeen },
-    ...sightings.map((s) => ({ at: s.seenAt, location: s.location })),
+    ...locatedSightings(sightings).map((s) => ({ at: s.seenAt, location: s.location })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -38,8 +46,14 @@ export function shouldFit(ready: boolean, fittedLength: number, pathLength: numb
 }
 
 /** Last-seen pin + numbered sighting markers joined by a line in `seenAt` order. */
-export function TrailMap({ lastSeen, lastSeenAt, sightings, showApproximateNote }: Props) {
+export function TrailMap({
+  lastSeen,
+  lastSeenAt,
+  sightings: allSightings,
+  showApproximateNote,
+}: Props) {
   const { t, i18n } = useTranslation();
+  const sightings = useMemo(() => locatedSightings(allSightings), [allSightings]);
   const { colors } = useTheme();
   const mapRef = useRef<MapView>(null);
   const now = new Date();

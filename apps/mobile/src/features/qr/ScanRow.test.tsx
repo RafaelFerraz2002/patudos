@@ -35,6 +35,7 @@ const sighting = (overrides: Partial<Sighting> = {}): Sighting => ({
   seenAt: new Date().toISOString(),
   location: { lat: 41.15, lng: -8.61 },
   approximate: false,
+  locationProvided: true,
   note: 'Perto do café',
   photo: null,
   reporter: RUI,
@@ -77,5 +78,15 @@ describe('SightingRow', () => {
     expect(screen.queryByText('Enviar mensagem')).toBeNull();
     await render(<SightingRow sighting={sighting()} step={1} />);
     expect(screen.queryByText('Enviar mensagem')).toBeNull();
+  });
+});
+
+describe('SightingRow without a location', () => {
+  it('shows "Local não indicado" and no trail number', async () => {
+    await render(
+      <SightingRow sighting={sighting({ kind: 'HAVE_IT', locationProvided: false })} step={null} />,
+    );
+    expect(screen.getByText('Rui · Local não indicado')).toBeTruthy();
+    expect(screen.getByText('–')).toBeTruthy();
   });
 });

@@ -165,6 +165,7 @@ const sightings = {
   item: {
     anonymous: 'Anónimo',
     approximate: 'Local aproximado',
+    noLocation: 'Local não indicado',
     call: 'Ligar',
     callNumber: 'Ligar · {{phone}}',
     sendMessage: 'Enviar mensagem',

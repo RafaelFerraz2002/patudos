@@ -89,6 +89,11 @@ export const sightingSchema = z.object({
   /** Exact for the alert owner; fuzzed ~100–300 m for everyone else (`approximate: true`). */
   location: latLngSchema,
   approximate: z.boolean(),
+  /**
+   * false: sent without a location ("have it" / collar find); `location` is then the alert's
+   * last-seen point as a placeholder and is never drawn on the trail or the map.
+   */
+  locationProvided: z.boolean(),
   note: z.string().nullable(),
   photo: photoSchema.nullable(),
   /** null = anonymous (web). */

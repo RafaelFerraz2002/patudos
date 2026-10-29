@@ -319,6 +319,7 @@ export class QrService {
           contactPhone: find.contactPhone,
           ipHash: find.ipHash,
           publicLocation: lastSeen ?? undefined,
+          locationProvided: !!find.location,
           skipNotify: true,
         },
       );

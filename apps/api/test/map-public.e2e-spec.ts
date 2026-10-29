@@ -639,12 +639,30 @@ describe('map & public alert endpoints (e2e)', () => {
       expect(own.body.items[0]).toMatchObject({
         id: body.id,
         location,
+        locationProvided: true,
         contactPhone: null,
       });
       const [dist] = await prisma.$queryRaw<{ metres: number }[]>`
         SELECT ST_Distance(location, "publicLocation") AS metres
         FROM "Sighting" WHERE id = ${body.id}::uuid`;
       expect(Number(dist!.metres)).toBeGreaterThanOrEqual(95);
+    });
+
+    it('have-it without a location is flagged locationProvided: false (placeholder point)', async () => {
+      const spot = remoteSpot();
+      const dog = await lostDog(spot);
+      const { body } = await http()
+        .post(`${publicUrl(dog.alert.publicSlug)}/have-it`)
+        .send({ note: 'Está comigo em casa' })
+        .expect(201);
+      const trail = await http()
+        .get(`/v1/alerts/${dog.alert.id}/sightings?order=seenAt`)
+        .set(dog.owner.auth)
+        .expect(200);
+      const item = (
+        trail.body.items as { id: string; locationProvided: boolean }[]
+      ).find((i) => i.id === body.id);
+      expect(item).toMatchObject({ locationProvided: false, location: spot });
     });
 
     it('GET /public/alerts/:slug/poster.pdf renders the poster of ACTIVE alerts only', async () => {

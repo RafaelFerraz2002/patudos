@@ -252,6 +252,7 @@ describe('collar QR (e2e)', () => {
         kind: 'HAVE_IT',
         reporterId: scanner.user.id,
         note: 'Encontrei-o',
+        locationProvided: true,
       });
 
       const notes = (await notificationsOf(owner.user.id)).slice(before);
@@ -269,10 +270,16 @@ describe('collar QR (e2e)', () => {
         .set(owner.auth)
         .expect(200);
       const haveIt = (
-        own.body.items as { id: string; location: typeof spot }[]
+        own.body.items as {
+          id: string;
+          location: typeof spot;
+          locationProvided: boolean;
+        }[]
       ).find((s) => s.id === anonRow.sightingId);
       expect(haveIt?.location.lat).toBeCloseTo(spot.lat, 6);
       expect(haveIt?.location.lng).toBeCloseTo(spot.lng, 6);
+      // A placeholder, not where the animal is: the trail skips it.
+      expect(haveIt?.locationProvided).toBe(false);
     });
 
     it('ignores a filled honeypot (204, nothing stored)', async () => {

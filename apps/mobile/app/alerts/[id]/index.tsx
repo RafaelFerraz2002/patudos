@@ -27,7 +27,7 @@ import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
-import { TrailMap } from '@/features/alerts/TrailMap';
+import { locatedSightings, TrailMap } from '@/features/alerts/TrailMap';
 import { useAlertActions } from '@/features/alerts/use-alert-actions';
 import { getErrorCode } from '@/features/auth/error-message';
 import { useOpenConversation } from '@/features/chat/use-open-conversation';
@@ -128,6 +128,8 @@ function AlertDetail({
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
   const trail = sightings.data ?? [];
+  // Trail numbers (oldest = 1) only for the sightings drawn on the map.
+  const steps = new Map(locatedSightings(trail).map((s, index) => [s.id, index + 1]));
   const closeSheet = () => setSheet(null);
 
   const onReport = () => {
@@ -337,7 +339,7 @@ function AlertDetail({
             ) : (
               // Newest first; the number matches the marker on the trail map (oldest = 1).
               trail
-                .map((sighting, index) => ({ sighting, step: index + 1 }))
+                .map((sighting) => ({ sighting, step: steps.get(sighting.id) ?? null }))
                 .reverse()
                 .map(({ sighting, step }) => (
                   <SightingRow

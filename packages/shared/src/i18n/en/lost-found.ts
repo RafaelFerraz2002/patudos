@@ -166,6 +166,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     item: {
       anonymous: 'Anonymous',
       approximate: 'Approximate location',
+      noLocation: 'No location given',
       call: 'Call',
       callNumber: 'Call · {{phone}}',
       sendMessage: 'Send a message',

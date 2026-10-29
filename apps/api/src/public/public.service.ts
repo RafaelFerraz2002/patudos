@@ -120,6 +120,7 @@ export class PublicService {
           : null,
         ipHash: hashIp(ip, this.ipSecret),
         publicLocation: lastSeen ?? undefined,
+        locationProvided: !!dto.location,
       },
     );
     return { id: sighting.id };
