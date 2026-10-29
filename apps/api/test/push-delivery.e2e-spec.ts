@@ -161,4 +161,38 @@ describe('push delivery (e2e)', () => {
     );
     expect(row.pushedAt).toBeInstanceOf(Date);
   });
+
+  it('over the daily proximity cap: still in the inbox, without a push (only pushes count)', async () => {
+    const author = await registerUser(app);
+    const near = await registerUser(app);
+    // A random mid-ocean spot: only this user's zone covers it, even with leftovers.
+    const point = { lat: 20 + Math.random() * 5, lng: -50 + Math.random() * 5 };
+    await http()
+      .put('/v1/me/alert-zone')
+      .set(near.auth)
+      .send({ location: point, radiusM: 2000 })
+      .expect(200);
+    const token = `ExponentPushToken[cap-${near.user.id.slice(0, 8)}]`;
+    await addDevice(near, token);
+    const max = Number(process.env.PROXIMITY_PUSH_DAILY_MAX);
+
+    for (let i = 0; i < max + 2; i++) {
+      const { notified } = await notifications.notifyNearby({
+        type: i % 2 ? 'ALERT_NEARBY' : 'FOUND_NEARBY',
+        point,
+        excludeUserId: author.user.id,
+        payload: (distanceKm) => ({ animalName: `A${i}`, distanceKm }),
+      });
+      expect(notified).toBe(1);
+    }
+
+    const rows = await prisma.notification.findMany({
+      where: { userId: near.user.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows).toHaveLength(max + 2);
+    expect(rows.filter((r) => r.pushedAt !== null)).toHaveLength(max);
+    expect(rows.slice(max).every((r) => r.pushedAt === null)).toBe(true);
+    expect(sent.filter((m) => m.to === token)).toHaveLength(max);
+  });
 });

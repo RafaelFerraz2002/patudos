@@ -399,21 +399,13 @@ describe('notifications (e2e)', () => {
           payload: (distanceKm) => ({ distanceKm }),
         });
       }
-      expect(await rowsFor(a.user.id)).toHaveLength(
-        Number(E2E_ENV.PROXIMITY_PUSH_DAILY_MAX),
-      );
+      // The daily cap only limits pushes: every one of them reaches the inbox (push is off
+      // here, so nothing counts towards the cap; push-delivery.e2e-spec covers the cap).
+      expect(await rowsFor(a.user.id)).toHaveLength(7);
       for (const u of [b, c, d, e]) {
         expect(await rowsFor(u.user.id)).toHaveLength(0);
       }
-
-      // Direct notifications ignore the proximity cap.
-      await notifications.notifyUser(a.user.id, 'MATCH', {
-        animalName: 'Tareco',
-        score: 80,
-      });
-      expect(await rowsFor(a.user.id)).toHaveLength(
-        Number(E2E_ENV.PROXIMITY_PUSH_DAILY_MAX) + 1,
-      );
+      expect(Number(E2E_ENV.PROXIMITY_PUSH_DAILY_MAX)).toBeLessThan(7);
     });
   });
 });
