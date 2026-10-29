@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { type Sighting } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
@@ -15,29 +16,61 @@ interface Props {
   /** Alert owner, reporter with an account: "Enviar mensagem" opens the chat with them. */
   onMessage?: () => void;
   messagePending?: boolean;
+  /** Opened from a push on this sighting (`?focus=`): outlined until the screen is left. */
+  focused?: boolean;
+}
+
+/** Tinted background of the "Está comigo" rows and card (8 % of the success colour). */
+export function haveItTint(success: string): string {
+  return `${success}14`;
 }
 
 /**
  * One sighting: trail number, kind, when, who, note, photo, a message button (owner, signed-in
- * reporter) and — for HAVE_IT — a call button.
+ * reporter) and — for HAVE_IT — a call button. HAVE_IT rows ("Está comigo") stand out: a hand
+ * icon instead of the trail number, a success border and a tinted background.
  */
-export function SightingRow({ sighting, step, onMessage, messagePending }: Props) {
+export function SightingRow({ sighting, step, onMessage, messagePending, focused }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const when = formatRelativeTime(sighting.seenAt, new Date(), i18n.language, t);
   const who = sighting.reporter?.displayName ?? t('sightings.item.anonymous');
   const phone = sighting.contactPhone;
+  const haveIt = sighting.kind === 'HAVE_IT';
 
   return (
-    <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      testID={`sighting-row-${sighting.kind}`}
+      accessibilityState={{ selected: !!focused }}
+      style={[
+        styles.row,
+        haveIt
+          ? { backgroundColor: haveItTint(colors.success), borderColor: colors.success }
+          : { backgroundColor: colors.surface, borderColor: colors.border },
+        focused && { borderColor: colors.primary, borderWidth: 2 },
+      ]}
+    >
       <View style={styles.header} accessible>
-        <View
-          style={[styles.step, { borderColor: step === null ? colors.border : colors.primary }]}
-        >
-          <Text style={[styles.stepText, { color: step === null ? colors.muted : colors.primary }]}>
-            {step ?? '–'}
-          </Text>
-        </View>
+        {haveIt ? (
+          <View style={[styles.step, { borderColor: colors.success }]}>
+            <Ionicons
+              name="hand-left-outline"
+              size={16}
+              color={colors.success}
+              accessibilityElementsHidden
+            />
+          </View>
+        ) : (
+          <View
+            style={[styles.step, { borderColor: step === null ? colors.border : colors.primary }]}
+          >
+            <Text
+              style={[styles.stepText, { color: step === null ? colors.muted : colors.primary }]}
+            >
+              {step ?? '–'}
+            </Text>
+          </View>
+        )}
         <View style={styles.flex}>
           <Text style={[styles.title, { color: colors.text }]}>
             {t(`sightings.kind.${sighting.kind}`)} · {when}

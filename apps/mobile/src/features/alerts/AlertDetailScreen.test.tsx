@@ -1,6 +1,6 @@
-import { type Alert, type PrivateUser } from '@patudos/shared';
+import { type Alert, type PrivateUser, type Sighting } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
@@ -11,9 +11,10 @@ const ALERT_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 const OWNER = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 const ME = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
+let mockParams: { id: string; focus?: string } = { id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f' };
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
-  useLocalSearchParams: () => ({ id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f' }),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
 }));
 jest.mock('@/api/alerts', () => ({
@@ -77,6 +78,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = { id: ALERT_ID };
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({
     status: 'signedIn',
@@ -127,7 +129,18 @@ describe('AlertDetailScreen', () => {
     await render(<AlertDetailScreen />, { wrapper });
 
     expect(await screen.findByText('Avisámos 3 pessoas perto')).toBeTruthy();
-    expect(screen.queryByTestId('alert-share-primary')).toBeNull();
+  });
+
+  it('owner, ACTIVE: "Partilhar" is the main action, "Já o encontrei" a secondary one', async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(await screen.findByTestId('alert-share-primary')).toBeTruthy();
+    expect(screen.getAllByText('Partilhar')).toHaveLength(1);
+    expect(screen.getByTestId('alert-mark-found')).toBeTruthy();
+    // No HAVE_IT yet: no pinned card.
+    expect(screen.queryByTestId('alert-have-it-card')).toBeNull();
   });
 
   it('owner, nobody notified: share and poster become the main actions', async () => {
@@ -144,5 +157,87 @@ describe('AlertDetailScreen', () => {
     // Not twice: the secondary share/poster row is gone.
     expect(screen.getAllByText('Partilhar')).toHaveLength(1);
     expect(screen.getAllByText('Cartaz para imprimir')).toHaveLength(1);
+  });
+
+  describe('owner with "Está comigo" sightings', () => {
+    const sighting = (over: Partial<Sighting>): Sighting => ({
+      id: '00000000-0000-4000-8000-000000000001',
+      alertId: ALERT_ID,
+      kind: 'SEEN',
+      seenAt: '2026-10-28T11:00:00.000Z',
+      location: { lat: 41.15, lng: -8.61 },
+      approximate: false,
+      locationProvided: true,
+      note: null,
+      photo: null,
+      reporter: null,
+      contactPhone: null,
+      createdAt: '2026-10-28T11:00:00.000Z',
+      ...over,
+    });
+    const seen = sighting({ note: 'Ia para o rio' });
+    const olderHaveIt = sighting({
+      id: '00000000-0000-4000-8000-000000000002',
+      kind: 'HAVE_IT',
+      note: 'Está comigo no café',
+      contactPhone: '+351911000222',
+      createdAt: '2026-10-28T11:30:00.000Z',
+    });
+    const haveIt = sighting({
+      id: '00000000-0000-4000-8000-000000000003',
+      kind: 'HAVE_IT',
+      note: 'Está comigo em casa',
+      contactPhone: '+351913000111',
+      reporter: { id: ME, displayName: 'Rui', avatar: null, createdAt: '2026-01-01T00:00:00.000Z' },
+      seenAt: '2026-10-28T10:30:00.000Z',
+      createdAt: '2026-10-28T12:00:00.000Z',
+    });
+
+    beforeEach(() => {
+      useSession.setState({ user: { id: OWNER } as PrivateUser });
+      api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
+      api.sightings.mockResolvedValue({ items: [olderHaveIt, seen, haveIt], nextCursor: null });
+    });
+
+    it('pins the newest one at the top with "Ligar" and "Enviar mensagem"', async () => {
+      await render(<AlertDetailScreen />, { wrapper });
+
+      const card = await screen.findByTestId('alert-have-it-card');
+      expect(within(card).getByText('Alguém diz ter Bolinhas')).toBeTruthy();
+      expect(within(card).getByText('Está comigo em casa')).toBeTruthy();
+      expect(within(card).getByText('Ligar · +351913000111')).toBeTruthy();
+      expect(within(card).getByText('Enviar mensagem')).toBeTruthy();
+      expect(within(card).getByText('Ver os 2 avisos na lista')).toBeTruthy();
+    });
+
+    it('gives the HAVE_IT rows their own variant in the list', async () => {
+      await render(<AlertDetailScreen />, { wrapper });
+
+      await screen.findByTestId('alert-have-it-card');
+      expect(screen.getAllByTestId('sighting-row-HAVE_IT')).toHaveLength(2);
+      expect(screen.getAllByTestId('sighting-row-SEEN')).toHaveLength(1);
+    });
+
+    it('?focus=<sightingId> (from the push) outlines that sighting', async () => {
+      mockParams = { id: ALERT_ID, focus: olderHaveIt.id };
+      await render(<AlertDetailScreen />, { wrapper });
+
+      await screen.findByTestId('alert-have-it-card');
+      const selected = screen
+        .getAllByTestId(/^sighting-row-/)
+        .filter((row) => row.props.accessibilityState?.selected);
+      expect(selected).toHaveLength(1);
+      expect(within(selected[0]!).getByText('Está comigo no café')).toBeTruthy();
+    });
+
+    it('someone else never sees the card', async () => {
+      useSession.setState({ user: { id: ME } as PrivateUser });
+      api.get.mockResolvedValue(baseAlert);
+      api.sightings.mockResolvedValue({ items: [seen], nextCursor: null });
+      await render(<AlertDetailScreen />, { wrapper });
+
+      expect(await screen.findByText('Vi este animal')).toBeTruthy();
+      expect(screen.queryByTestId('alert-have-it-card')).toBeNull();
+    });
   });
 });
