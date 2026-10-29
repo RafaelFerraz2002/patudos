@@ -84,9 +84,18 @@ describe('SightingRow', () => {
 describe('SightingRow without a location', () => {
   it('shows "Local não indicado" and no trail number', async () => {
     await render(
-      <SightingRow sighting={sighting({ kind: 'HAVE_IT', locationProvided: false })} step={null} />,
+      <SightingRow sighting={sighting({ kind: 'SEEN', locationProvided: false })} step={null} />,
     );
     expect(screen.getByText('Rui · Local não indicado')).toBeTruthy();
     expect(screen.getByText('–')).toBeTruthy();
+  });
+
+  it('"Está comigo": its own variant (hand icon instead of the trail number)', async () => {
+    await render(
+      <SightingRow sighting={sighting({ kind: 'HAVE_IT', locationProvided: false })} step={null} />,
+    );
+    expect(screen.getByTestId('sighting-row-HAVE_IT')).toBeTruthy();
+    expect(screen.getByText('Rui · Local não indicado')).toBeTruthy();
+    expect(screen.queryByText('–')).toBeNull();
   });
 });
