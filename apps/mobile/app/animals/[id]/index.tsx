@@ -30,6 +30,7 @@ import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useMyAlerts } from '@/features/alerts/queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
+import { getErrorCode } from '@/features/auth/error-message';
 import { useQrInfo } from '@/features/qr/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
@@ -485,7 +486,9 @@ function OwnerPanel({ animal, onEdit }: { animal: Animal; onEdit: () => void }) 
           </Text>
           {remove.isError ? (
             <Text style={[styles.confirmBody, { color: colors.danger }]}>
-              {t('animals.detail.deleteError')}
+              {getErrorCode(remove.error) === 'ANIMAL_HAS_ACTIVE_ALERT'
+                ? t('errors.ANIMAL_HAS_ACTIVE_ALERT')
+                : t('animals.detail.deleteError')}
             </Text>
           ) : null}
           <View style={styles.confirmActions}>

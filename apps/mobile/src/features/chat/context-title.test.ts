@@ -21,4 +21,16 @@ describe('conversationContext', () => {
       conversationContext({ contextType: 'QR_SCAN', contextTitle: 'Bolinhas' }, t, 'pt-PT'),
     ).toBe('chat.aboutQr{"name":"Bolinhas"}');
   });
+
+  it('falls back when the context was deleted (empty title)', () => {
+    expect(conversationContext({ contextType: 'ALERT', contextTitle: '' }, t, 'pt-PT')).toBe(
+      'chat.alertDeleted',
+    );
+    expect(conversationContext({ contextType: 'FOUND_REPORT', contextTitle: '' }, t, 'pt-PT')).toBe(
+      'chat.foundDeleted',
+    );
+    expect(conversationContext({ contextType: 'QR_SCAN', contextTitle: '' }, t, 'pt-PT')).toBe(
+      'chat.qrDeleted',
+    );
+  });
 });

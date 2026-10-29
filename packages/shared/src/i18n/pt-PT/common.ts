@@ -65,6 +65,8 @@ export const common = {
     CONTEXT_NOT_FOUND: 'O alerta ou registo desta conversa já não existe.',
     USER_BLOCKED: 'Não é possível interagir com este utilizador.',
     QR_NOT_FOUND: 'Este código QR já não é válido.',
+    ANIMAL_HAS_ACTIVE_ALERT:
+      'Este animal tem um alerta ativo. Marca-o como encontrado ou cancela o alerta antes de o eliminar.',
     CONTACT_REQUIRED:
       'Deixa o teu telefone ou uma mensagem com pelo menos 10 caracteres, para o dono te conseguir contactar.',
     notFoundScreen: 'Este ecrã não existe.',

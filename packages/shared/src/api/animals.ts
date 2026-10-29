@@ -89,4 +89,6 @@ export const ANIMAL_ERROR_CODES = {
   BREED_NOT_FOUND: 'BREED_NOT_FOUND',
   BREED_SPECIES_MISMATCH: 'BREED_SPECIES_MISMATCH',
   TOO_MANY_PHOTOS: 'TOO_MANY_PHOTOS',
+  /** DELETE /animals/:id while it has an ACTIVE alert (details: `{ alertId }`). */
+  ANIMAL_HAS_ACTIVE_ALERT: 'ANIMAL_HAS_ACTIVE_ALERT',
 } as const;

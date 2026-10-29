@@ -12,7 +12,7 @@ import {
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
-import { registerUser, type TestUser } from './helpers.js';
+import { createTestAlert, registerUser, type TestUser } from './helpers.js';
 
 const MICROCHIP = '620098100123456';
 const MIXED = 'Sem raça definida';
@@ -472,6 +472,32 @@ describe('animals (e2e)', () => {
         .delete(`/v1/animals/${animal.id}`)
         .set(owner.auth)
         .expect(404);
+    });
+  });
+
+  describe('DELETE with an ACTIVE alert', () => {
+    it('422 ANIMAL_HAS_ACTIVE_ALERT until the alert is resolved', async () => {
+      const owner = await registerUser(app);
+      const animal = await createAnimal(owner);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const res = await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(422);
+      expect(res.body).toMatchObject({
+        code: 'ANIMAL_HAS_ACTIVE_ALERT',
+        details: { alertId: alert.id },
+      });
+      expect(await prisma.lostAlert.count({ where: { id: alert.id } })).toBe(1);
+
+      await http()
+        .post(`/v1/alerts/${alert.id}/cancel`)
+        .set(owner.auth)
+        .expect(200);
+      await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(204);
     });
   });
 

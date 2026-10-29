@@ -163,8 +163,26 @@ export class AnimalsService {
     return this.update(ownerId, id, { photoIds });
   }
 
+  /**
+   * Deletes the animal and, by cascade, its alerts (with their sightings, matches and QR
+   * scans). Refused with 422 ANIMAL_HAS_ACTIVE_ALERT while it has an ACTIVE alert: that would
+   * silently drop "have it" phones not read yet and break the posters already on the walls —
+   * the owner resolves or cancels the alert first.
+   */
   async remove(ownerId: string, id: string): Promise<void> {
     await this.findOrThrow({ id, ownerId }, { id: true });
+    const active = await this.prisma.lostAlert.findFirst({
+      where: { animalId: id, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (active) {
+      throw new AppError(
+        ANIMAL_ERROR_CODES.ANIMAL_HAS_ACTIVE_ALERT,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Resolve or cancel the active alert before deleting the animal',
+        { alertId: active.id },
+      );
+    }
     await this.prisma.animal.delete({ where: { id } });
   }
 

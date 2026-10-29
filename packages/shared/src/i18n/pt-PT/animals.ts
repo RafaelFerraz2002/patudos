@@ -133,7 +133,7 @@ export const animals = {
     delete: 'Eliminar',
     deleteConfirmTitle: 'Eliminar {{name}}?',
     deleteConfirmBody:
-      'Esta ação não pode ser anulada. As fotos e as publicações deste animal também são eliminadas.',
+      'Esta ação não pode ser anulada. As fotos e as publicações deste animal também são eliminadas, tal como os alertas antigos, os avistamentos e as leituras do QR.',
     deleteConfirm: 'Sim, eliminar',
     deleteError: 'Não foi possível eliminar. Tenta outra vez.',
     galleryLabel: 'Galeria de fotos de {{name}}',

@@ -134,7 +134,7 @@ export const animals: DeepStringify<typeof ptAnimals> = {
     delete: 'Delete',
     deleteConfirmTitle: 'Delete {{name}}?',
     deleteConfirmBody:
-      'This cannot be undone. The photos and posts of this animal are deleted as well.',
+      'This cannot be undone. The photos and posts of this animal are deleted as well, along with its past alerts, sightings and QR scans.',
     deleteConfirm: 'Yes, delete',
     deleteError: "Couldn't delete. Please try again.",
     galleryLabel: '{{name}}’s photo gallery',
