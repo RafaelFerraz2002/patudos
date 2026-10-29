@@ -684,6 +684,7 @@ describe('chat (e2e)', () => {
         visibility: 'FOLLOWERS',
         animalIds: [myAnimal.id],
         photoIds: [myPhotoId],
+        location: { lat: 41.15, lng: -8.61 },
       });
       const ownerAnimalId = alert.animal.id;
       const ownerPhotoId = await createReadyPhotoRow(app, owner.user.id);
@@ -740,6 +741,15 @@ describe('chat (e2e)', () => {
         }),
       ]);
       expect(body.posts[0].photos).toHaveLength(1);
+      // The stored point (fuzzed on write, like the API keeps it), never the one sent.
+      const [stored] = await prisma.$queryRaw<{ lat: number; lng: number }[]>`
+        SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+        FROM "Post" WHERE id = ${myPost.id}::uuid`;
+      expect(body.posts[0].location).toEqual({
+        lat: Number(stored!.lat),
+        lng: Number(stored!.lng),
+      });
+      expect(body.posts[0].location).not.toEqual({ lat: 41.15, lng: -8.61 });
       expect(body.posts[0].photos[0]).toMatchObject({ id: myPhotoId });
       expect(body.comments).toEqual([
         expect.objectContaining({

@@ -384,6 +384,7 @@ export class UsersService {
         animalIds: p.animals.map((a) => a.animalId),
         photos: p.photos.map((pp) => photoUrls(pp.photo)).filter(Boolean),
         alertId: p.alertId,
+        location: points.posts.get(p.id) ?? null,
         hiddenAt: p.hiddenAt,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
