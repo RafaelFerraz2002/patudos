@@ -8,8 +8,9 @@ import { flushOutbox } from '@/offline/outbox-runner';
 import { outboxItemsFor, useOutbox } from '@/offline/outbox-store';
 import { usePendingOutboxCount } from '@/offline/use-outbox';
 
+/** Like `usePendingOutboxCount`: an item still being sent counts (the session end drops it). */
 function pendingNow(userId: string | undefined): number {
-  return outboxItemsFor(useOutbox.getState().items, userId).filter((i) => i.status === 'pending')
+  return outboxItemsFor(useOutbox.getState().items, userId).filter((i) => i.status !== 'failed')
     .length;
 }
 

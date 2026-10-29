@@ -45,7 +45,8 @@ function errorLabel(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-let flushing = false;
+/** The flush running now: an overlapping call waits for it instead of starting another. */
+let inFlight: Promise<FlushResult> | null = null;
 
 /** The persisted queue is read asynchronously at start-up; never flush a half-loaded one. */
 function outboxHydrated(): Promise<void> {
@@ -62,47 +63,54 @@ function outboxHydrated(): Promise<void> {
  * Sends the signed-in user's queued creations, oldest first and one at a time, with the item
  * id as `Idempotency-Key` (a replay after a lost response returns the same resource).
  * Offline → stop and keep the rest; 5xx/429 → keep for later; any other rejection → `failed`
- * (the user sees it and can delete it). Overlapping calls are no-ops.
+ * (the user sees it and can delete it). An overlapping call never sends twice: it waits for
+ * the running flush and returns its result (so "Enviar primeiro" before a sign-out never goes
+ * on while an item is still being sent).
  */
-export async function flushOutbox(deps: OutboxDeps): Promise<FlushResult> {
-  const result: FlushResult = { sent: 0, failed: 0, offline: false };
+export function flushOutbox(deps: OutboxDeps): Promise<FlushResult> {
+  if (inFlight) return inFlight;
   const { status, user } = useSession.getState();
-  if (flushing || status !== 'signedIn' || !user) return result;
-  flushing = true;
-  try {
-    await outboxHydrated();
-    const pending = outboxItemsFor(useOutbox.getState().items, user.id).filter(
-      (i) => i.status === 'pending',
-    );
-    for (const item of pending) {
-      // The session may end mid-flush (sign-out clears the outbox).
-      if (useSession.getState().user?.id !== user.id) break;
-      const outbox = useOutbox.getState();
-      outbox.markSending(item.id);
-      try {
-        const stale = await send(item, deps);
-        discardOutboxItem(item.id);
-        result.sent += 1;
-        // Not awaited: a refetch that fails must not turn a delivered item into a failure.
-        for (const filters of stale) void deps.queryClient.invalidateQueries(filters);
-      } catch (err) {
-        if (isOfflineError(err)) {
-          outbox.markPending(item.id);
-          result.offline = true;
-          break;
-        }
-        const isAuth = err instanceof ApiClientError && err.statusCode === 401;
-        if (isAuth || isTransient(err)) {
-          outbox.markPending(item.id);
-          if (isAuth) break;
-          continue;
-        }
-        outbox.markFailed(item.id, errorLabel(err));
-        result.failed += 1;
+  if (status !== 'signedIn' || !user) {
+    return Promise.resolve({ sent: 0, failed: 0, offline: false });
+  }
+  inFlight = runFlush(deps, user.id).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function runFlush(deps: OutboxDeps, userId: string): Promise<FlushResult> {
+  const result: FlushResult = { sent: 0, failed: 0, offline: false };
+  await outboxHydrated();
+  const pending = outboxItemsFor(useOutbox.getState().items, userId).filter(
+    (i) => i.status === 'pending',
+  );
+  for (const item of pending) {
+    // The session may end mid-flush (sign-out clears the outbox).
+    if (useSession.getState().user?.id !== userId) break;
+    const outbox = useOutbox.getState();
+    outbox.markSending(item.id);
+    try {
+      const stale = await send(item, deps);
+      discardOutboxItem(item.id);
+      result.sent += 1;
+      // Not awaited: a refetch that fails must not turn a delivered item into a failure.
+      for (const filters of stale) void deps.queryClient.invalidateQueries(filters);
+    } catch (err) {
+      if (isOfflineError(err)) {
+        outbox.markPending(item.id);
+        result.offline = true;
+        break;
       }
+      const isAuth = err instanceof ApiClientError && err.statusCode === 401;
+      if (isAuth || isTransient(err)) {
+        outbox.markPending(item.id);
+        if (isAuth) break;
+        continue;
+      }
+      outbox.markFailed(item.id, errorLabel(err));
+      result.failed += 1;
     }
-  } finally {
-    flushing = false;
   }
   return result;
 }

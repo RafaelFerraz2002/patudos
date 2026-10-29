@@ -121,6 +121,20 @@ describe('usePendingOutboxGuard', () => {
     expect(proceed).toHaveBeenCalledTimes(1);
   });
 
+  it('"Enviar primeiro" never goes on while an entry is still being sent', async () => {
+    enqueue('k1');
+    useOutbox.getState().markSending('k1');
+    // Another flush (OutboxBootstrap) is sending it: the item is still there afterwards.
+    flush.mockResolvedValue({ sent: 0, failed: 0, offline: false });
+    const proceed = jest.fn();
+    await renderHarness(proceed);
+    await fireEvent.press(screen.getByText('Terminar sessão'));
+
+    await fireEvent.press(screen.getByLabelText('Enviar primeiro'));
+    expect(proceed).not.toHaveBeenCalled();
+    expect(useOutbox.getState().items).toHaveLength(1);
+  });
+
   it('"Enviar primeiro" stays and explains when the entries could not be sent', async () => {
     enqueue('k1');
     flush.mockResolvedValue({ sent: 0, failed: 0, offline: true });

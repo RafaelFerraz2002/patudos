@@ -257,7 +257,7 @@ describe('flushOutbox', () => {
     expect(ids()).toEqual(['theirs']);
   });
 
-  it('does nothing until the profile is known, and never overlaps', async () => {
+  it('does nothing until the profile is known; an overlapping call waits for the running one', async () => {
     enqueue(
       { id: 'k1', kind: 'alert', userId: user.id, body: alertBody, photoUris: [] },
       '2026-09-26T10:00:01.000Z',
@@ -270,8 +270,9 @@ describe('flushOutbox', () => {
     let release!: () => void;
     deps.alertsApi.create.mockReturnValueOnce(new Promise<void>((r) => (release = r)));
     const first = flush();
-    expect(await flush()).toEqual({ sent: 0, failed: 0, offline: false });
+    const second = flush();
     release();
+    expect(await second).toEqual({ sent: 1, failed: 0, offline: false });
     expect(await first).toEqual({ sent: 1, failed: 0, offline: false });
     expect(deps.alertsApi.create).toHaveBeenCalledTimes(1);
   });
