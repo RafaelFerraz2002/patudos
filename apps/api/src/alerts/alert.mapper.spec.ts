@@ -187,6 +187,24 @@ describe('toAlertDto', () => {
     }
   });
 
+  it('drops the exact point and the reward of a resolved alert for everyone but the owner', () => {
+    const found = {
+      ...alertRow(),
+      status: 'FOUND' as const,
+      resolvedAt: created,
+    };
+    for (const viewerId of [OTHER_ID, null]) {
+      const dto = toAlertDto(found, { ...base, viewerId });
+      expect(alertSchema.parse(dto)).toEqual(dto);
+      expect(dto).toMatchObject({ lastSeenLocation: null, rewardCents: null });
+    }
+    const own = toAlertDto(found, { ...base, viewerId: OWNER_ID });
+    expect(own).toMatchObject({
+      lastSeenLocation: lastSeen,
+      rewardCents: 2500,
+    });
+  });
+
   it('adds distanceKm only when given', () => {
     const dto = toAlertDto(alertRow(), {
       ...base,
@@ -208,6 +226,7 @@ describe('toSightingDto', () => {
     photoId: null,
     contactPhone: '+351912345678',
     ipHash: 'hash',
+    locationProvided: true,
     clientRequestId: null,
     createdAt: created,
     photo: null,
