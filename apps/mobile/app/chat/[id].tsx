@@ -99,6 +99,8 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const other = conversation.other;
+  // Suspended by moderation (often a scam): a fixed warning, and no more messages to them.
+  const suspended = other?.suspended ?? false;
   const otherName = other?.displayName ?? t('chat.deletedUser');
   const messages = useMemo(() => flattenMessages(messagesQuery.data), [messagesQuery.data]);
   const items = useMemo(() => {
@@ -118,10 +120,10 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
     }
   }, [messagesQuery]);
 
-  const canSend = other !== null && draft.trim().length > 0 && !send.isPending;
+  const canSend = other !== null && !suspended && draft.trim().length > 0 && !send.isPending;
   const submit = () => {
     const body = draft.trim();
-    if (!body || other === null) return;
+    if (!body || other === null || suspended) return;
     setDraft('');
     setNotice(null);
     send.mutate(body, {
@@ -222,6 +224,11 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0}
       >
         <ScamNotice />
+        {suspended ? (
+          <View style={styles.notice} testID="chat-suspended">
+            <Notice kind="error" text={t('chat.suspendedWarning')} />
+          </View>
+        ) : null}
         <Text
           style={[styles.context, { color: colors.muted, borderBottomColor: colors.border }]}
           numberOfLines={1}
@@ -235,9 +242,12 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
         ) : null}
         <View style={styles.fill}>{body}</View>
 
-        {other === null ? (
+        {other === null || suspended ? (
           <View style={[styles.composer, { borderTopColor: colors.border }]}>
-            <Notice kind="info" text={t('chat.deletedUserBody')} />
+            <Notice
+              kind="info"
+              text={t(other === null ? 'chat.deletedUserBody' : 'chat.suspendedBody')}
+            />
           </View>
         ) : (
           <View

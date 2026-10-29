@@ -34,6 +34,8 @@ export const chat = {
   noMessages: 'Ainda não há mensagens. Começa por dizer olá!',
   noMessagesPreview: 'Sem mensagens',
   deletedUserBody: 'Esta conta foi eliminada. Já não é possível enviar mensagens.',
+  suspendedWarning: 'Esta conta foi suspensa — não partilhes dados nem pagamentos.',
+  suspendedBody: 'Já não é possível enviar mensagens a esta conta.',
   sending: 'A enviar…',
   youPreview: 'Tu: {{body}}',
   messageMine: 'Tu, {{time}}: {{body}}',

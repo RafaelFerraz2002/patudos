@@ -36,6 +36,8 @@ export const chat: DeepStringify<typeof ptChat> = {
   noMessages: 'No messages yet. Start by saying hello!',
   noMessagesPreview: 'No messages',
   deletedUserBody: 'This account was deleted. You can no longer send messages.',
+  suspendedWarning: "This account was suspended — don't share personal details or payments.",
+  suspendedBody: 'You can no longer send messages to this account.',
   sending: 'Sending…',
   youPreview: 'You: {{body}}',
   messageMine: 'You, {{time}}: {{body}}',

@@ -16,6 +16,13 @@ export const messageSchema = z.object({
 });
 export type Message = z.infer<typeof messageSchema>;
 
+/** The counterpart of a conversation: a public user, plus whether moderation suspended them. */
+export const conversationCounterpartSchema = publicUserSchema.extend({
+  /** Suspended account: the app warns and stops sending (no data, no payments). */
+  suspended: z.boolean(),
+});
+export type ConversationCounterpart = z.infer<typeof conversationCounterpartSchema>;
+
 export const conversationSchema = z.object({
   id: z.uuid(),
   contextType: z.enum(CONVERSATION_CONTEXT),
@@ -24,7 +31,7 @@ export const conversationSchema = z.object({
   contextTitle: z.string(),
   contextThumb: photoVariantSchema.nullable(),
   /** The counterpart; null when that account was deleted. */
-  other: publicUserSchema.nullable(),
+  other: conversationCounterpartSchema.nullable(),
   /** Counterpart contacts, present only when they opted in for this conversation. */
   otherContacts: z.object({ phone: z.string().nullable(), email: z.string().nullable() }),
   mySharing: z.object({ phone: z.boolean(), email: z.boolean() }),

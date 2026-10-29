@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
+  conversationSchema,
   type CreateReportBody,
   type Report,
   reportPageSchema,
@@ -12,6 +13,7 @@ import {
   type TestUser,
   createTestAlert,
   createTestAnimal,
+  createTestConversation,
   createTestFoundReport,
   createTestSighting,
   makeAdmin,
@@ -677,6 +679,54 @@ describe('reports & admin moderation (e2e)', () => {
         })
       ).status,
     ).toBe('ACTIVE');
+  });
+
+  it('SUSPEND_USER silences the user (zone off, devices gone) and flags them in their chats', async () => {
+    const reporter = await registerUser(app);
+    const { owner, alert } = await activeAlert();
+    const bad = await registerUser(app);
+    await http()
+      .put('/v1/me/alert-zone')
+      .set(bad.auth)
+      .send({ location: remoteSpot(), radiusM: 5000 })
+      .expect(200);
+    await http()
+      .post('/v1/me/devices')
+      .set(bad.auth)
+      .send({
+        expoPushToken: `ExponentPushToken[bad-${bad.user.id.slice(0, 8)}]`,
+        platform: 'android',
+      })
+      .expect(201);
+    const conv = await createTestConversation(app, bad.auth, 'ALERT', alert.id);
+    expect(conv.other).toMatchObject({ id: owner.user.id, suspended: false });
+
+    const created = await report(reporter.auth, {
+      targetType: 'USER',
+      targetId: bad.user.id,
+      reason: 'SCAM',
+    });
+    await resolve(created.id, { action: 'SUSPEND_USER' });
+
+    expect(
+      (
+        await prisma.alertZone.findUniqueOrThrow({
+          where: { userId: bad.user.id },
+        })
+      ).enabled,
+    ).toBe(false);
+    expect(await prisma.device.count({ where: { userId: bad.user.id } })).toBe(
+      0,
+    );
+    const ownerView = conversationSchema.parse(
+      (
+        await http()
+          .get(`/v1/conversations/${conv.id}`)
+          .set(owner.auth)
+          .expect(200)
+      ).body,
+    );
+    expect(ownerView.other).toMatchObject({ id: bad.user.id, suspended: true });
   });
 
   it('HIDE_CONTENT does not apply to users or animals', async () => {

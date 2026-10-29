@@ -11,7 +11,7 @@ import {
 /** Include every conversation read uses; `_count.messages` is the caller's unread count. */
 export function conversationInclude(users: UsersService, callerId: string) {
   const person = {
-    select: { ...users.publicSelect, phone: true, email: true },
+    select: { ...users.publicSelect, phone: true, email: true, status: true },
   };
   return {
     owner: person,
@@ -120,7 +120,12 @@ export function toConversationDto(
     contextId: row.contextId,
     contextTitle: ctx.context.title,
     contextThumb: ctx.context.thumb,
-    other: counterpart ? ctx.users.toPublicDto(counterpart) : null,
+    other: counterpart
+      ? {
+          ...ctx.users.toPublicDto(counterpart),
+          suspended: counterpart.status === 'SUSPENDED',
+        }
+      : null,
     otherContacts: contactsFor(row, ctx.callerId),
     mySharing: sharingFor(row, ctx.callerId),
     lastMessage: last ? toMessageDto(last) : null,
