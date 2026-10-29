@@ -8,7 +8,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const API_URL = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:3000';
 const OWNER = { email: 'ana.silva@patudos.dev', password: 'patudos123' };
 const ANIMAL_NAME = 'Bolinhas';
-const THANKS = `Obrigado! O dono de ${ANIMAL_NAME} já foi avisado.`;
+// The finds below leave a message and no phone: no promise that the owner will call.
+const THANKS = `Obrigado! Enviámos o teu aviso ao dono de ${ANIMAL_NAME}. Sem telefone, ele só sabe o que escreveste na mensagem.`;
 
 interface QrInfo {
   token: string;

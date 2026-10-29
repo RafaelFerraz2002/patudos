@@ -1,4 +1,4 @@
-import { type LatLng, phoneSchema, QR_MESSAGE_MAX } from '@patudos/shared';
+import { hasAnonymousContact, type LatLng, phoneSchema, QR_MESSAGE_MAX } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +62,11 @@ export function QrFoundForm({ token, animalName }: Props) {
       return;
     }
     setPhoneError(null);
+    // Signed out, the owner can only answer through the phone or what the message says.
+    if (!signedIn && !hasAnonymousContact(message, trimmedPhone)) {
+      setError(t('errors.CONTACT_REQUIRED'));
+      return;
+    }
     found.mutate(
       {
         message: message.trim() || null,

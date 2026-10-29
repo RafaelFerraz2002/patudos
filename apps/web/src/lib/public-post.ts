@@ -1,4 +1,8 @@
-import { ALERT_ERROR_CODES, publicSightingCreatedSchema } from '@patudos/shared';
+import {
+  ALERT_ERROR_CODES,
+  COMMON_ERROR_CODES,
+  publicSightingCreatedSchema,
+} from '@patudos/shared';
 import type { ZodType } from 'zod';
 import { apiPost, ApiRequestError, visitorIp } from './api';
 
@@ -10,12 +14,14 @@ function validationError(details: { field: string; constraints: string[] }[]) {
 }
 
 /**
- * Zod refines whose message is an API error code (`seenAt` bounds): answered with that code,
+ * Zod refines whose message is an API error code (`seenAt` bounds, an anonymous find without a
+ * way back): answered with that code,
  * like the API would, so the form shows the same message whichever side caught it.
  */
 const CODED_ISSUES = new Set<string>([
   ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE,
   ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS,
+  COMMON_ERROR_CODES.CONTACT_REQUIRED,
 ]);
 
 /**

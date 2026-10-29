@@ -6,8 +6,9 @@ import { interpolate, t } from '@/lib/i18n';
 import { HaveItForm } from './HaveItForm';
 
 /**
- * "Encontrei este animal" on the collar QR page: the have-it form with the QR copy, an optional
- * message, and no map until the finder asks for one (there is no last-seen point to open on).
+ * "Encontrei este animal" on the collar QR page: the have-it form with the QR copy, a phone or a
+ * 10+ character message (anonymous), and no map until the finder asks for one (there is no
+ * last-seen point to open on).
  */
 export function QrFoundForm({ token, name }: { token: string; name: string }) {
   return (
@@ -24,12 +25,13 @@ export function QrFoundForm({ token, name }: { token: string; name: string }) {
         note: t('qr.found.message'),
         notePlaceholder: t('qr.found.messagePlaceholder'),
         noteTooLong: interpolate(copy.qr.messageTooLong, { max: QR_MESSAGE_MAX }),
-        phone: t('qr.found.phone'),
+        phone: copy.qr.phone,
         where: t('qr.found.location'),
         wherePrivacy: copy.qr.locationPrivacy,
         submit: t('qr.found.submit'),
         submitting: copy.qr.submitting,
-        thanks: t('qr.found.thanks', { name }),
+        thanks: interpolate(copy.qr.thanks, { name }),
+        thanksNoPhone: interpolate(copy.qr.thanksNoPhone, { name }),
         failed: copy.qr.failed,
       }}
     />

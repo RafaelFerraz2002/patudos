@@ -165,15 +165,39 @@ export const publicSightingBodySchema = createSightingBodyShape
 export type PublicSightingBody = z.input<typeof publicSightingBodySchema>;
 
 /**
- * Anonymous "Encontrei este animal". Without `location` the alert's last-seen point is used.
- * `contactPhone` is only ever shown to the alert owner. `website` is a honeypot.
+ * Shortest message that counts as a way back to an anonymous finder when they leave no phone
+ * (e.g. "Está comigo no café da esquina"): the owner can't chat with someone without an account.
  */
-export const publicHaveItBodySchema = z.object({
-  note: z.string().trim().min(3).max(SIGHTING_NOTE_MAX),
-  contactPhone: phoneSchema.nullable().optional(),
-  location: latLngSchema.nullable().optional(),
-  website: z.string().max(200).optional(),
-});
+export const ANONYMOUS_CONTACT_MESSAGE_MIN = 10;
+
+/**
+ * Whether an anonymous "have it" / collar find leaves the owner a way back: a phone, or a
+ * message of at least ANONYMOUS_CONTACT_MESSAGE_MIN characters. Signed-in finders are exempt
+ * (the owner can message them in the app). Pure, so the API and the web agree.
+ */
+export function hasAnonymousContact(
+  message: string | null | undefined,
+  contactPhone: string | null | undefined,
+): boolean {
+  return !!contactPhone?.trim() || (message?.trim().length ?? 0) >= ANONYMOUS_CONTACT_MESSAGE_MIN;
+}
+
+/** Zod issue of the rule above: its message is the API error code (`CONTACT_REQUIRED`). */
+export const CONTACT_REQUIRED_ISSUE = { message: 'CONTACT_REQUIRED', path: ['contactPhone'] };
+
+/**
+ * Anonymous "Encontrei este animal". Without `location` the alert's last-seen point is used.
+ * `contactPhone` is only ever shown to the alert owner; without it the note needs at least
+ * ANONYMOUS_CONTACT_MESSAGE_MIN characters (`CONTACT_REQUIRED`). `website` is a honeypot.
+ */
+export const publicHaveItBodySchema = z
+  .object({
+    note: z.string().trim().min(3).max(SIGHTING_NOTE_MAX),
+    contactPhone: phoneSchema.nullable().optional(),
+    location: latLngSchema.nullable().optional(),
+    website: z.string().max(200).optional(),
+  })
+  .refine((b) => hasAnonymousContact(b.note, b.contactPhone), CONTACT_REQUIRED_ISSUE);
 export type PublicHaveItBody = z.input<typeof publicHaveItBodySchema>;
 
 export const publicSightingCreatedSchema = z.object({ id: z.uuid() });

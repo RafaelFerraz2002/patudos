@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  */
 const API_URL = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:3000';
 const PORTO = { lat: 41.1579, lng: -8.6291 };
-const THANKS = 'Obrigado! O dono já foi avisado do teu avistamento.';
+const THANKS = 'Obrigado! Enviámos o teu aviso ao dono.';
 
 interface PublicAlert {
   publicSlug: string;

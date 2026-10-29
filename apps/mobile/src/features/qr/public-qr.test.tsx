@@ -184,6 +184,16 @@ describe('QrFoundForm', () => {
     expect(screen.queryByTestId('qr-found-sign-in')).toBeNull();
   });
 
+  it('anonymous: needs a phone or a message of 10+ characters before sending', async () => {
+    useSession.setState({ status: 'signedOut', tokens: null, user: null });
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+
+    await sendFind('Achei-o');
+
+    expect(apiFetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText(/Deixa o teu telefone ou uma mensagem com pelo menos 10/)).toBeTruthy();
+  });
+
   it('rejects an invalid phone before sending', async () => {
     signIn();
     await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });

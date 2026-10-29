@@ -402,6 +402,27 @@ describe('map & public alert endpoints (e2e)', () => {
       ).toBe(0);
     });
 
+    it('have-it without a phone needs a note of 10+ characters (422 CONTACT_REQUIRED)', async () => {
+      const dog = await lostDog(remoteSpot());
+      const url = publicUrl(dog.alert.publicSlug);
+      const res = await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Tenho-o' })
+        .expect(422);
+      expect(res.body.code).toBe(COMMON_ERROR_CODES.CONTACT_REQUIRED);
+      await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Tenho-o', contactPhone: '912 345 678' })
+        .expect(201);
+      await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Está comigo no café da esquina' })
+        .expect(201);
+      expect(
+        await prisma.sighting.count({ where: { alertId: dog.alert.id } }),
+      ).toBe(2);
+    });
+
     it('rejects sightings on FOUND alerts (422) and invalid bodies (422)', async () => {
       const dog = await lostDog(remoteSpot());
       const url = publicUrl(dog.alert.publicSlug);

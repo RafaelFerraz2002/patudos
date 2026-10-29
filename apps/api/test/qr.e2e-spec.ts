@@ -199,6 +199,28 @@ describe('collar QR (e2e)', () => {
       });
     });
 
+    it('anonymous: a phone or a message of 10+ characters (422 CONTACT_REQUIRED); signed in: optional', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const url = `/v1/public/qr/${animal.qrToken}/found`;
+      for (const body of [{}, { message: 'Achei-o' }, { message: '   ' }]) {
+        const res = await http().post(url).send(body).expect(422);
+        expect(res.body.code, JSON.stringify(body)).toBe('CONTACT_REQUIRED');
+      }
+      await createTestQrScan(app, animal.qrToken, {
+        contactPhone: '912 345 678',
+      });
+      await createTestQrScan(app, animal.qrToken, {
+        message: 'Está comigo no café',
+      });
+      const scanner = await registerUser(app);
+      await createTestQrScan(app, animal.qrToken, {}, scanner.auth);
+      await flushBackgroundJobs();
+      expect(
+        await prisma.qrScan.count({ where: { animalId: animal.id } }),
+      ).toBe(3);
+      expect(await notificationsOf(owner.user.id)).toHaveLength(3);
+    });
+
     it('with an ACTIVE alert also creates one HAVE_IT sighting, still with one notification', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const spot = remoteSpot();
@@ -340,7 +362,9 @@ describe('collar QR (e2e)', () => {
         scansCount: 0,
         lastScanAt: null,
       });
-      await createTestQrScan(app, animal.qrToken, { message: 'Olá' });
+      await createTestQrScan(app, animal.qrToken, {
+        message: 'Olá, encontrei-o',
+      });
       const after = qrInfoSchema.parse(
         (
           await http()
@@ -457,7 +481,7 @@ describe('collar QR (e2e)', () => {
         scanner.auth,
       );
       const third = await createTestQrScan(app, animal.qrToken, {
-        message: 'Terceiro',
+        message: 'Terceiro aviso',
       });
 
       const page1 = qrScanPageSchema.parse(

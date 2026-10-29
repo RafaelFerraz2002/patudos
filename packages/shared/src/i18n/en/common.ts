@@ -61,6 +61,8 @@ export const common: DeepStringify<typeof ptCommon> = {
     CONTEXT_NOT_FOUND: 'The alert or report behind this conversation no longer exists.',
     USER_BLOCKED: "You can't interact with this user.",
     QR_NOT_FOUND: 'This QR code is no longer valid.',
+    CONTACT_REQUIRED:
+      'Leave your phone number or a message of at least 10 characters so the owner can reach you.',
     notFoundScreen: "This screen doesn't exist.",
     goHome: 'Go home',
   },

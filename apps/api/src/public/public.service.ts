@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { COMMON_ERROR_CODES } from '@patudos/shared';
+import { COMMON_ERROR_CODES, hasAnonymousContact } from '@patudos/shared';
 import { AlertsGeoRepository } from '../alerts/alerts.geo.repository.js';
 import { AlertsService } from '../alerts/alerts.service.js';
 import { SightingsService } from '../alerts/sightings.service.js';
@@ -8,6 +8,7 @@ import { hashIp } from '../common/client-ip.js';
 import { AppError } from '../common/errors/app-error.js';
 import { type Env } from '../config/env.js';
 import {
+  contactRequired,
   normalizePhone,
   type PublicAlertDto,
   type PublicHaveItDto,
@@ -74,7 +75,8 @@ export class PublicService {
   /**
    * "Encontrei este animal": a HAVE_IT sighting seen now. Without a location the alert's
    * last-seen point is used as both the exact and the public point (it is public already).
-   * SightingsService notifies the owner (HAVE_IT). null = honeypot filled.
+   * Needs a phone or a long enough note (422 CONTACT_REQUIRED): an anonymous finder can't be
+   * messaged. SightingsService notifies the owner (HAVE_IT). null = honeypot filled.
    */
   async reportHaveIt(
     slug: string,
@@ -83,6 +85,8 @@ export class PublicService {
   ): Promise<PublicSightingCreatedDto | null> {
     if (isBot(dto.website)) return null;
     const alert = await this.alerts.findPublicBySlug(slug);
+    if (!hasAnonymousContact(dto.note, dto.contactPhone))
+      throw contactRequired();
     const lastSeen = dto.location
       ? null
       : (await this.alertsGeo.readLastSeen([alert.id])).get(alert.id);

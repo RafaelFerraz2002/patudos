@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { alertSchema } from './alerts.js';
+import { alertSchema, CONTACT_REQUIRED_ISSUE, hasAnonymousContact } from './alerts.js';
 import { publicAnimalSchema } from './animals.js';
 import { phoneSchema } from './auth.js';
 import { cursorPageSchema } from './pagination.js';
@@ -48,6 +48,15 @@ export const publicQrFoundBodySchema = z.object({
   website: z.string().max(200).optional(),
 });
 export type PublicQrFoundBody = z.input<typeof publicQrFoundBodySchema>;
+
+/**
+ * The same find without a session (the web page, an app user signed out): a phone or a message
+ * of at least ANONYMOUS_CONTACT_MESSAGE_MIN characters, or nobody can answer (`CONTACT_REQUIRED`).
+ */
+export const anonymousQrFoundBodySchema = publicQrFoundBodySchema.refine(
+  (b) => hasAnonymousContact(b.message, b.contactPhone),
+  CONTACT_REQUIRED_ISSUE,
+);
 
 /**
  * A find sent from the QR page, as the animal owner sees it (`GET /animals/:id/qr/scans`).
