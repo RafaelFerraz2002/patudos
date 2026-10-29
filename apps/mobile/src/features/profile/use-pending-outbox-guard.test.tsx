@@ -31,16 +31,15 @@ const user: PrivateUser = {
 function enqueue(id: string) {
   useOutbox.getState().enqueue({
     id,
-    kind: 'found',
+    kind: 'alert',
     userId: user.id,
     body: {
-      species: 'DOG',
-      foundAt: '2026-10-26T10:00:00.000Z',
-      location: { lat: 41.15, lng: -8.61 },
-      status: 'WITH_ME',
+      animalId: '0b6f0a4e-1d5d-4d7f-9f1a-2c3b4d5e6f70',
+      lastSeenAt: '2026-10-26T10:00:00.000Z',
+      lastSeenLocation: { lat: 41.15, lng: -8.61 },
     },
     photoUris: [],
-  } as Parameters<ReturnType<typeof useOutbox.getState>['enqueue']>[0]);
+  });
 }
 
 function Harness({ onProceed }: { onProceed: () => void }) {
