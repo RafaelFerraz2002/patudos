@@ -1037,6 +1037,90 @@ describe('alerts & sightings (e2e)', () => {
       expect(count.sightingsCount).toBe(1);
     });
 
+    it('kind HAVE_IT ("Está comigo"): HAVE_IT push, private to the owner, phone only for them', async () => {
+      const { owner, animal } = await ownerWithAnimal('Pipoca');
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const finder = await registerUser(app, { displayName: 'Quem tem' });
+
+      const bad = await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(finder.auth)
+        .send({
+          seenAt: minutesAgo(1),
+          location: PORTO,
+          kind: 'HAVE_IT',
+          contactPhone: 'liga-me',
+        })
+        .expect(422);
+      expect(bad.body.details).toEqual([
+        expect.objectContaining({ field: 'contactPhone' }),
+      ]);
+      await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(finder.auth)
+        .send({ seenAt: minutesAgo(1), location: PORTO, kind: 'LOST' })
+        .expect(422);
+
+      const created = sightingSchema.parse(
+        await createTestSighting(app, finder.auth, alert.id, {
+          location: PORTO,
+          kind: 'HAVE_IT',
+          contactPhone: '+351 913 000 111',
+          note: 'Está comigo em casa',
+        }),
+      );
+      expect(created.kind).toBe('HAVE_IT');
+      expect(created).not.toHaveProperty('contactPhone');
+
+      await flushBackgroundJobs();
+      const notes = await prisma.notification.findMany({
+        where: { userId: owner.user.id },
+      });
+      expect(notes.map((n) => n.type)).toEqual(['HAVE_IT']);
+      expect(notes[0]!.payload).toEqual({
+        alertId: alert.id,
+        sightingId: created.id,
+        animalName: 'Pipoca',
+      });
+
+      const asOwner = sightingPageSchema.parse(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/sightings`)
+            .set(owner.auth)
+            .expect(200)
+        ).body,
+      );
+      expect(asOwner.items[0]).toMatchObject({
+        id: created.id,
+        kind: 'HAVE_IT',
+        contactPhone: '+351913000111',
+        reporter: expect.objectContaining({ id: finder.user.id }),
+      });
+      // Everyone else (the finder included) never lists it, and it is not counted.
+      for (const auth of [finder.auth, undefined]) {
+        const req = http().get(`/v1/alerts/${alert.id}/sightings`);
+        const res = await (auth ? req.set(auth) : req).expect(200);
+        expect(sightingPageSchema.parse(res.body).items).toEqual([]);
+      }
+      expect(
+        alertSchema.parse(
+          (await getAlert(alert.id, finder.auth).expect(200)).body,
+        ).sightingsCount,
+      ).toBe(0);
+
+      // A plain sighting never keeps a phone.
+      const seen = sightingSchema.parse(
+        await createTestSighting(app, finder.auth, alert.id, {
+          contactPhone: '+351 913 000 222',
+        }),
+      );
+      const row = await prisma.sighting.findUniqueOrThrow({
+        where: { id: seen.id },
+      });
+      expect(row).toMatchObject({ kind: 'SEEN', contactPhone: null });
+    });
+
     it('rejects a photo that is not the reporter’s (404 PHOTO_NOT_FOUND)', async () => {
       const { owner, animal, photoIds } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);

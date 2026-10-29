@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -19,6 +20,7 @@ import {
   CursorQueryDto,
 } from '../../common/pagination/cursor.js';
 import { PhotoDto } from '../../media/photo.mapper.js';
+import { PHONE_PATTERN } from '../../common/phone.js';
 import { LatLngDto, trim, whenPresent } from '../../posts/dto/post.dto.js';
 import { PublicUserDto } from '../../users/dto/user.dto.js';
 import { IsIsoUtc } from './alert.dto.js';
@@ -102,6 +104,29 @@ export class CreateSightingDto {
   @whenPresent()
   @IsUUID()
   photoId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: SIGHTING_KIND,
+    default: 'SEEN',
+    description:
+      'SEEN: "Vi este animal". HAVE_IT: "Está comigo" — private to the alert owner (HAVE_IT push)',
+  })
+  @IsOptional()
+  @IsIn(SIGHTING_KIND)
+  kind?: SightingKind;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '+351 912 345 678',
+    description:
+      'Only kept on a HAVE_IT (ignored on SEEN); only the alert owner ever sees it',
+  })
+  @whenPresent()
+  @trim()
+  @IsString()
+  @Matches(PHONE_PATTERN, { message: '$property must be a phone number' })
+  contactPhone?: string | null;
 }
 
 export class SightingsQueryDto extends CursorQueryDto {

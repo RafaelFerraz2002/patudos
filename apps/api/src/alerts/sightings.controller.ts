@@ -22,6 +22,7 @@ import {
   Public,
 } from '../common/auth/index.js';
 import { ApiIdempotencyKey, IdempotencyKey } from '../common/idempotency.js';
+import { normalizePhone } from '../common/phone.js';
 import { SightingsThrottle } from '../common/throttle.js';
 import {
   CreateSightingDto,
@@ -29,7 +30,23 @@ import {
   SightingPageDto,
   SightingsQueryDto,
 } from './dto/sighting.dto.js';
-import { SightingsService } from './sightings.service.js';
+import {
+  type CreateSightingOptions,
+  SightingsService,
+} from './sightings.service.js';
+
+/** "Está comigo" keeps the phone; a plain sighting never does. */
+function haveItOptions(
+  dto: CreateSightingDto,
+  idemKey: string | null,
+): CreateSightingOptions {
+  if (dto.kind !== 'HAVE_IT') return { kind: 'SEEN', idemKey };
+  return {
+    kind: 'HAVE_IT',
+    contactPhone: dto.contactPhone ? normalizePhone(dto.contactPhone) : null,
+    idemKey,
+  };
+}
 
 @ApiTags('alerts')
 @ApiBearerAuth()
@@ -53,7 +70,7 @@ export class SightingsController {
       alertId,
       user.id,
       dto,
-      { kind: 'SEEN', idemKey: key },
+      haveItOptions(dto, key),
     );
     res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     return sighting;

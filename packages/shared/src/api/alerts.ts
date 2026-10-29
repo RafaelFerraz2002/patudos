@@ -152,10 +152,17 @@ const createSightingBodyShape = z.object({
   note: z.string().trim().max(SIGHTING_NOTE_MAX).nullable().optional(),
   photoId: z.uuid().nullable().optional(),
 });
-export const createSightingBodySchema = createSightingBodyShape.refine(
-  seenAtNotInFuture,
-  SEEN_AT_IN_FUTURE_ISSUE,
-);
+/**
+ * Signed-in "Vi este animal" (`kind` SEEN, the default) or "Está comigo" (`kind` HAVE_IT,
+ * private to the alert owner, who gets a HAVE_IT push). `contactPhone` is only kept on a
+ * HAVE_IT (ignored on SEEN) and only the alert owner ever sees it.
+ */
+export const createSightingBodySchema = createSightingBodyShape
+  .extend({
+    kind: z.enum(SIGHTING_KIND).optional(),
+    contactPhone: phoneSchema.nullable().optional(),
+  })
+  .refine(seenAtNotInFuture, SEEN_AT_IN_FUTURE_ISSUE);
 export type CreateSightingBody = z.input<typeof createSightingBodySchema>;
 
 // ---------- public (web, anonymous) ----------
