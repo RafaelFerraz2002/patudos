@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, Share } from 'react-native';
 import { chatApi } from '@/api/chat';
 import { getErrorCode } from '@/features/auth/error-message';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { useRegenerateQr } from './queries';
 import { downloadAndShareQrTag } from './share';
 
@@ -25,6 +26,9 @@ export function useQrActions(animalId: string, info: QrInfo | undefined) {
       if (!info) throw new Error('QR info not loaded');
       return downloadAndShareQrTag(animalId, info.pdfUrl, t('qr.share'));
     },
+    // The tag is about to go on the collar: the moment to make sure the finder's note reaches
+    // the owner as a push (PROD-01).
+    onSuccess: () => void askForPushAt('qrTag'),
     onError: () => setNotice({ kind: 'error', text: t('qr.shareError') }),
   });
 

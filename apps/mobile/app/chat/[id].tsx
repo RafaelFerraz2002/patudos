@@ -38,6 +38,7 @@ import { SharingSheet } from '@/features/chat/SharingSheet';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatShortDate } from '@/features/posts/time';
 import { useBlockUser } from '@/features/posts/use-moderation';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function ConversationScreen() {
@@ -128,6 +129,8 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
     setDraft('');
     setNotice(null);
     send.mutate(body, {
+      // Without push the reply only shows when the app is opened (PROD-01).
+      onSuccess: () => void askForPushAt('chatMessage'),
       onError: () => {
         // Give the text back so nothing typed is lost.
         setDraft((current) => (current ? current : body));

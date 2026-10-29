@@ -12,6 +12,7 @@ import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
 import { setStoredLocale } from '@/i18n/locale-storage';
 import { PushBootstrap } from '@/notifications/PushBootstrap';
+import { PushPromptHost } from '@/notifications/PushPromptHost';
 import { OutboxBootstrap } from '@/offline/OutboxBootstrap';
 import { useTheme } from '@/theme';
 
@@ -81,6 +82,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
+        <PushPromptHost />
       </ThemeProvider>
     </QueryClientProvider>
   );

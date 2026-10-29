@@ -1,11 +1,12 @@
 import { type Conversation, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { Linking } from 'react-native';
 import { chatApi } from '@/api/chat';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
+import { askForPushAt } from '@/notifications/push-prompt';
 import ConversationScreen from '../../../app/chat/[id]';
 
 const CONV = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
@@ -21,6 +22,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/api/chat', () => ({
   chatApi: { get: jest.fn(), messages: jest.fn(), send: jest.fn(), setSharing: jest.fn() },
 }));
+jest.mock('@/notifications/push-prompt', () => ({ askForPushAt: jest.fn(async () => {}) }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),
@@ -103,6 +105,16 @@ describe('ConversationScreen', () => {
 
     expect(await screen.findByLabelText('Enviar mensagem')).toBeTruthy();
     expect(screen.queryByTestId('chat-suspended')).toBeNull();
+  });
+
+  it('after a message is sent, offers push (so the reply is not missed)', async () => {
+    api.get.mockResolvedValue(conversation(false));
+    api.send.mockResolvedValue({} as never);
+    await render(<ConversationScreen />, { wrapper });
+
+    await fireEvent.changeText(await screen.findByLabelText('Escreve uma mensagem…'), 'Olá');
+    await fireEvent.press(screen.getByLabelText('Enviar mensagem'));
+    await waitFor(() => expect(askForPushAt).toHaveBeenCalledWith('chatMessage'));
   });
 
   it("shows the counterpart's shared contacts at the top with call and email actions", async () => {

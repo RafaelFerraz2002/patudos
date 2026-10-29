@@ -1,0 +1,83 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { pushSupported } from './push';
+import { type PushState, readPushState } from './push-state';
+
+/**
+ * The moments an owner (or a finder) certainly wants push, where the app explains and asks
+ * (PROD-01): after publishing a lost alert, after sharing/printing the collar QR tag, after
+ * sending a chat message and after registering a found animal.
+ */
+export const PUSH_PROMPT_MOMENTS = ['alertCreated', 'qrTag', 'chatMessage', 'foundReport'] as const;
+export type PushPromptMoment = (typeof PUSH_PROMPT_MOMENTS)[number];
+
+/** How many dismissed alert banners a phone remembers (oldest dropped first). */
+export const DISMISSED_BANNERS_MAX = 50;
+
+/**
+ * Ask at `moment`? Only when the system can still show its prompt (never asked, or refused
+ * once on Android) and the user has not said "Agora não" / refused at this kind of moment.
+ */
+export function shouldPromptForPush(
+  state: PushState,
+  moment: PushPromptMoment,
+  declined: readonly PushPromptMoment[],
+): boolean {
+  return (state === 'undetermined' || state === 'denied') && !declined.includes(moment);
+}
+
+/** The owner's ACTIVE alert banner: whenever push is off and it was not dismissed there. */
+export function shouldShowPushBanner(state: PushState, dismissed: boolean): boolean {
+  return state !== 'loading' && state !== 'granted' && !dismissed;
+}
+
+interface PushPromptState {
+  /** Moments where the user said no (sheet or system prompt): never asked there again. */
+  declined: PushPromptMoment[];
+  /** Alerts whose "Ativa as notificações" banner was closed. */
+  dismissedBanners: string[];
+  /** The explanation sheet to show now (PushPromptHost); not persisted. */
+  pending: PushPromptMoment | null;
+  decline: (moment: PushPromptMoment) => void;
+  dismissBanner: (alertId: string) => void;
+  setPending: (moment: PushPromptMoment | null) => void;
+}
+
+/** Push-prompt preferences of this phone (persisted in AsyncStorage; kept across sign-outs). */
+export const usePushPromptStore = create<PushPromptState>()(
+  persist(
+    (set) => ({
+      declined: [],
+      dismissedBanners: [],
+      pending: null,
+      decline: (moment) =>
+        set((s) => (s.declined.includes(moment) ? s : { declined: [...s.declined, moment] })),
+      dismissBanner: (alertId) =>
+        set((s) => ({
+          dismissedBanners: [...s.dismissedBanners.filter((id) => id !== alertId), alertId].slice(
+            -DISMISSED_BANNERS_MAX,
+          ),
+        })),
+      setPending: (pending) => set({ pending }),
+    }),
+    {
+      name: 'patudos.push-prompt',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ declined: s.declined, dismissedBanners: s.dismissedBanners }),
+    },
+  ),
+);
+
+/**
+ * Call right after one of the moments: shows the explanation sheet (PushPromptHost) when the
+ * permission can still be asked for and the user did not refuse at this moment before. Never
+ * shows the system prompt by itself and never throws.
+ */
+export async function askForPushAt(moment: PushPromptMoment): Promise<void> {
+  if (!pushSupported()) return;
+  const state = await readPushState();
+  const store = usePushPromptStore.getState();
+  if (store.pending || !shouldPromptForPush(state, moment, store.declined)) return;
+  store.setPending(moment);
+}

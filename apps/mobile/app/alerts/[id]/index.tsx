@@ -22,6 +22,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
+import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
 import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
@@ -242,6 +243,7 @@ function AlertDetail({
           {isOwner && active ? (
             // While it is lost, sharing is what helps most: the main action, right under the name.
             <>
+              <AlertPushBanner alertId={alert.id} animalName={alert.animal.name} />
               {notified !== null ? (
                 <View
                   testID="alert-notified"
