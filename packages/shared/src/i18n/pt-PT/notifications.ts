@@ -32,6 +32,13 @@ export const notifications = {
     MESSAGE: 'Nova mensagem',
     QR_SCAN: 'Alguém encontrou o teu animal',
   },
+  prompt: {
+    alertCreated: 'Queres saber logo quando alguém o vir?',
+    qrTag: 'Queres saber logo quando alguém ler a chapa?',
+    chatMessage: 'Queres saber quando te responderem?',
+    foundReport: 'Queres saber quando o dono aparecer?',
+    notNow: 'Agora não',
+  },
 } as const;
 
 export const zone = {

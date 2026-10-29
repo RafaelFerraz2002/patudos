@@ -137,6 +137,9 @@ export const animals = {
     deleteConfirm: 'Sim, eliminar',
     deleteError: 'Não foi possível eliminar. Tenta outra vez.',
     galleryLabel: 'Galeria de fotos de {{name}}',
+    missingSince: 'Desaparecido desde {{when}}',
+    missingBody: 'Se o vires, avisa o dono pelo alerta.',
+    missingOpen: 'Ver alerta',
   },
   follow: {
     follow: 'Seguir',
