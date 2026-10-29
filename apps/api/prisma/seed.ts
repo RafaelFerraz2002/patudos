@@ -18,6 +18,7 @@ import { processImage } from '../src/media/image-processor.js';
 import { MediaService } from '../src/media/media.service.js';
 import { AlertZoneService } from '../src/notifications/alert-zone.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
+import { PostsService } from '../src/posts/posts.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { QrService } from '../src/qr/qr.service.js';
 import { BREEDS } from './data/breeds.js';
@@ -77,6 +78,7 @@ async function main() {
   const prisma = app.get(PrismaService);
   const media = app.get(MediaService);
   const passwords = app.get(PasswordService);
+  const postsService = app.get(PostsService);
 
   try {
     await prisma.breed.createMany({ data: BREEDS, skipDuplicates: true });
@@ -246,14 +248,8 @@ async function main() {
         },
       });
       if (p.at) {
-        // Same rule as the API: only an approximate point (~300 m) is ever stored.
-        const angle = Math.random() * 2 * Math.PI;
-        const meters = 100 + Math.random() * 200;
-        const lat = p.at.lat + (meters * Math.cos(angle)) / 111_320;
-        const lng =
-          p.at.lng +
-          (meters * Math.sin(angle)) /
-            (111_320 * Math.cos((p.at.lat * Math.PI) / 180));
+        // Same fuzz as the API (PostsService.storedLocation): never the exact point.
+        const { lat, lng } = postsService.storedLocation(authorId, p.at);
         await prisma.$executeRaw`UPDATE "Post" SET location = ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography WHERE id = ${post.id}::uuid`;
       }
       posts++;

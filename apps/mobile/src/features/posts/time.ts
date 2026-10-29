@@ -65,7 +65,10 @@ export function formatRelativeTime(
   }
 }
 
-/** "≈ 1,2 km" (locale decimal separator, at most one decimal, never "-0"). */
+/**
+ * "≈ 2 km". The nearby feed sends whole km, never below 1 (PLAN.md §8 decision 44); a decimal
+ * value would still get at most one decimal with the locale separator, and never "-0".
+ */
 export function formatDistanceKm(km: number, locale: string, t: Translate): string {
   const value = Math.max(0, Math.round(km * 10) / 10);
   let text: string;

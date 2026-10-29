@@ -28,7 +28,7 @@ import {
   type PostVisibility,
   type UpdatePostDto,
 } from './dto/post.dto.js';
-import { fuzzByCell, type LatLng } from './geo.js';
+import { fuzzPostLocation, type LatLng } from './geo.js';
 import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
 import { visibleWhere } from './post-visibility.js';
 
@@ -136,7 +136,7 @@ export class PostsService {
         animalIds,
         photoIds,
         location: dto.location
-          ? this.fuzzPostLocation(authorId, dto.location)
+          ? this.storedLocation(authorId, dto.location)
           : null,
       }),
     );
@@ -144,11 +144,12 @@ export class PostsService {
   }
 
   /**
-   * Deterministic per (author, 100 m cell): N posts from home store one and the same point,
-   * so averaging them gives nothing (CODE-01, decision in PLAN §8).
+   * The only point ever stored for a post: deterministic per (author, 500 m cell), so N posts
+   * from home store one and the same point and averaging them gives nothing (CODE-01, PLAN §8
+   * decision 44). Public so the seed stores its posts the same way.
    */
-  private fuzzPostLocation(authorId: string, location: LatLng): LatLng {
-    return fuzzByCell(location, `post:${authorId}:${this.fuzzSecret}`);
+  storedLocation(authorId: string, location: LatLng): LatLng {
+    return fuzzPostLocation(location, authorId, this.fuzzSecret);
   }
 
   /**

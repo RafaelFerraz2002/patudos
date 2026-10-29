@@ -1,12 +1,13 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 /**
  * Pure geographic helpers. The exact point where a post was made is never stored:
- * `fuzzByCell` moves it ~150–250 m with an offset derived from the author and the 100 m
- * cell, so ten posts from home store the same point (no samples to average). The alert
- * zone uses `fuzzDeterministic` with a per-user seed for the same reason. `fuzzLatLng`
- * (random per write) is kept for sightings and found reports, whose points come from
- * different people and places.
+ * `fuzzPostLocation` reduces it to its 500 m cell and moves it 550–750 m from the cell centre
+ * with an offset derived from the author, the cell and GEO_FUZZ_SECRET, so posts from home
+ * share one stored point and give no samples to average. The alert zone uses
+ * `fuzzDeterministic` with a per-user seed for the same reason. `fuzzLatLng` (random per
+ * write) is kept for sightings and found reports, whose points come from different people
+ * and places.
  */
 export interface LatLng {
   lat: number;
@@ -81,21 +82,48 @@ export function snapToGrid(point: LatLng, gridM: number): LatLng {
   return { lat, lng };
 }
 
+export interface PostFuzzOptions {
+  /** Cell size in metres: every point of one cell gives the same output. */
+  cellM: number;
+  /** Minimum offset in metres from the cell centre. */
+  minM: number;
+  /** Maximum offset in metres from the cell centre. */
+  maxM: number;
+}
+
 /**
- * Deterministic fuzz per (seed, grid cell): the input is first snapped to its `gridM` cell
- * and the offset is derived from `seed` + that cell, so every point of the same cell yields
- * exactly the same output (GPS jitter at home gives no fresh samples), while each cell gets
- * its own offset (knowing one real place of the author does not reveal the others).
- * `seed` should include the author id and GEO_FUZZ_SECRET.
+ * 500 m cells. The offset starts beyond the cell half-diagonal (~354 m), so any point of the
+ * cell ends up at least ~195 m from where it really was (and at most ~1.1 km): with a 300 m
+ * minimum a point near a corner could land right next to itself.
  */
-export function fuzzByCell(
+export const POST_FUZZ: PostFuzzOptions = { cellM: 500, minM: 550, maxM: 750 };
+
+/**
+ * Deterministic fuzz for post locations. The input is reduced to the centre of its `cellM`
+ * cell and moved by a bearing and distance (minM..maxM) taken from
+ * `HMAC-SHA256(secret, authorId + cell)`. There is no second snap; the result is only rounded
+ * to 5 decimals (~1 m). Every post of one author from one cell stores exactly the same point,
+ * so averaging them gives nothing; GPS jitter that crosses into a neighbouring cell gives that
+ * cell's centre plus its own offset, which reveals no more than the cell. Each cell has its own
+ * offset (knowing one real place of the author does not reveal the others), and different
+ * authors or secrets get different offsets. `secret` is GEO_FUZZ_SECRET.
+ */
+export function fuzzPostLocation(
   point: LatLng,
-  seed: string,
-  opts: DeterministicFuzzOptions = { minM: 150, maxM: 250, gridM: 100 },
+  authorId: string,
+  secret: string,
+  opts: PostFuzzOptions = POST_FUZZ,
 ): LatLng {
-  const cell = snapToGrid(point, opts.gridM);
-  const cellKey = `${cell.lat.toFixed(6)},${cell.lng.toFixed(6)}`;
-  return fuzzDeterministic(cell, `${seed}:${cellKey}`, opts);
+  const centre = snapToGrid(point, opts.cellM);
+  const cellKey = `${centre.lat.toFixed(6)},${centre.lng.toFixed(6)}`;
+  const digest = createHmac('sha256', secret)
+    .update(`post:${authorId}:${cellKey}`)
+    .digest();
+  const bearing = (digest.readUInt32BE(0) / 2 ** 32) * 2 * Math.PI;
+  const distance =
+    opts.minM + (digest.readUInt32BE(4) / 2 ** 32) * (opts.maxM - opts.minM);
+  const out = offset(centre, distance, bearing);
+  return { lat: round5(out.lat), lng: round5(out.lng) };
 }
 
 /** Great-circle distance in metres (haversine). */
@@ -119,6 +147,10 @@ export function metresToKm1(metres: number): number {
  */
 export function metresToWholeKm(metres: number): number {
   return Math.max(1, Math.round(metres / 1000));
+}
+
+function round5(v: number): number {
+  return Math.round(v * 1e5) / 1e5;
 }
 
 function clamp(v: number, min: number, max: number): number {

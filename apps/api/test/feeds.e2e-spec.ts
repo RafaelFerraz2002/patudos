@@ -280,9 +280,9 @@ describe('feeds (e2e)', () => {
       );
       const item = fromNearLisboa.items.find((i) => i.id === lisboaId)!;
       expect(item).toBeDefined();
-      // 0.02° of latitude ≈ 2.2 km, ± the ~0.4 km fuzz, rounded to whole km.
+      // 0.02° of latitude ≈ 2.2 km, ± the post fuzz (≤ ~1.1 km), rounded to whole km.
       expect(Number.isInteger(item.distanceKm)).toBe(true);
-      expect(item.distanceKm!).toBeGreaterThanOrEqual(2);
+      expect(item.distanceKm!).toBeGreaterThanOrEqual(1);
       expect(item.distanceKm!).toBeLessThanOrEqual(3);
     });
 
@@ -304,19 +304,22 @@ describe('feeds (e2e)', () => {
 
     it('stores the same fuzzed point for every post of one author from the same place', async () => {
       const home = await actor('Home');
-      const other = await actor('Neighbour');
       const ids: string[] = [];
       for (let i = 0; i < 10; i++) {
         ids.push(
           (await post(home, { caption: `home ${i}`, location: PORTO })).id,
         );
       }
-      const otherId = (await post(other, { location: PORTO })).id;
+      const otherIds: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const other = await actor(`Neighbour ${i}`);
+        otherIds.push((await post(other, { location: PORTO })).id);
+      }
       const { PrismaService } = await import('../src/prisma/prisma.service.js');
       const rows = await app.get(PrismaService).$queryRaw<
         { id: string; lat: number; lng: number }[]
       >`SELECT id::text, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
-        FROM "Post" WHERE id::text = ANY(${[...ids, otherId]}::text[])`;
+        FROM "Post" WHERE id::text = ANY(${[...ids, ...otherIds]}::text[])`;
       const byId = new Map(rows.map((r) => [r.id, `${r.lat},${r.lng}`]));
       const homePoints = new Set(ids.map((id) => byId.get(id)));
       expect(homePoints.size).toBe(1);
@@ -324,10 +327,14 @@ describe('feeds (e2e)', () => {
       expect(stored).not.toBe(`${PORTO.lat},${PORTO.lng}`);
       const [lat, lng] = stored!.split(',').map(Number);
       const d = haversineM(PORTO, { lat: lat!, lng: lng! });
-      expect(d).toBeGreaterThanOrEqual(50);
-      expect(d).toBeLessThanOrEqual(400);
-      // Another author posting from the same spot gets their own offset.
-      expect(byId.get(otherId)).not.toBe(stored);
+      // 500 m cell centre + 550–750 m, no second snap: ≥ ~195 m and ≤ ~1.1 km from the real point.
+      expect(d).toBeGreaterThanOrEqual(150);
+      expect(d).toBeLessThanOrEqual(1110);
+      // Five other authors posting from the same spot get their own offsets (HMAC of author +
+      // cell, continuous bearing and distance): a collision is astronomically unlikely, but
+      // allow one so the test never flakes.
+      const others = new Set(otherIds.map((id) => byId.get(id)));
+      expect(others.size).toBeGreaterThanOrEqual(4);
     });
 
     it('hides posts of blocked users', async () => {

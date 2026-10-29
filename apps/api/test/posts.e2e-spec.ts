@@ -108,12 +108,12 @@ describe('posts, likes & comments (e2e)', () => {
       expect(post.distanceKm).toBeUndefined();
       expect(await postsCount(a.animal.id)).toBe(1);
 
-      // The stored point is fuzzed by 100–300 m; the exact location is never kept.
+      // The stored point is fuzzed (500 m cell + 550–750 m, ≥ ~195 m away); the exact one is never kept.
       const [row] = await prisma.$queryRaw<{ d: number }[]>`
         SELECT ST_Distance(location, ST_SetSRID(ST_MakePoint(-8.6291, 41.1579), 4326)::geography) AS d
         FROM "Post" WHERE id = ${post.id}::uuid`;
-      expect(row!.d).toBeGreaterThanOrEqual(95);
-      expect(row!.d).toBeLessThanOrEqual(305);
+      expect(row!.d).toBeGreaterThanOrEqual(150);
+      expect(row!.d).toBeLessThanOrEqual(1110);
     });
 
     it('validates the body (422 VALIDATION_ERROR)', async () => {

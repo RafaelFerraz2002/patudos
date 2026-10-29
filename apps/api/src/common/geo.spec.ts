@@ -1,12 +1,14 @@
 import {
   FUZZ_MAX_M,
   FUZZ_MIN_M,
-  fuzzByCell,
   fuzzDeterministic,
   fuzzLatLng,
+  fuzzPostLocation,
   haversineM,
   metresToKm1,
   metresToWholeKm,
+  POST_FUZZ,
+  snapToGrid,
 } from './geo.js';
 
 /** mulberry32: small seeded PRNG in [0, 1). */
@@ -146,49 +148,138 @@ describe('metresToWholeKm', () => {
   });
 });
 
-describe('fuzzByCell', () => {
-  const latStep = 100 / 111_320;
+describe('fuzzPostLocation', () => {
+  const SECRET = 'test-geo-fuzz-secret';
+  const AUTHORS = Array.from({ length: 20 }, (_, i) => `author-${i}`);
+  const metre = 1 / 111_320;
+  const cellOf = (p: { lat: number; lng: number }) => {
+    const c = snapToGrid(p, POST_FUZZ.cellM);
+    return `${c.lat},${c.lng}`;
+  };
 
-  it('gives every point of the same 100 m cell the same output for one seed', () => {
-    // Points a few metres apart (GPS jitter at home) that fall in the same grid cell.
-    const base = {
-      lat: Math.round(PORTO.lat / latStep) * latStep,
-      lng: PORTO.lng,
-    };
+  it('gives every point of the same 500 m cell the same output for one author', () => {
+    const centre = snapToGrid(PORTO, POST_FUZZ.cellM);
+    const rng = seeded(3);
     const outs = new Set<string>();
-    for (let i = 0; i < 10; i++) {
-      const out = fuzzByCell(
-        { lat: base.lat + (i - 5) * 0.000_02, lng: base.lng },
-        'author-1',
-      );
+    for (let i = 0; i < 50; i++) {
+      // GPS jitter of up to ±100 m around a point well inside the cell.
+      const p = {
+        lat: centre.lat + (rng() - 0.5) * 200 * metre,
+        lng: centre.lng + (rng() - 0.5) * 200 * metre,
+      };
+      expect(cellOf(p)).toBe(cellOf(centre));
+      const out = fuzzPostLocation(p, 'author-1', SECRET);
       outs.add(`${out.lat},${out.lng}`);
     }
     expect(outs.size).toBe(1);
   });
 
-  it('moves the point 100–400 m away (cell snap + 150–250 m offset + output snap)', () => {
-    for (let i = 0; i < 300; i++) {
-      const d = haversineM(PORTO, fuzzByCell(PORTO, `author-${i}`));
-      expect(d).toBeGreaterThanOrEqual(50);
-      expect(d).toBeLessThanOrEqual(400);
+  it('never lands closer than 150 m (nor further than ~1.1 km), wherever the point is in its cell', () => {
+    const rng = seeded(7);
+    let min = Infinity;
+    for (let i = 0; i < 5000; i++) {
+      const p = {
+        lat: PORTO.lat + (rng() - 0.5) * 0.2,
+        lng: PORTO.lng + (rng() - 0.5) * 0.2,
+      };
+      const d = haversineM(
+        p,
+        fuzzPostLocation(p, AUTHORS[i % AUTHORS.length]!, SECRET),
+      );
+      min = Math.min(min, d);
+      expect(d).toBeLessThanOrEqual(1110);
     }
+    expect(min).toBeGreaterThanOrEqual(150);
+  });
+
+  it('still keeps 150 m from a point at the very corner of its cell, for every bearing', () => {
+    const centre = snapToGrid(LISBOA, POST_FUZZ.cellM);
+    const half = POST_FUZZ.cellM / 2 - 0.5;
+    const lngMetre = metre / Math.cos((centre.lat * Math.PI) / 180);
+    for (const [sy, sx] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
+      const corner = {
+        lat: centre.lat + sy * half * metre,
+        lng: centre.lng + sx * half * lngMetre,
+      };
+      expect(cellOf(corner)).toBe(cellOf(centre));
+      for (let i = 0; i < 200; i++) {
+        const d = haversineM(
+          corner,
+          fuzzPostLocation(corner, `corner-${i}`, SECRET),
+        );
+        expect(d).toBeGreaterThanOrEqual(150);
+      }
+    }
+  });
+
+  it('measures the offset from the cell centre, with no second snap (5 decimals)', () => {
+    for (const author of AUTHORS) {
+      const out = fuzzPostLocation(PORTO, author, SECRET);
+      const d = haversineM(snapToGrid(PORTO, POST_FUZZ.cellM), out);
+      expect(d).toBeGreaterThanOrEqual(POST_FUZZ.minM - 2);
+      expect(d).toBeLessThanOrEqual(POST_FUZZ.maxM + 2);
+      expect(Math.round(out.lat * 1e5) / 1e5).toBe(out.lat);
+      expect(Math.round(out.lng * 1e5) / 1e5).toBe(out.lng);
+    }
+  });
+
+  it('gives different authors different points (fixed set of 20 authors)', () => {
+    const outs = new Set(
+      AUTHORS.map((a) => {
+        const out = fuzzPostLocation(PORTO, a, SECRET);
+        return `${out.lat},${out.lng}`;
+      }),
+    );
+    expect(outs.size).toBe(AUTHORS.length);
+  });
+
+  it('depends on the secret', () => {
+    expect(fuzzPostLocation(PORTO, 'author-1', SECRET)).not.toEqual(
+      fuzzPostLocation(PORTO, 'author-1', 'another-secret-value'),
+    );
   });
 
   it('uses a different offset per cell, so one known place does not reveal the others', () => {
     // Same author, two cells ~5 km apart: the offset vectors differ.
-    const a = fuzzByCell(PORTO, 'author-1');
     const far = { lat: PORTO.lat + 0.045, lng: PORTO.lng };
-    const b = fuzzByCell(far, 'author-1');
-    const dA = { lat: a.lat - PORTO.lat, lng: a.lng - PORTO.lng };
-    const dB = { lat: b.lat - far.lat, lng: b.lng - far.lng };
+    const a = fuzzPostLocation(PORTO, 'author-1', SECRET);
+    const b = fuzzPostLocation(far, 'author-1', SECRET);
+    const cA = snapToGrid(PORTO, POST_FUZZ.cellM);
+    const cB = snapToGrid(far, POST_FUZZ.cellM);
+    const dA = { lat: a.lat - cA.lat, lng: a.lng - cA.lng };
+    const dB = { lat: b.lat - cB.lat, lng: b.lng - cB.lng };
     expect(
       Math.abs(dA.lat - dB.lat) + Math.abs(dA.lng - dB.lng),
     ).toBeGreaterThan(0.0005);
   });
 
-  it('depends on the seed (author + secret)', () => {
-    expect(fuzzByCell(PORTO, 'author-1')).not.toEqual(
-      fuzzByCell(PORTO, 'author-2'),
-    );
+  it('jitter across a cell border gives at most one point per cell, never the real one', () => {
+    // Home right next to a cell corner: GPS fixes spread over up to four cells.
+    const centre = snapToGrid(PORTO, POST_FUZZ.cellM);
+    const lngMetre = metre / Math.cos((centre.lat * Math.PI) / 180);
+    const home = {
+      lat: centre.lat + 240 * metre,
+      lng: centre.lng + 240 * lngMetre,
+    };
+    const rng = seeded(11);
+    const outs = new Map<string, string>();
+    for (let i = 0; i < 100; i++) {
+      const p = {
+        lat: home.lat + (rng() - 0.5) * 120 * metre,
+        lng: home.lng + (rng() - 0.5) * 120 * lngMetre,
+      };
+      const out = fuzzPostLocation(p, 'author-1', SECRET);
+      const key = `${out.lat},${out.lng}`;
+      const cell = cellOf(p);
+      expect(outs.get(cell) ?? key).toBe(key);
+      outs.set(cell, key);
+      expect(haversineM(p, out)).toBeGreaterThanOrEqual(150);
+    }
+    expect(outs.size).toBeLessThanOrEqual(4);
   });
 });
