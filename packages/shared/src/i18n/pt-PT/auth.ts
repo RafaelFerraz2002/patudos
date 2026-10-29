@@ -79,6 +79,15 @@ export const auth = {
     localePt: 'Português',
     localeEn: 'English',
   },
+  pendingOutbox: {
+    title_one: 'Tens {{count}} envio por fazer',
+    title_other: 'Tens {{count}} envios por fazer',
+    body: 'Foram guardados no telemóvel sem rede e ainda ninguém os recebeu. Se saíres agora, perdem-se, com as fotografias.',
+    sendFirst: 'Enviar primeiro',
+    discard: 'Sair e apagar',
+    stillPending:
+      'Ainda não foi possível enviar (sem rede?). Os envios continuam guardados; tenta outra vez quando tiveres ligação.',
+  },
   deleteAccount: {
     title: 'Apagar conta',
     warningTitle: 'Esta ação é permanente',

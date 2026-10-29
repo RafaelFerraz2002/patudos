@@ -81,6 +81,15 @@ export const auth: DeepStringify<typeof ptAuth> = {
     localePt: 'Português',
     localeEn: 'English',
   },
+  pendingOutbox: {
+    title_one: 'You have {{count}} item waiting to be sent',
+    title_other: 'You have {{count}} items waiting to be sent',
+    body: 'They were saved on this phone without a connection and nobody has received them yet. If you leave now they are lost, photos included.',
+    sendFirst: 'Send first',
+    discard: 'Leave and delete',
+    stillPending:
+      'Could not send yet (no connection?). They are still saved; try again when you are online.',
+  },
   deleteAccount: {
     title: 'Delete account',
     warningTitle: 'This action is permanent',
