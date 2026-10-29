@@ -227,16 +227,6 @@ export class AlertsService {
     return this.toDto(row, viewerId);
   }
 
-  /** Same visibility rule as `get`, by public slug (web page `/a/:slug`). */
-  async getBySlug(slug: string, viewerId: string | null): Promise<AlertDto> {
-    const row = await this.prisma.lostAlert.findFirst({
-      where: { publicSlug: slug, ...(await this.detailVisibleFor(viewerId)) },
-      include: this.include,
-    });
-    if (!row) throw alertNotFound();
-    return this.toDto(row, viewerId);
-  }
-
   /**
    * The public web page `/a/:slug` (always anonymous): ACTIVE alerts and FOUND ones (the
    * happy ending stays shareable, without the exact point or the reward). CANCELLED and unknown
