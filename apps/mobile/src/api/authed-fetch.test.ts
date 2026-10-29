@@ -65,16 +65,18 @@ describe('authedFetch', () => {
     expect(useSession.getState().tokens).toEqual(fresh);
   });
 
-  it('signs out when the refresh token is rejected', async () => {
+  it.each([
+    [401, 'INVALID_REFRESH_TOKEN'],
+    [403, 'ACCOUNT_SUSPENDED'],
+  ])('signs out when the refresh answers %i %s', async (status, code) => {
     fetchMock
       .mockResolvedValueOnce(
         json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
       )
-      .mockResolvedValueOnce(
-        json(401, { statusCode: 401, code: 'INVALID_REFRESH_TOKEN', message: 'nope' }),
-      );
+      .mockResolvedValueOnce(json(status, { statusCode: status, code, message: 'nope' }));
     await expect(authedFetch('/v1/me')).rejects.toBeInstanceOf(ApiClientError);
     expect(useSession.getState().status).toBe('signedOut');
+    expect(useSession.getState().tokens).toBeNull();
   });
 
   it('keeps the session when the refresh fails because of the network', async () => {
@@ -85,23 +87,45 @@ describe('authedFetch', () => {
       .mockRejectedValueOnce(new TypeError('Network request failed'));
     await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
     expect(useSession.getState().status).toBe('signedIn');
+    expect(useSession.getState().tokens).toEqual(tokens);
   });
 
-  it.each([429, 408])(
-    'keeps the session when the refresh answers %i (transient)',
-    async (status) => {
-      fetchMock
-        .mockResolvedValueOnce(
-          json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
-        )
-        .mockResolvedValueOnce(
-          json(status, { statusCode: status, code: 'RATE_LIMITED', message: 'slow down' }),
-        );
-      await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
-      expect(useSession.getState().status).toBe('signedIn');
-      expect(useSession.getState().tokens).toEqual(tokens);
-    },
-  );
+  it.each([
+    [429, 'RATE_LIMITED'],
+    [408, 'HTTP_408'],
+    [400, 'BAD_REQUEST'],
+    [404, 'NOT_FOUND'],
+    [422, 'VALIDATION_ERROR'],
+    [500, 'INTERNAL_ERROR'],
+    [502, 'HTTP_502'],
+    [503, 'HTTP_503'],
+  ])('keeps the session when the refresh answers %i %s', async (status, code) => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockResolvedValueOnce(json(status, { statusCode: status, code, message: 'later' }));
+    await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
+    expect(useSession.getState().status).toBe('signedIn');
+    expect(useSession.getState().tokens).toEqual(tokens);
+  });
+
+  it('retries the refresh on the next 401 after a transient failure', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockResolvedValueOnce(json(503, { statusCode: 503, code: 'HTTP_503', message: 'down' }))
+      .mockResolvedValueOnce(
+        json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
+      )
+      .mockResolvedValueOnce(json(200, { user: {}, tokens: fresh }))
+      .mockResolvedValueOnce(json(200, { id: 'me' }));
+    await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
+    await expect(authedFetch<{ id: string }>('/v1/me')).resolves.toEqual({ id: 'me' });
+    expect(fetchMock.mock.calls[3]?.[0]).toContain('/v1/auth/refresh');
+    expect(useSession.getState().tokens).toEqual(fresh);
+  });
 
   it('throws UNAUTHORIZED without a network call when signed out', async () => {
     useSession.setState({ status: 'signedOut', tokens: null });

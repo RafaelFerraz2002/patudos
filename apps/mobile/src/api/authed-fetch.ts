@@ -5,7 +5,11 @@ import { ApiClientError, apiFetch, type ApiRequestOptions } from './client';
 
 const refreshResponseSchema = z.object({ tokens: authTokensSchema });
 
-const TRANSIENT_STATUSES = new Set([408, 429]);
+/**
+ * The only answers that mean the refresh token itself is dead: 401 (`INVALID_REFRESH_TOKEN`,
+ * revoked family) and 403 (`ACCOUNT_SUSPENDED`). Everything else is treated as transient.
+ */
+const SESSION_DEAD_STATUSES = new Set([401, 403]);
 
 let refreshing: Promise<AuthTokens | null> | null = null;
 
@@ -24,14 +28,10 @@ export async function refreshTokens(): Promise<AuthTokens | null> {
       await useSession.getState().setTokens(res.tokens);
       return res.tokens;
     } catch (err) {
-      // Network blips, timeouts (408) and rate limits (429, e.g. many users behind one CGNAT
-      // IP) keep the session; any other rejection of the refresh means the session is dead.
-      if (
-        err instanceof ApiClientError &&
-        err.statusCode >= 400 &&
-        err.statusCode < 500 &&
-        !TRANSIENT_STATUSES.has(err.statusCode)
-      ) {
+      // Only 401/403 end the session. Network blips, timeouts (408), rate limits (429, e.g.
+      // many users behind one CGNAT IP), 5xx and unexpected 4xx keep it: the next 401 retries
+      // the refresh, and the API reissues tokens for a retried refresh (PLAN.md decision 42).
+      if (err instanceof ApiClientError && SESSION_DEAD_STATUSES.has(err.statusCode)) {
         await useSession.getState().signOut();
       }
       return null;
