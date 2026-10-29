@@ -151,6 +151,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
   sightings: {
     form: {
       title: 'I saw this pet',
+      titleHaveIt: "It's with me",
       seenAt: 'When you saw it',
       where: 'Where you saw it',
       note: 'Note',
@@ -159,13 +160,18 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       submit: 'Send sighting',
       submitting: 'Sending sighting…',
       queued: 'Offline: the sighting is saved and will be sent as soon as you are back online.',
+      queuedHaveIt:
+        'Offline: your message is saved and will be sent to the owner as soon as you are back online.',
       anonymous: 'Without an account, the sighting is anonymous.',
       signIn: 'Sign in to send a sighting.',
       kind: 'What happened?',
       kindSeen: 'I saw it',
       kindHaveIt: 'I have it',
       haveItHint:
-        'Only the owner sees this report and your phone, and they are notified right away. They can also message you in the app.',
+        'Only the owner sees this report and your phone; we notify them right away. They can also message you in the app.',
+      haveItSent: 'We sent your message to the owner. Only they see your phone number.',
+      contactOwner: 'Talk to the owner',
+      backToAlert: 'Back to the alert',
       seenAtHaveIt: 'When you found it',
       whereHaveIt: 'Where it is now',
       notePlaceholderHaveIt: "E.g. It's with me at home, near the market. Call me.",

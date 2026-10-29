@@ -150,6 +150,7 @@ const alerts = {
 const sightings = {
   form: {
     title: 'Vi este animal',
+    titleHaveIt: 'Está comigo',
     seenAt: 'Quando o viste',
     where: 'Onde o viste',
     note: 'Nota',
@@ -158,13 +159,17 @@ const sightings = {
     submit: 'Enviar avistamento',
     submitting: 'A enviar avistamento…',
     queued: 'Sem rede: o avistamento fica guardado e é enviado assim que houver ligação.',
+    queuedHaveIt: 'Sem rede: o aviso fica guardado e é enviado ao dono assim que houver ligação.',
     anonymous: 'Sem conta, o avistamento é anónimo.',
     signIn: 'Inicia sessão para enviar um avistamento.',
     kind: 'O que aconteceu?',
     kindSeen: 'Vi-o',
     kindHaveIt: 'Está comigo',
     haveItHint:
-      'Só o dono vê este aviso e o teu telefone, e recebe logo uma notificação. Também te pode escrever pela app.',
+      'Só o dono vê este aviso e o teu telefone; enviamos-lhe já uma notificação. Também te pode escrever pela app.',
+    haveItSent: 'Enviámos o teu aviso ao dono. Só ele vê o teu telefone.',
+    contactOwner: 'Falar com o dono',
+    backToAlert: 'Voltar ao alerta',
     seenAtHaveIt: 'Quando o encontraste',
     whereHaveIt: 'Onde está agora',
     notePlaceholderHaveIt: 'Ex.: Está comigo em casa, perto do mercado. Liga-me.',

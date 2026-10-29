@@ -4,10 +4,12 @@ import {
   SIGHTING_NOTE_MAX,
   type SightingKind,
 } from '@patudos/shared';
-import { useRouter } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
+import { chatApi } from '@/api/chat';
 import { Button } from '@/components/ui/Button';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
@@ -17,7 +19,9 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TextArea } from '@/components/ui/TextArea';
 import { TextField } from '@/components/ui/TextField';
 import { usePhotoUploads } from '@/features/animals/use-photo-uploads';
+import { getErrorCode } from '@/features/auth/error-message';
 import { LocationCard } from '@/features/feed/LocationCard';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { radius, spacing, useTheme } from '@/theme';
 import { describeSightingError } from './api-errors';
 import { DateTimeField } from './DateTimeField';
@@ -44,7 +48,9 @@ const KINDS: readonly SightingKind[] = ['SEEN', 'HAVE_IT'];
 
 /**
  * "Vi este animal": where, when, a note and one optional photo — or, with "Está comigo", a
- * private HAVE_IT for the owner with an optional phone. Queued when offline.
+ * private HAVE_IT for the owner with an optional phone. Queued when offline. A HAVE_IT is
+ * private (the finder never sees it in the list), so a sent one ends on a confirmation with
+ * "Falar com o dono" instead of going back silently.
  */
 export function SightingForm({ alertId, near, lastSeenAt }: Props) {
   const { t } = useTranslation();
@@ -62,6 +68,12 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
   const [errors, setErrors] = useState<SightingFieldErrors>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
+  const [haveItSent, setHaveItSent] = useState(false);
+  const contact = useMutation({
+    mutationFn: () => chatApi.start({ contextType: 'ALERT', contextId: alertId }),
+    onSuccess: (conversation) =>
+      router.replace({ pathname: '/chat/[id]', params: { id: conversation.id } }),
+  });
   const minimumDate = lastSeenAt
     ? new Date(Date.parse(lastSeenAt) - SIGHTING_BEFORE_LOSS_TOLERANCE_MS)
     : undefined;
@@ -96,7 +108,11 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
       {
         onSuccess: (outcome) => {
           if (outcome.queued) setQueued(true);
-          else router.back();
+          else if (haveIt) {
+            setHaveItSent(true);
+            // The owner may answer in the app: the moment a finder wants push.
+            void askForPushAt('haveIt');
+          } else router.back();
         },
         onError: (err) => {
           const described = describeSightingError(err, t);
@@ -109,9 +125,44 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
 
   const submitting = add.isPending;
   const locked = submitting || queued;
+  const title = (
+    <Stack.Screen
+      options={{ title: haveIt ? t('sightings.form.titleHaveIt') : t('sightings.form.title') }}
+    />
+  );
+
+  if (haveItSent) {
+    return (
+      <FormScreen>
+        {title}
+        <Notice kind="success" text={t('sightings.form.haveItSent')} />
+        {contact.isError ? (
+          <Notice
+            kind="error"
+            text={t(`errors.${getErrorCode(contact.error) ?? 'INTERNAL_ERROR'}`, {
+              defaultValue: t('errors.INTERNAL_ERROR'),
+            })}
+          />
+        ) : null}
+        <Button
+          testID="sighting-contact-owner"
+          label={t('sightings.form.contactOwner')}
+          onPress={() => contact.mutate()}
+          loading={contact.isPending}
+        />
+        <Button
+          testID="sighting-back"
+          label={t('sightings.form.backToAlert')}
+          variant="secondary"
+          onPress={() => router.back()}
+        />
+      </FormScreen>
+    );
+  }
 
   return (
     <FormScreen>
+      {title}
       <Section title={t('sightings.form.kind')}>
         <SegmentedControl
           segments={KINDS.map((key) => ({
@@ -127,6 +178,7 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
           }}
           accessibilityLabel={t('sightings.form.kind')}
           testID="sighting-kind"
+          disabled={locked}
         />
         {haveIt ? (
           <Text style={[styles.cardBody, { color: colors.muted }]}>
@@ -263,7 +315,10 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
 
       {queued ? (
         <>
-          <Notice kind="info" text={t('sightings.form.queued')} />
+          <Notice
+            kind="info"
+            text={haveIt ? t('sightings.form.queuedHaveIt') : t('sightings.form.queued')}
+          />
           <Button label={t('common.back')} onPress={() => router.back()} />
         </>
       ) : (
