@@ -7,17 +7,16 @@ import { useSentScans } from '@/features/qr/sent-scans-store';
 import { clearOutbox } from '@/offline/outbox-actions';
 
 /**
- * Ends the session: drops the queued offline creations (and their local photos), signs out
- * (the logout also removes this device's push token from the account) and clears every
- * cached server response and the remembered collar finds.
+ * Ends the session: drops the queued offline creations (and their local photos) and the
+ * remembered collar finds, then signs out (the logout also removes this device's push token
+ * from the account). The query cache is cleared by `clearCacheOnSignOut` (installed in
+ * `app/_layout.tsx`) on every sign-out, forced ones included.
  */
 export function useEndSession() {
-  const queryClient = useQueryClient();
   return async () => {
     clearOutbox();
     useSentScans.getState().clear();
     await useSession.getState().signOut();
-    queryClient.removeQueries();
   };
 }
 

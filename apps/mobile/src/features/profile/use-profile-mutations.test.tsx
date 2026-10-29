@@ -6,6 +6,7 @@ import { meApi } from '@/api/auth';
 import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
 import { apiFetch, ApiClientError } from '@/api/client';
+import { clearCacheOnSignOut } from '@/api/session-cache';
 import { setRegisteredPushToken } from '@/notifications/push-token';
 import { dropPhotos } from '@/offline/outbox-photos';
 import { useOutbox } from '@/offline/outbox-store';
@@ -79,7 +80,9 @@ describe('useUpdateMe', () => {
 describe('useDeleteAccount', () => {
   it('signs out and drops cached queries after deleting', async () => {
     api.delete.mockResolvedValue(undefined);
-    const removeQueries = jest.spyOn(queryClient, 'removeQueries');
+    const uninstall = clearCacheOnSignOut(queryClient);
+    queryClient.setQueryDefaults(['animals'], { gcTime: Infinity });
+    queryClient.setQueryData(['animals', 'mine'], [{ id: 'a' }]);
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
     await act(async () => {
@@ -89,7 +92,8 @@ describe('useDeleteAccount', () => {
 
     expect(api.delete).toHaveBeenCalledWith('secret123');
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
-    expect(removeQueries).toHaveBeenCalled();
+    expect(queryClient.getQueryData(['animals', 'mine'])).toBeUndefined();
+    uninstall();
   });
 
   it('drops the offline outbox and its photos and logs out with the push token when the session ends', async () => {
