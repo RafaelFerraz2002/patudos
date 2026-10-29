@@ -42,6 +42,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     qrTag: 'Want to know as soon as someone scans the tag?',
     chatMessage: 'Want to know when they reply?',
     foundReport: 'Want to know when the owner turns up?',
+    haveIt: 'Want to know when the owner replies?',
     notNow: 'Not now',
   },
 };

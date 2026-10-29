@@ -214,7 +214,15 @@ export const qr: DeepStringify<typeof ptQr> = {
     phone: 'Your phone number (optional)',
     location: 'Where the pet is (optional)',
     submit: 'Tell the owner',
-    thanks: "Thank you! {{name}}'s owner has been notified.",
+    thanks: "Thank you! We sent your message to {{name}}'s owner.",
+    phoneRequired: 'Your phone number',
+    phoneHint:
+      'Only the owner sees your number. Without a phone, say in the message (at least 10 characters) how they can find you.',
+    sentBefore:
+      'You already sent a message about {{name}} on {{when}}. If you found it again, send another one.',
+    sentBeforeNoDate:
+      'You already sent a message about {{name}}. If you found it again, send another one.',
+    sendAnother: 'Send another message',
     openInApp: 'Open in the app',
     activeAlertBanner: '{{name}} has been reported missing',
     addLocation: 'Say where it is',

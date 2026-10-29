@@ -7,6 +7,7 @@ import { chatApi } from '@/api/chat';
 import { apiFetch } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { QrFoundForm } from './QrFoundForm';
 import { useSentScans } from './sent-scans-store';
 
@@ -22,6 +23,7 @@ jest.mock('@/api/client', () => ({
   ApiClientError: class extends Error {},
 }));
 jest.mock('@/api/chat', () => ({ chatApi: { start: jest.fn() } }));
+jest.mock('@/notifications/push-prompt', () => ({ askForPushAt: jest.fn(async () => {}) }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),
@@ -92,7 +94,9 @@ describe('QrFoundForm', () => {
       schema: expect.anything(),
     });
     expect(apiFetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText('Obrigado! O dono de Bolinhas já foi avisado.')).toBeTruthy();
+    expect(screen.getByText('Obrigado! Enviámos o teu aviso ao dono de Bolinhas.')).toBeTruthy();
+    // Signed in, the owner can answer in the app: the moment to ask for push.
+    expect(askForPushAt).toHaveBeenCalledWith('haveIt');
 
     await act(async () => {
       fireEvent.press(screen.getByTestId('qr-contact-owner'));
@@ -107,12 +111,17 @@ describe('QrFoundForm', () => {
     });
   });
 
-  it('signed in: reopening the page shows "Falar com o dono" on the find already sent', async () => {
+  it('signed in: reopening the page keeps the form, with the earlier find and "Falar com o dono" above it', async () => {
     signIn();
     const first = await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
     await sendFind('Está comigo');
     expect(useSentScans.getState().items).toEqual([
-      { token: 'tk1', userId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', scanId: SCAN_ID },
+      {
+        token: 'tk1',
+        userId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+        scanId: SCAN_ID,
+        sentAt: expect.any(String),
+      },
     ]);
     await first.unmount();
 
@@ -120,22 +129,47 @@ describe('QrFoundForm', () => {
       ReturnType<typeof chatApi.start>
     >);
     const again = await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
-    expect(screen.queryByTestId('qr-found-submit')).toBeNull();
+    // Never claims the owner already knows: months later the animal may be lost again.
+    expect(screen.queryByText(/já foi avisado/)).toBeNull();
+    expect(screen.getByText(/Já enviaste um aviso sobre Bolinhas a /)).toBeTruthy();
+    expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId('qr-contact-owner'));
     });
     expect(startChat).toHaveBeenCalledWith({ contextType: 'QR_SCAN', contextId: SCAN_ID });
+
+    // A new find is sent as a new scan and becomes the remembered one.
+    const NEW_SCAN = '6e7f8091-ab1c-4d2e-9f3a-5b6c7d8e9f0a';
+    authedFetchMock.mockResolvedValue({ id: NEW_SCAN });
+    await sendFind('Voltou a fugir, está comigo');
+    expect(authedFetchMock).toHaveBeenCalledTimes(2);
+    expect(useSentScans.getState().items).toEqual([
+      expect.objectContaining({ token: 'tk1', scanId: NEW_SCAN }),
+    ]);
     await again.unmount();
 
-    // Another collar, or another account on the same phone: the empty form.
+    // Another collar, or another account on the same phone: no earlier find.
     const other = await render(<QrFoundForm token="tk2" animalName="Mia" />, { wrapper });
-    expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
+    expect(screen.queryByTestId('qr-contact-owner')).toBeNull();
     await other.unmount();
     useSession.setState({
       user: { id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d' } as PrivateUser,
     });
     await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    expect(screen.queryByTestId('qr-contact-owner')).toBeNull();
     expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
+  });
+
+  it('after sending, "Enviar outro aviso" shows the form again', async () => {
+    signIn();
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    await sendFind('Está comigo');
+    expect(screen.queryByTestId('qr-found-submit')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('qr-send-another'));
+    });
+    expect(screen.getByTestId('qr-found-submit')).toBeTruthy();
+    expect(screen.getByTestId('qr-found-message').props.value).toBe('');
   });
 
   it('anonymous: invites to sign in before sending and comes back to the QR page', async () => {
@@ -167,7 +201,8 @@ describe('QrFoundForm', () => {
       schema: expect.anything(),
     });
     expect(authedFetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText('Obrigado! O dono de Bolinhas já foi avisado.')).toBeTruthy();
+    expect(screen.getByText('Obrigado! Enviámos o teu aviso ao dono de Bolinhas.')).toBeTruthy();
+    expect(askForPushAt).not.toHaveBeenCalled();
     // No dead-end sign-in prompt after the fact, and no hint since a phone was left.
     expect(screen.queryByTestId('qr-found-sign-in')).toBeNull();
     expect(screen.queryByText(/Da próxima vez/)).toBeNull();
@@ -181,7 +216,7 @@ describe('QrFoundForm', () => {
 
     await sendFind('Está comigo');
 
-    expect(screen.getByText('Obrigado! O dono de Bolinhas já foi avisado.')).toBeTruthy();
+    expect(screen.getByText('Obrigado! Enviámos o teu aviso ao dono de Bolinhas.')).toBeTruthy();
     expect(screen.getByText(/Da próxima vez, deixa o teu número/)).toBeTruthy();
     expect(screen.queryByTestId('qr-found-sign-in')).toBeNull();
   });
@@ -189,11 +224,24 @@ describe('QrFoundForm', () => {
   it('anonymous: needs a phone or a message of 10+ characters before sending', async () => {
     useSession.setState({ status: 'signedOut', tokens: null, user: null });
     await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    // Not "(opcional)" signed out, with the same hint as the web.
+    expect(screen.getByText('O teu telefone')).toBeTruthy();
+    expect(screen.queryByText('O teu telefone (opcional)')).toBeNull();
+    expect(screen.getByText(/Sem telefone, escreve na mensagem/)).toBeTruthy();
 
     await sendFind('Achei-o');
 
     expect(apiFetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText(/Deixa o teu telefone ou uma mensagem com pelo menos 10/)).toBeTruthy();
+    // On the phone field itself (no bottom notice).
+    expect(screen.getByTestId('qr-found-phone').props.accessibilityHint).toMatch(
+      /Deixa o teu telefone ou uma mensagem com pelo menos 10/,
+    );
+  });
+
+  it('signed in: the phone stays optional', async () => {
+    signIn();
+    await render(<QrFoundForm token="tk1" animalName="Bolinhas" />, { wrapper });
+    expect(screen.getByText('O teu telefone (opcional)')).toBeTruthy();
   });
 
   it('rejects an invalid phone before sending', async () => {

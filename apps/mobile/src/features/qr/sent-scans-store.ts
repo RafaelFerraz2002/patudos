@@ -10,6 +10,8 @@ export interface SentScan {
   /** Who sent it: another account on the same phone never sees it. */
   userId: string;
   scanId: string;
+  /** ISO time of the send; missing on entries remembered before it was stored. */
+  sentAt?: string;
 }
 
 interface SentScansState {
@@ -20,8 +22,8 @@ interface SentScansState {
 
 /**
  * The last signed-in "Encontrei este animal" sent per collar token, so reopening `/q/<token>`
- * shows "Falar com o dono" on that find instead of an empty form (a second send would create
- * another QrScan). A preference, not server state: persisted in AsyncStorage.
+ * shows "Falar com o dono" on that find above the form (which stays available: the animal may
+ * be lost again months later). A preference, not server state: persisted in AsyncStorage.
  */
 export const useSentScans = create<SentScansState>()(
   persist(
@@ -44,10 +46,9 @@ export const useSentScans = create<SentScansState>()(
   ),
 );
 
-/** The scan id `userId` last sent for `token`, if any. */
-export function useSentScanId(token: string, userId: string | null | undefined): string | null {
+/** The find `userId` last sent for `token`, if any. */
+export function useSentScan(token: string, userId: string | null | undefined): SentScan | null {
   return useSentScans(
-    (s) =>
-      (userId && s.items.find((i) => i.token === token && i.userId === userId)?.scanId) || null,
+    (s) => (userId && s.items.find((i) => i.token === token && i.userId === userId)) || null,
   );
 }
