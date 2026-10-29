@@ -10,7 +10,7 @@ import { haversineM, type LatLng } from '../src/common/geo.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
-import { registerUser, type TestUser } from './helpers.js';
+import { registerUser, remoteSpot, type TestUser } from './helpers.js';
 import { E2E_ENV } from './e2e-env.js';
 
 const PORTO: LatLng = { lat: 41.1579, lng: -8.6291 };
@@ -406,6 +406,35 @@ describe('notifications (e2e)', () => {
         expect(await rowsFor(u.user.id)).toHaveLength(0);
       }
       expect(Number(E2E_ENV.PROXIMITY_PUSH_DAILY_MAX)).toBeLessThan(7);
+    });
+
+    it('never reaches a suspended user, even with a zone left enabled (suspended before decision 54)', async () => {
+      const spot = remoteSpot();
+      const author = await registerUser(app);
+      const ok = await registerUser(app, { displayName: 'Vizinho' });
+      const suspended = await registerUser(app, { displayName: 'Burlão' });
+      await putZone(ok, spot, 5000).expect(200);
+      await putZone(suspended, spot, 5000).expect(200);
+      await prisma.user.update({
+        where: { id: suspended.user.id },
+        data: { status: 'SUSPENDED' },
+      });
+
+      const { notified } = await notifications.notifyNearby({
+        type: 'ALERT_NEARBY',
+        point: spot,
+        excludeUserId: author.user.id,
+        payload: (distanceKm) => ({ distanceKm }),
+      });
+      expect(notified).toBe(1);
+      expect(
+        await prisma.notification.count({
+          where: { userId: suspended.user.id },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.notification.count({ where: { userId: ok.user.id } }),
+      ).toBe(1);
     });
   });
 });
