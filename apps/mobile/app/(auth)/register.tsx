@@ -37,9 +37,9 @@ export default function RegisterScreen() {
       locale: detectLocale(i18n.language),
     });
     if (result.errors) return form.setErrors(result.errors);
-    const { email, password, displayName, locale } = result.data;
+    const { email, password, displayName, locale, termsVersion } = result.data;
     register.mutate(
-      { email, password, displayName, locale },
+      { email, password, displayName, locale, termsVersion },
       {
         onSuccess: () => goToProfile(router, redirect),
         onError: (err) => {

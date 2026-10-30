@@ -13,6 +13,7 @@ import {
   type Post,
   type PrivateUser,
   type Sighting,
+  LEGAL_VERSION,
 } from '@patudos/shared';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -41,7 +42,12 @@ export async function registerUser(
   const password = overrides.password ?? TEST_PASSWORD;
   const res = await request(app.getHttpServer())
     .post('/v1/auth/register')
-    .send({ email, password, displayName: overrides.displayName ?? 'E2E User' })
+    .send({
+      email,
+      password,
+      displayName: overrides.displayName ?? 'E2E User',
+      termsVersion: LEGAL_VERSION,
+    })
     .expect(201);
   return {
     user: res.body.user,

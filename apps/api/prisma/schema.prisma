@@ -45,6 +45,10 @@ model User {
   accountType     AccountType @default(PERSONAL)
   /// Health booklet reminders (push + inbox). Owner preference; default on (decision 148).
   healthReminders Boolean     @default(true)
+  /// When the account accepted the terms (registration). Null = account created before decision 186.
+  termsAcceptedAt DateTime?
+  /// LEGAL_VERSION (YYYY-MM-DD) shown at registration; one of LEGAL_VERSIONS.
+  termsVersion    String?
   avatarPhotoId   String?     @db.Uuid
   avatarPhoto     Photo?      @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
   createdAt       DateTime    @default(now())

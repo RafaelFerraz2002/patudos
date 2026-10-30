@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LOCALES, type Locale } from '@patudos/shared';
+import {
+  LEGAL_VERSIONS,
+  type LegalVersion,
+  LOCALES,
+  type Locale,
+} from '@patudos/shared';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
@@ -41,6 +46,14 @@ export class RegisterDto {
   @IsOptional()
   @IsIn(LOCALES)
   locale?: Locale;
+
+  @ApiProperty({
+    enum: LEGAL_VERSIONS,
+    description:
+      'Version (YYYY-MM-DD) of the terms and privacy policy the app showed; recorded with the acceptance time',
+  })
+  @IsIn(LEGAL_VERSIONS)
+  termsVersion!: LegalVersion;
 }
 
 export class LoginDto {
