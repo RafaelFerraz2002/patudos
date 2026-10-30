@@ -12,7 +12,7 @@ import {
   deleteMissingOsmPlaces,
   type OsmPlaceRow,
   upsertOsmPlaces,
-} from '../src/places/places.geo.repository.js';
+} from '../src/places/place-writes.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import {
