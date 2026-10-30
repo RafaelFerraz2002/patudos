@@ -592,11 +592,6 @@ async function main() {
   }
 
   /**
-   * Organization accounts (spec §10): upserted by email and slug, so re-running keeps the
-   * fixed slugs and resets the review state; found reports are skipped by (reporter, note).
-   * Runs after the lost & found seed so the association's dog matches the Bolinhas alert.
-   */
-  /**
    * Fictional places (negative osmId) for the found-animal guidance — never OSM data, which
    * only the manual import (places/import) writes. Idempotent: an upsert by (osmType, osmId).
    */
@@ -608,6 +603,11 @@ async function main() {
     return SEED_PLACES.length;
   }
 
+  /**
+   * Organization accounts (spec §10): upserted by email and slug, so re-running keeps the
+   * fixed slugs and resets the review state; found reports are skipped by (reporter, note).
+   * Runs after the lost & found seed so the association's dog matches the Bolinhas alert.
+   */
   async function seedOrganizations(passwordHash: string) {
     const geo = app.get(OrganizationsGeoRepository);
     const foundService = app.get(FoundService);

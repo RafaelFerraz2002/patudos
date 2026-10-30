@@ -13,6 +13,7 @@ import { type PlaceCursorKey } from './place-cursor.js';
 import {
   deleteMissingOsmPlaces,
   type OsmPlaceRow,
+  pointSql,
   upsertOsmPlaces,
 } from './place-writes.js';
 
@@ -26,9 +27,6 @@ export interface PlaceNearbyHit extends PlaceCursorKey {
 
 /** An OSM place this close to a public organization that stands for it (ORG_KINDS_HIDING_OSM) is its duplicate. */
 export const DUPLICATE_RADIUS_M = 100;
-
-const pointSql = (p: LatLng) =>
-  Prisma.sql`ST_SetSRID(ST_MakePoint(${p.lng}::float8, ${p.lat}::float8), 4326)::geography`;
 
 /** SQL literal of an enum value (constants only — never input). */
 function literal(value: string): string {

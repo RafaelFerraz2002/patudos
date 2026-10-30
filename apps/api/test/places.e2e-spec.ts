@@ -418,6 +418,9 @@ describe('places (e2e)', () => {
       { ...p, limit: 21 },
       { ...p, kind: 'ZOO' },
       { lat: 'abc', lng: p.lng },
+      // Empty values must not coerce to (0, 0).
+      { lat: '', lng: '' },
+      { lat: ' ', lng: p.lng },
     ]) {
       const res = await http().get('/v1/places/nearby').query(query);
       expect(res.status, JSON.stringify(query)).toBe(422);

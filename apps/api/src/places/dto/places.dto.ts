@@ -12,7 +12,7 @@ import {
   PLACES_LIMIT,
   PLACES_RADIUS_KM,
 } from '@patudos/shared';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -30,16 +30,29 @@ import { LatLngDto } from '../../posts/dto/post.dto.js';
  * Mirrors `nearbyPlacesQuerySchema`. Its own class (not NearbyFeedQueryDto): the default
  * radius (25 km) and page size (5) are the guidance's, not the feeds'.
  */
+/**
+ * A query-string number; empty or blank stays missing (`Number('')` would be 0 → (0, 0)).
+ * Reads the raw value from `obj`: the implicit conversion has already turned '' into 0.
+ */
+const QueryNumber = () =>
+  Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+    const raw = obj[key];
+    if (raw === undefined || (typeof raw === 'string' && raw.trim() === '')) {
+      return undefined;
+    }
+    return Number(raw);
+  });
+
 export class NearbyPlacesQueryDto {
   @ApiProperty({ example: 41.1579, minimum: -90, maximum: 90 })
-  @Type(() => Number)
+  @QueryNumber()
   @IsNumber()
   @Min(-90)
   @Max(90)
   lat!: number;
 
   @ApiProperty({ example: -8.6291, minimum: -180, maximum: 180 })
-  @Type(() => Number)
+  @QueryNumber()
   @IsNumber()
   @Min(-180)
   @Max(180)

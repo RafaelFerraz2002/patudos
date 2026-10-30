@@ -10,7 +10,8 @@ type Db = Prisma.TransactionClient;
 
 const UPSERT_BATCH = 500;
 
-const pointSql = (p: LatLng) =>
+/** A WGS84 point as a PostGIS geography, parameterised (the one copy for the places module). */
+export const pointSql = (p: LatLng) =>
   Prisma.sql`ST_SetSRID(ST_MakePoint(${p.lng}::float8, ${p.lat}::float8), 4326)::geography`;
 
 /** One OpenStreetMap place as the import (and the seed) writes it. */
