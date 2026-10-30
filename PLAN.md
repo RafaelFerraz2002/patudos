@@ -67,9 +67,14 @@ patudos/
 | Microchip                 | coluna própria                                                                                               | nunca serializado fora de `GET /animals/:id` do dono e do export                                                                                                                                                    |
 | Telefone/email            | `User`                                                                                                       | só no chat e só se o próprio ativar a partilha nessa conversa                                                                                                                                                       |
 | Boletim de saúde          | por animal, datas de calendário                                                                              | nunca (só o dono, export incluído; apagado com o animal e a conta)                                                                                                                                                  |
+| Aceitação dos termos      | `User.termsAcceptedAt` + `User.termsVersion` (no registo)                                                    | nunca (só export)                                                                                                                                                                                                   |
+| Estatísticas de admin     | não guardadas: contagens calculadas a pedido do estado atual da BD                                           | só admins; nunca linhas por utilizador nem ids                                                                                                                                                                      |
 
 Serialização por DTO de saída explícito (nunca devolver entidades Prisma diretamente) + teste e2e que
 procura `microchip`, `email`, `phone` nas respostas públicas.
+
+O inventário completo dos dados pessoais (tabelas, finalidades, fundamentos, conservação, subcontratantes) está em
+`docs/superpowers/plans/2026-10-30-launch-pack.md` §2 — fonte da política de privacidade e do Data safety.
 
 **Apagar conta**: `DELETE /v1/me` (com password) → transação que apaga utilizador e tudo em cascata
 (animais, posts, alertas, mensagens, dispositivos, tokens) + remove objetos S3 do utilizador. Mensagens
@@ -83,7 +88,7 @@ exato o ponto público (aproximado) e a leitura do QR fica sem localização (de
 
 **Contas**
 
-- `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), accountType(PERSONAL|ORGANIZATION — `ORGANIZATION` enquanto existir a linha `Organization`, decisão 67), healthReminders (bool, por omissão `true`, decisão 148), createdAt
+- `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), accountType(PERSONAL|ORGANIZATION — `ORGANIZATION` enquanto existir a linha `Organization`, decisão 67), healthReminders (bool, por omissão `true`, decisão 148), termsAcceptedAt?, termsVersion? (aceitação dos termos no registo; `null` = conta anterior, decisão 186), createdAt
 - `Organization` id, userId (unique, cascade), kind(SHELTER|ASSOCIATION|VET|MUNICIPAL_KENNEL), name, publicSlug (unique, fixo), description?, addressText, location geography (exato e público, GiST `Organization_location_gist`), phone, website? (http(s)), contactEmail?, openingHours?, logoPhotoId? (SetNull), nif? (privado: a própria, admins, export), verificationStatus(PENDING|VERIFIED|REJECTED), rejectionReason?, submittedAt, verifiedAt?, verifiedById? (SetNull), createdAt, updatedAt — pública só `VERIFIED` com o utilizador `ACTIVE` (`organizations/org-visibility.ts`)
 - `AuthIdentity` userId, provider(GOOGLE|APPLE), subject — preparado, não usado
 - `RefreshToken` id, userId, familyId, tokenHash, expiresAt, revokedAt?, replacedById?
@@ -165,12 +170,13 @@ marcos — 7 dias antes e no dia — lembrados no próprio dia ou no seguinte (r
 
 ## 6. Endpoints (prefixo `/v1`, cursor = `?cursor=&limit=`)
 
-- **Auth**: `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
+- **Auth**: `POST /auth/register` (exige `termsVersion` ∈ `LEGAL_VERSIONS`, decisão 186) · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
 - **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `GET /me/notifications/unread-count` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts?status=` · `GET /me/found-reports?status=` · `GET /me/blocks` · `PATCH /me` aceita `healthReminders`
 - **Media**: `POST /uploads` · `POST /uploads/:id/complete`
 - **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · _(Fase 4)_ `GET /animals/:id/qr` · `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate` · `GET /animals/:id/qr/scans`
 - **Social**: `POST /posts` · `GET|DELETE /posts/:id` · `GET /feed/following` · `GET /feed/nearby?lat&lng&radiusKm` · `POST|DELETE /posts/:id/like` · `GET|POST /posts/:id/comments` · `DELETE /comments/:id`
 - **Moderação**: `POST /reports` · `POST|DELETE /users/:id/block` · `GET /admin/reports` · `PATCH /admin/reports/:id` (dismiss | hide | suspend)
+- **Estatísticas** _(Fase 5, pacote de lançamento; só ADMIN)_: `GET /admin/stats?from=&to=` (dias de Lisboa inclusivos, por omissão os últimos 30, máx. 366; só contagens do estado atual da BD, decisões 192–198)
 - **Alertas**: `POST /alerts` (Idempotency-Key) · `GET /alerts/nearby?lat&lng&radiusKm` · `GET|PATCH /alerts/:id` · `POST /alerts/:id/found` · `POST /alerts/:id/cancel` · `GET|POST /alerts/:id/sightings` (POST com Idempotency-Key; GET `?order=createdAt|seenAt`) · `GET /alerts/:id/matches` · `GET /alerts/:id/poster.pdf`
 - **Encontrados**: `POST /found-reports` (Idempotency-Key; devolve logo as correspondências) · `GET /found-reports/nearby?lat&lng&radiusKm` · `GET|PATCH /found-reports/:id` · `GET /found-reports/:id/matches`
 - **Correspondências**: `POST /matches/:id/dismiss` · `POST /matches/:id/restore` (`?includeDismissed=true` nas listas)
@@ -253,6 +259,13 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 
 - [x] Fatia A — API (+ shared, seed): `HealthEntry` + `HealthReminderLog` + `User.healthReminders` + `HEALTH_REMINDER` (migração com `CHECK`s), módulo `health-booklet` (histórico com cursor `(date DESC, createdAt DESC, id DESC)` e filtro por tipo, criar/editar/apagar com `healthEntryIssues`, "pendente" = mais recente da série, `GET /me/health/upcoming`, 404 a quem não é dono, limite de 500, `HealthThrottle`), lembretes diários (`HealthRemindersCron` 09:00 Lisboa, `runForDay`, marcos D−7/D hoje ou ontem, um por animal por dia, preferência, push depois do commit), export, apagar com o animal (inbox incluído) e com a conta, seed com datas relativas; shared (contratos zod, regras puras, i18n `health` pt-PT/en); e2e `health-booklet`, `health-reminders`, `me`, privacidade, contrato
 - [x] Fatia B — Mobile: separador `Perfil | Saúde` (`?tab=health`), histórico, formulário (novo/editar/apagar, `DateField`), "Próximos cuidados" com o interruptor, cartão no Perfil, toque no `HEALTH_REMINDER`, momento `healthReminder` do pedido de push, Maestro `health.yaml`; Jest (dados, `DateField` a oeste de Greenwich, separador, `HealthTab`, formulário, próximos, inbox/toque) e Maestro 6/6 no emulador (30-10-2026)
+
+### Fase 5 — Pacote de lançamento (especificação: `docs/superpowers/plans/2026-10-30-launch-pack.md`)
+
+- [x] Fatia A — API + shared: `LEGAL_VERSION`/`LEGAL_VERSIONS`/`LEGAL_PATHS`, aceitação dos termos no registo (`User.termsAcceptedAt`/`termsVersion`, migração, `RegisterDto.termsVersion` obrigatório, export), módulo `admin-stats` (`GET /admin/stats`, um `$queryRaw` em `admin-stats.repository.ts`, `resolveStatsRange` partilhado, `adminStatsSchema`), i18n `auth.register.termsNote`, `legal.*`, `moderation.stats.*`; unitários (shared, serviço) e e2e (`admin-stats`, `auth`, `me`, contrato) (30-10-2026)
+- [ ] Fatia B — Web: `/privacidade`, `/termos`, rodapé
+- [ ] Fatia C — Mobile: ligações legais no registo e no Perfil, ecrã de estatísticas, Sentry limpo
+- [ ] Fatia D — `docs/lancamento.md`
 
 ### Fora do MVP (espaço reservado)
 
@@ -458,6 +471,33 @@ WebSockets para chat, cache/CDN de imagens.
 180.  **Formulário: intervalos "+1 mês"/"+3 meses"/"+1 ano" e títulos já marcados** (revisão do item 4) — "Daqui a 1 mês" contava a partir da Data do registo, não de hoje (169): com uma dose copiada do boletim de março a próxima ficava logo em atraso e sem lembrete. Os chips dizem o intervalo e a dica diz "Próximo: dd/MM/aaaa — já passou" quando é o caso. Num registo novo de vacina, consulta ou medicação (séries pelo título, 144) o formulário mostra "Já marcado para este animal" com os títulos pendentes desse tipo (`/me/health/upcoming?animalId`): um toque copia o nome exato, para "Vacina da raiva" não abrir uma segunda série e deixar "Raiva" em atraso para sempre. Desparasitação e peso não (uma série por tipo).
 181.  **Pequenos acertos da revisão do item 4** — `PATCH /me` com `healthReminders: null` ou `locale: null` → 422 `VALIDATION_ERROR` (era 500: o `@IsOptional` deixava o `null` chegar à coluna não nula); o perfil guardado no SecureStore lê-se com `healthReminders` por omissão `true` (`storedUserSchema` em `user-storage.ts`: um perfil de uma versão anterior falhava o parse e um arranque sem rede depois de atualizar perdia o utilizador e com ele a fila offline de emergência — o contrato da API continua estrito); filtro sem resultados no separador → "Sem registos deste tipo." (não o vazio de boletim inteiro); linha em atraso com "Em atraso há N dias" no rótulo acessível; ícones de tipo decorativos (escondidos do leitor de ecrã) e o tipo fixo da edição lido como "Tipo: Vacina"; "Anterior: 12,1 kg" no peso; o limite de 500 (158) é por contagem antes do `INSERT`, sem transação: dois pedidos simultâneos no 499 podem chegar a 501 — aceite (o `HealthThrottle` limita a 30/min).
 
+182.  **Textos legais como dados estruturados** (pacote de lançamento, R1) — `apps/web/src/lib/legal/{privacy,terms}.ts` como `LegalDocument`, desenhados por `components/LegalDocument.tsx`; só as frases curtas no `copy.ts`. Os testes verificam o conteúdo sem procurar texto em JSX.
+183.  **Versão e rascunho num só sítio** (R2) — `packages/shared/src/legal.ts`: `LEGAL_VERSION = '2026-10-30'` e `LEGAL_VERSIONS` (só se acrescenta); `LEGAL_DRAFT` na web controla a faixa "Rascunho — rever com jurista antes de publicar" e o `noindex`.
+184.  **Marcadores do responsável verificáveis** (R3) — tudo o que o código não sabe escreve-se `[EM MAIÚSCULAS]`, listado em `LEGAL_PLACEHOLDERS`; um teste exige que a lista e os textos coincidam.
+185.  **Pedido de apagamento = `/privacidade#apagar-conta`** (R4) — secção destacada da política (aceite pela Play), não uma página nova.
+186.  **Aceitação dos termos registada** (R5) — `User.termsAcceptedAt` + `termsVersion` (anuláveis); `RegisterDto.termsVersion` obrigatório e em `LEGAL_VERSIONS` (422 caso contrário); qualquer versão conhecida é aceite para não partir apps antigas; reaceitação fora de âmbito. Entra no export, não no `GET /me`.
+187.  **`EXPO_PUBLIC_WEB_URL` na app** (R6) — origem da web lida em runtime; sem ela as ligações legais escondem-se; o build EAS `production` falha sem ela.
+188.  **Registo sem "os teus dados ficam na UE"** (R7) — não é verdade para push (Expo/FCM), Google Maps e Sentry; passa a `auth.register.termsNote` + duas `TextLink`.
+189.  **Perfil com "Política de privacidade" e "Termos de utilização"** (R8) — `ActionRow`s com sessão, `TextLink`s sem sessão.
+190.  **Rodapé da web `SiteFooter` no layout raiz** (R9) — sem estado nem `fetch`; privacidade, termos, apagar conta.
+191.  **Páginas legais `force-static`** (R10) — o build falha se lhes acrescentarem pedidos à API.
+192.  **Módulo `admin-stats`** (R11) — controller fino com `@Roles('ADMIN')`, serviço resolve o intervalo e arredonda, repositório com um só `$queryRaw` parametrizado (não é geográfico, logo não é `*.geo.repository.ts`).
+193.  **Intervalo em dias de Lisboa inclusivos** (R12) — `resolveStatsRange` puro no shared: por omissão 30 dias até hoje; `from ≥ 2020-01-01`, `to ≤ hoje + 1`, `from ≤ to`, ≤ 366 dias; códigos `format|min|max|order|maxRange` → 422 `VALIDATION_ERROR`. O SQL converte `[from, to + 1)` com `AT TIME ZONE 'Europe/Lisbon'`.
+194.  **Definições das métricas** (R13) — coorte = alertas criados no intervalo, no estado atual; `foundRate = found/created` (todos os da coorte no denominador); mediana de horas até `FOUND`; `foundInRange` (resolvidos no intervalo); mediana de `notifiedCount`; avistamentos (`SEEN` + `HAVE_IT`) no intervalo e por alerta da coorte com zeros; agora: alertas `ACTIVE` e zonas ligadas com local; extras: contas, encontrados e leituras da coleira no intervalo. Nada por utilizador, região, espécie ou organização.
+195.  **Um `$queryRaw` com CTE, arredondar no serviço** (R14) — `null`/`NaN` → `null`, nunca 0 para "sem dados"; sem cache; se ficar lento, primeiro um índice em `LostAlert("createdAt")`.
+196.  **Estatísticas = o que existe agora na BD** (R15) — contas apagadas (e os seus alertas) saem das estatísticas passadas; a app diz isso na legenda.
+197.  **Sem limite próprio nem dados pessoais** (R16) — 403 `FORBIDDEN` a quem não é ADMIN (organizações verificadas incluídas), 401 anónimo; o e2e verifica o conjunto exato de chaves e que nenhum UUID aparece.
+198.  **e2e num intervalo histórico + deltas** (R17) — julho de 2024 (Lisboa em UTC+1, testa os limites do dia) com dados recuados por Prisma; as métricas "agora" por diferença.
+199.  **Ecrã `app/admin/stats.tsx`** (R18) — 7/30/90 dias com a data local do telemóvel, cartões de números formatados em pt-PT, "—" para `null`.
+200.  **Sentry da app sem query strings nem texto do ecrã** (R19) — `beforeBreadcrumb` (`sentry-scrub.ts`) só mantém migalhas de navegação/HTTP sem query.
+201.  **Lacunas de conservação ficam para o responsável** (R20) — a política descreve o que o código faz hoje; nenhum job de retenção novo neste item.
+202.  **Idade mínima: proposta 16 anos** (R21) — `[IDADE MÍNIMA]` a confirmar pelo jurista.
+203.  **Permissões de fotos verificadas no AAB** (R22) — `READ_MEDIA_IMAGES` bloqueada se o manifesto final a trouxer.
+204.  **Detalhes do 422 das estatísticas como códigos** (fatia A) — `details: [{ field, constraints: ['maxRange'] }]`, a forma de `ValidationIssue` (lista de códigos, como o boletim), não `{ <código>: … }`. `order` e `maxRange` vão para o campo `from`. Só com `to`, o `from` calculado é limitado a 2020-01-01 em vez de dar erro num campo que o cliente não mandou; `to < 2020-01-01` dá `to`/`min`. O 422 do registo sem `termsVersion` traz a mensagem do `IsIn` (é o `ValidationPipe`), não o código `isIn`.
+205.  **`timeZone` como `z.enum(['Europe/Lisbon'])`** (fatia A) — um `z.literal` não é comparado pelo teste de contrato OpenAPI ↔ zod; o tipo é o mesmo. `notifiedMedian` e `perAlertMedian` arredondam a 1 casa (medianas de inteiros só podem dar ,5).
+206.  **App já envia `termsVersion` antes da fatia C** (fatia A) — o `registerFormSchema` da app acrescenta `LEGAL_VERSION` por omissão e o ecrã de registo passa-o ao `mutate`, para o registo não partir entre fatias; a chave `auth.register.privacyNote` fica até a fatia C trocar o texto do ecrã por `termsNote`.
+207.  **Fixtures do e2e das estatísticas** (fatia A) — o ficheiro apaga no início as linhas datadas de 2024 (só ele escreve nesse ano), para poder correr outra vez com `E2E_KEEP_DB=1`; a leitura da coleira usa um animal sem alerta, porque um "Encontrei" num animal perdido também cria um avistamento `HAVE_IT` no alerta.
+
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
 - **Push**: o utilizador fornece `google-services.json` + `projectId` do Expo/EAS → dev build com FCM (placeholders até lá; o ficheiro fica no `.gitignore`).
@@ -473,4 +513,5 @@ WebSockets para chat, cache/CDN de imagens.
 - Cache pública de 60 s na página pública do alerta e no cartaz: um alerta resolvido pode continuar visível até um minuto em caches intermédias.
 - O limite diário de push por proximidade é verificar-e-inserir (não atómico): fan-outs concorrentes podem ultrapassá-lo por pouco.
 - Os recibos de push da Expo estão em memória: perdem-se ao reiniciar a API (os tokens inválidos só são limpos no envio seguinte).
+- Páginas legais (`/privacidade`, `/termos`) em rascunho até revisão jurídica: não submeter à Play antes de `LEGAL_DRAFT = false` (pacote de lançamento §14).
 - No Android o mapa não mostra miniaturas nos marcadores (imagens remotas em marcadores com `tracksViewChanges={false}` muitas vezes não aparecem); a foto só aparece no cartão em baixo.
