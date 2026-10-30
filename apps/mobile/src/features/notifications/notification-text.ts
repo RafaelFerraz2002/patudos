@@ -17,6 +17,13 @@ export function notificationText(
   locale: string,
 ): string {
   const { payload } = notification;
+  if (notification.type === 'ORG_VERIFICATION') {
+    return t(
+      payload.status === 'VERIFIED'
+        ? 'notifications.ORG_VERIFICATION.approvedTitle'
+        : 'notifications.ORG_VERIFICATION.rejectedTitle',
+    );
+  }
   const text = (key: string) => {
     const value = payload[key];
     return typeof value === 'string' || typeof value === 'number' ? String(value) : '';

@@ -54,5 +54,8 @@ export function mapItemRoute(item: MapItem): Href | null {
       return item.alertId ? `/alerts/${encodeURIComponent(item.alertId)}` : null;
     case 'FOUND':
       return `/found/${encodeURIComponent(item.id)}`;
+    case 'ORG':
+      // The organization profile screen comes with the organizations app slice (spec §8).
+      return null;
   }
 }

@@ -39,6 +39,8 @@ const user: PrivateUser = {
   phone: null,
   locale: 'pt-PT',
   role: 'USER',
+  accountType: 'PERSONAL',
+  org: null,
 };
 
 let queryClient: QueryClient;

@@ -43,6 +43,7 @@ const page: PublicQrPage = {
       displayName: 'Rui Costa',
       avatar: null,
       createdAt: '2026-01-01T00:00:00.000Z',
+      org: null,
     },
   },
   activeAlert: null,

@@ -14,6 +14,7 @@ const ICON: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
   MATCH: 'git-compare-outline',
   MESSAGE: 'chatbubble-outline',
   QR_SCAN: 'qr-code-outline',
+  ORG_VERIFICATION: 'shield-checkmark-outline',
 };
 
 interface Props {

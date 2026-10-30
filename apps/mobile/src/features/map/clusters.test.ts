@@ -8,6 +8,8 @@ const item = (i: number, overrides: Partial<MapItem> = {}): MapItem => ({
   lat: 41.15,
   lng: -8.61 + i * 0.002,
   species: 'DOG',
+  orgKind: null,
+  slug: null,
   title: `Animal ${i}`,
   thumb: null,
   at: '2026-09-26T10:00:00.000Z',
