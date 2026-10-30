@@ -144,7 +144,7 @@ export function HaveItForm({
   const noteError = errors[noteField];
 
   return (
-    <details className="card disclosure" open={defaultOpen || undefined}>
+    <details className="card disclosure disclosure--primary" open={defaultOpen || undefined}>
       <summary>{fields.title}</summary>
       <form onSubmit={onSubmit} noValidate aria-label={fields.title}>
         <p className="hint">{fields.intro}</p>
