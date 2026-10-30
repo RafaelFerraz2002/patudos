@@ -53,7 +53,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 1 — design, acessibilidade e limpeza         | [#10](https://github.com/RafaelFerraz2002/patudos/pull/10) | integrado |
 | 2 — contas de organização                    | [#11](https://github.com/RafaelFerraz2002/patudos/pull/11) | integrado |
 | 3 — orientação para quem encontra            | [#12](https://github.com/RafaelFerraz2002/patudos/pull/12) | integrado |
-| 4 — boletim de saúde                         | #PRNUM                                                     | integrado |
+| 4 — boletim de saúde                         | [#13](https://github.com/RafaelFerraz2002/patudos/pull/13) | integrado |
 
 ## Decisões que tomei
 
