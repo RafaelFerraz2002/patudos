@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { type Photo } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -89,8 +89,24 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   // coming back from the entry form lands on it again (R12). Only the owner has the tabs.
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const tab: AnimalTab = isOwner && tabParam === 'health' ? 'health' : 'profile';
-  const setTab = (next: AnimalTab) =>
+  // Arriving on "Saúde" (reminder push, profile card): the photo is scrolled away so the tabs and
+  // what is due are in view. Kept there while the tab's content loads (the page is too short to
+  // scroll at first), until the user scrolls or changes tab.
+  const scrollRef = useRef<ScrollView>(null);
+  const pinTabs = useRef(tabParam === 'health');
+  const headerY = useRef<number | null>(null);
+  const tabsY = useRef<number | null>(null);
+  const pin = () => {
+    if (!pinTabs.current || headerY.current === null || tabsY.current === null) return;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, headerY.current + tabsY.current - spacing.sm),
+      animated: false,
+    });
+  };
+  const setTab = (next: AnimalTab) => {
+    pinTabs.current = false;
     router.setParams({ tab: next === 'health' ? next : undefined });
+  };
 
   const age = computeAge(animal.birthDate, animal.birthPrecision);
   const rows: { label: string; value: string }[] = [
@@ -126,10 +142,23 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView
+      ref={scrollRef}
+      contentContainerStyle={styles.content}
+      onContentSizeChange={pin}
+      onScrollBeginDrag={() => {
+        pinTabs.current = false;
+      }}
+    >
       <Gallery photos={animal.photos} name={animal.name} />
 
-      <View style={styles.headerBlock}>
+      <View
+        style={styles.headerBlock}
+        onLayout={(e) => {
+          headerY.current = e.nativeEvent.layout.y;
+          pin();
+        }}
+      >
         <View style={styles.nameRow}>
           <View style={styles.nameText}>
             <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
@@ -164,16 +193,23 @@ function AnimalDetail({ animal }: { animal: Animal }) {
         ) : null}
         {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
         {isOwner ? (
-          <SegmentedControl
-            segments={[
-              { key: 'profile', label: t('health.profileTab') },
-              { key: 'health', label: t('health.tab') },
-            ]}
-            value={tab}
-            onChange={setTab}
-            accessibilityLabel={t('health.tabsLabel', { name: animal.name })}
-            testID="animal-tab"
-          />
+          <View
+            onLayout={(e) => {
+              tabsY.current = e.nativeEvent.layout.y;
+              pin();
+            }}
+          >
+            <SegmentedControl
+              segments={[
+                { key: 'profile', label: t('health.profileTab') },
+                { key: 'health', label: t('health.tab') },
+              ]}
+              value={tab}
+              onChange={setTab}
+              accessibilityLabel={t('health.tabsLabel', { name: animal.name })}
+              testID="animal-tab"
+            />
+          </View>
         ) : null}
       </View>
 

@@ -201,6 +201,12 @@ function ProfileActions({ user }: { user: PrivateUser }) {
         label={t('zone.title')}
         onPress={() => router.push('/profile/alert-zone')}
       />
+      {/* Always reachable: the profile card only shows when something is due within 30 days. */}
+      <ActionRow
+        icon="medkit-outline"
+        label={t('health.upcoming.title')}
+        onPress={() => router.push('/health/upcoming')}
+      />
       <OrganizationEntry user={user} />
       <ActionRow
         icon="download-outline"
