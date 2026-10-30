@@ -5,6 +5,7 @@ import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
+import { palettes } from '@/theme';
 import AlertDetailScreen from '../../../app/alerts/[id]/index';
 import { useHandledHaveIts } from './handled-have-it-store';
 
@@ -159,6 +160,8 @@ describe('AlertDetailScreen', () => {
     expect(await screen.findByTestId('alert-share-primary')).toBeTruthy();
     expect(screen.getAllByText('Partilhar')).toHaveLength(1);
     expect(screen.getByTestId('alert-mark-found')).toBeTruthy();
+    // DES-06: "Cancelar alerta" is destructive — red outline and text, never neutral.
+    expect(screen.getByTestId('alert-cancel')).toHaveStyle({ borderColor: palettes.light.danger });
     // No HAVE_IT yet: no pinned card.
     expect(screen.queryByTestId('alert-have-it-card')).toBeNull();
   });

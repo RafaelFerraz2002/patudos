@@ -183,6 +183,8 @@ export const qr: DeepStringify<typeof ptQr> = {
   share: 'Share tag (PDF)',
   print: 'Print tag',
   regenerate: 'Regenerate code',
+  regenerateHint:
+    'Lost the tag or someone copied it? A new code turns off every tag already printed.',
   regenerateTitle: 'Regenerate the QR code?',
   regenerateBody:
     "The current code stops working immediately. You'll need to print a new tag for the collar.",

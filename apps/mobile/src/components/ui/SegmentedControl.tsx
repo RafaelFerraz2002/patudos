@@ -35,7 +35,7 @@ export function SegmentedControl<K extends string>({
         styles.track,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderColor: colors.borderStrong,
           opacity: disabled ? 0.5 : 1,
         },
       ]}

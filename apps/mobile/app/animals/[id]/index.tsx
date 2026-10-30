@@ -501,13 +501,15 @@ function OwnerPanel({ animal, onEdit }: { animal: Animal; onEdit: () => void }) 
           </View>
         </View>
       ) : (
-        <View style={styles.actions}>
-          <Button label={t('animals.detail.edit')} onPress={onEdit} style={styles.action} />
+        // Deleting is never next to editing: its own red button, apart, at the end.
+        <View style={styles.ownerActions}>
+          <Button label={t('animals.detail.edit')} onPress={onEdit} />
           <Button
+            testID="animal-delete"
             label={t('animals.detail.delete')}
-            variant="secondary"
+            variant="danger"
             onPress={() => setConfirming(true)}
-            style={styles.action}
+            style={styles.deleteAction}
           />
         </View>
       )}
@@ -570,7 +572,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 13, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
+  ownerActions: { gap: spacing.sm, paddingHorizontal: spacing.md },
+  deleteAction: { marginTop: spacing.lg },
   confirmActions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
   confirm: { paddingVertical: spacing.md, gap: spacing.sm },

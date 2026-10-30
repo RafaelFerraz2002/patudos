@@ -183,6 +183,8 @@ export const qr = {
   share: 'Partilhar chapa (PDF)',
   print: 'Imprimir chapa',
   regenerate: 'Regenerar código',
+  regenerateHint:
+    'Perdeste a chapa ou alguém a copiou? Um código novo desativa todas as chapas já impressas.',
   regenerateTitle: 'Regenerar o código QR?',
   regenerateBody:
     'O código atual deixa de funcionar de imediato. Vais ter de imprimir e pôr uma chapa nova na coleira.',

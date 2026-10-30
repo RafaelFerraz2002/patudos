@@ -8,13 +8,13 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
+import { Toggle } from '@/components/ui/Toggle';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -391,11 +391,13 @@ function AlertDetail({
                   variant="secondary"
                   onPress={() => setSheet('found')}
                 />
+                {/* Destructive: red and set apart from the neutral actions above. */}
                 <Button
                   testID="alert-cancel"
                   label={t('alerts.detail.cancel')}
-                  variant="secondary"
+                  variant="danger"
                   onPress={() => setSheet('cancel')}
+                  style={styles.dangerAction}
                 />
               </>
             ) : null
@@ -492,12 +494,10 @@ function AlertDetail({
           <Text style={[styles.flex, styles.value, { color: colors.text }]}>
             {t('alerts.detail.foundShare')}
           </Text>
-          <Switch
+          <Toggle
             value={publishReunion}
             onValueChange={setPublishReunion}
             accessibilityLabel={t('alerts.detail.foundShare')}
-            trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor={colors.surface}
           />
         </View>
       </ActionSheet>
@@ -554,6 +554,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   notified: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   flex: { flex: 1 },
+  dangerAction: { marginTop: spacing.lg },
   haveIt: { paddingTop: spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
 });

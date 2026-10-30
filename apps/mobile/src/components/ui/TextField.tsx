@@ -61,7 +61,7 @@ export function TextField({
           styles.inputRow,
           {
             backgroundColor: colors.surface,
-            borderColor: hasError ? colors.danger : colors.border,
+            borderColor: hasError ? colors.danger : colors.borderStrong,
             opacity: editable ? 1 : 0.6,
           },
         ]}

@@ -8,10 +8,11 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { type Animal } from '@/api/animals';
 import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
+import { Toggle } from '@/components/ui/Toggle';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { FormScreen } from '@/components/ui/FormScreen';
@@ -325,13 +326,11 @@ function ComposerForm({ animals }: { animals: Animal[] }) {
             </Text>
           ) : null}
         </View>
-        <Switch
+        <Toggle
           value={includeLocation}
           onValueChange={onToggleLocation}
           disabled={submitting}
           accessibilityLabel={t('social.composer.location')}
-          trackColor={{ true: colors.primary, false: colors.border }}
-          thumbColor={colors.surface}
         />
       </View>
       {showLocationCard ? (
