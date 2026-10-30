@@ -148,7 +148,7 @@ export class ConversationsService {
       return { conversation: await this.get(callerId, row.id), created: true };
     } catch (err) {
       // A concurrent start won the race: return theirs.
-      if (!uniqueViolation(err)) throw err;
+      if (uniqueViolation(err) === null) throw err;
       const row = await this.prisma.conversation.findUniqueOrThrow({
         where: { contextType_contextId_otherUserId: key },
         select: { id: true },
