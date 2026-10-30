@@ -6,6 +6,7 @@ import { lostFoundDicts } from './lost-found.js';
 import { moderation } from './moderation.js';
 import { notifications, zone } from './notifications.js';
 import { org } from './organizations.js';
+import { places } from './places.js';
 import { social } from './social.js';
 
 /** Source-of-truth dictionary. Every other locale must have exactly these keys. */
@@ -21,4 +22,5 @@ export const ptPT = {
   zone,
   qr,
   org,
+  places,
 } as const;
