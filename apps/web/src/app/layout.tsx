@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { Metadata } from 'next';
 import { HydrationMarker } from '@/components/HydrationMarker';
+import { SiteFooter } from '@/components/SiteFooter';
 import { copy } from '@/lib/copy';
 import './globals.css';
 
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-PT">
       <body>
         {children}
+        <SiteFooter />
         <HydrationMarker />
       </body>
     </html>
