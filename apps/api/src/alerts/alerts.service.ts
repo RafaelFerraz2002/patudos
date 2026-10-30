@@ -29,7 +29,10 @@ import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { UsersService } from '../users/users.service.js';
 import { makeAlertSlug } from './alert-ids.js';
-import { alertVisibleWhere } from './alert-visibility.js';
+import {
+  alertDetailVisibleWhere,
+  alertVisibleWhere,
+} from './alert-visibility.js';
 import {
   alertInclude,
   type AlertRow,
@@ -189,7 +192,16 @@ export class AlertsService {
     );
   }
 
-  /** The alert row if the viewer may see it; otherwise 404 ALERT_NOT_FOUND. */
+  private async detailVisibleFor(
+    viewerId: string | null,
+  ): Promise<Prisma.LostAlertWhereInput> {
+    return alertDetailVisibleWhere(
+      viewerId,
+      await this.blocks.hiddenUserIds(viewerId),
+    );
+  }
+
+  /** The alert row if the viewer may see it (ACTIVE for others); otherwise 404 ALERT_NOT_FOUND. */
   async findVisibleOrThrow(
     id: string,
     viewerId: string | null,
@@ -203,23 +215,22 @@ export class AlertsService {
     return row;
   }
 
+  /** The detail: also FOUND alerts for others, read-only and redacted (alertDetailVisibleWhere). */
   async get(id: string, viewerId: string | null): Promise<AlertDto> {
-    return this.toDto(await this.findVisibleOrThrow(id, viewerId), viewerId);
-  }
-
-  /** Same visibility rule as `get`, by public slug (web page `/a/:slug`). */
-  async getBySlug(slug: string, viewerId: string | null): Promise<AlertDto> {
-    const row = await this.prisma.lostAlert.findFirst({
-      where: { publicSlug: slug, ...(await this.visibleFor(viewerId)) },
-      include: this.include,
-    });
+    const row = isUUID(id)
+      ? await this.prisma.lostAlert.findFirst({
+          where: { id, ...(await this.detailVisibleFor(viewerId)) },
+          include: this.include,
+        })
+      : null;
     if (!row) throw alertNotFound();
     return this.toDto(row, viewerId);
   }
 
   /**
    * The public web page `/a/:slug` (always anonymous): ACTIVE alerts and FOUND ones (the
-   * happy ending stays shareable). CANCELLED and unknown slugs → 404 ALERT_NOT_FOUND.
+   * happy ending stays shareable, without the exact point or the reward). CANCELLED and unknown
+   * slugs → 404 ALERT_NOT_FOUND.
    */
   async findPublicBySlug(slug: string): Promise<AlertRow> {
     const row = await this.prisma.lostAlert.findFirst({
@@ -377,17 +388,26 @@ export class AlertsService {
     const alert = await this.get(id, ownerId);
     afterResponse('alert-created', () =>
       Promise.all([
-        this.notifications.notifyNearby({
-          type: 'ALERT_NEARBY',
-          point: dto.lastSeenLocation,
-          excludeUserId: ownerId,
-          payload: (distanceKm) => ({
-            alertId: id,
-            animalName: animal.name,
-            species: animal.species,
-            distanceKm,
-          }),
-        }),
+        this.notifications
+          .notifyNearby({
+            type: 'ALERT_NEARBY',
+            point: dto.lastSeenLocation,
+            excludeUserId: ownerId,
+            payload: (distanceKm) => ({
+              alertId: id,
+              animalName: animal.name,
+              species: animal.species,
+              distanceKm,
+            }),
+          })
+          // Shown to the owner: "Avisámos N pessoas perto" (or share it now when 0).
+          .then(({ notified }) =>
+            this.prisma.lostAlert.update({
+              where: { id },
+              data: { notifiedCount: notified },
+              select: { id: true },
+            }),
+          ),
         this.matching.runForAlert(id),
       ]),
     );

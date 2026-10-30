@@ -23,11 +23,16 @@ import { PhotoVariantDto } from '../../media/photo.mapper.js';
 import { trim } from '../../posts/dto/post.dto.js';
 import { PublicUserDto } from '../../users/dto/user.dto.js';
 
-/** Contexts a conversation can be started about (`QR_SCAN`: contextId = the caller's own QrScan id). */
+/**
+ * Contexts a conversation can be started about. `QR_SCAN`: contextId = a QrScan id (the
+ * caller's own find, or a signed-in find of the caller's animal). `SIGHTING`: contextId = a
+ * signed-in sighting on the caller's alert; it opens the `ALERT` conversation with the reporter.
+ */
 export const CHAT_START_CONTEXTS = [
   'ALERT',
   'FOUND_REPORT',
   'QR_SCAN',
+  'SIGHTING',
 ] as const;
 
 // ---------- output ----------
@@ -55,6 +60,15 @@ export class SharingDto {
   @ApiProperty() email!: boolean;
 }
 
+/** Mirrors `conversationCounterpartSchema`. */
+export class ConversationCounterpartDto extends PublicUserDto {
+  @ApiProperty({
+    description:
+      'Suspended by moderation: the app shows a warning and disables sending',
+  })
+  suspended!: boolean;
+}
+
 export class ConversationDto implements Conversation {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: CONVERSATION_CONTEXT })
@@ -68,11 +82,11 @@ export class ConversationDto implements Conversation {
   @ApiProperty({ type: PhotoVariantDto, nullable: true })
   contextThumb!: PhotoVariantDto | null;
   @ApiProperty({
-    type: PublicUserDto,
+    type: ConversationCounterpartDto,
     nullable: true,
     description: 'The counterpart; null when that account was deleted',
   })
-  other!: PublicUserDto | null;
+  other!: ConversationCounterpartDto | null;
   @ApiProperty({
     type: ContactsDto,
     description: 'Counterpart phone/email, each only if they opted in here',

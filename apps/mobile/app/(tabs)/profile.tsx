@@ -13,6 +13,7 @@ import { errorMessageKey } from '@/features/auth/error-message';
 import { ActionRow } from '@/features/profile/ActionRow';
 import { Avatar } from '@/features/profile/Avatar';
 import { exportErrorKey, useExportData } from '@/features/profile/use-export-data';
+import { usePendingOutboxGuard } from '@/features/profile/use-pending-outbox-guard';
 import { useEndSession } from '@/features/profile/use-profile-mutations';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -116,6 +117,7 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const endSession = useEndSession();
+  const outboxGuard = usePendingOutboxGuard();
   const exportData = useExportData();
 
   return (
@@ -162,7 +164,7 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
       <ActionRow
         icon="log-out-outline"
         label={t('auth.profile.signOut')}
-        onPress={() => void endSession()}
+        onPress={() => outboxGuard.guard(() => void endSession())}
       />
       <ActionRow
         icon="trash-outline"
@@ -170,6 +172,7 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
         label={t('auth.profile.deleteAccount')}
         onPress={() => router.push('/profile/delete-account')}
       />
+      {outboxGuard.sheet}
     </View>
   );
 }

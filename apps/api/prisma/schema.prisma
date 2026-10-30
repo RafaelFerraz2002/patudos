@@ -463,6 +463,9 @@ model LostAlert {
   lastSeenLocation Unsupported("geography(Point,4326)")?
   description      String?
   rewardCents      Int?
+  /// People whose alert zone covered the last-seen point when the alert went out (inbox rows
+  /// written by notifyNearby, after the response). Null until that fan-out has run. Owner-only.
+  notifiedCount    Int?
   /// Frozen copy of the animal's matching attributes at creation.
   snapshot         Json
   /// Idempotency-Key of the creating request (replays return this alert).
@@ -495,26 +498,29 @@ model AlertPhoto {
 
 /// "I saw it" / "I have it" on an alert. Anonymous (web) sightings have no reporter and an ipHash.
 model Sighting {
-  id              String                                @id @default(uuid()) @db.Uuid
-  alertId         String                                @db.Uuid
-  alert           LostAlert                             @relation(fields: [alertId], references: [id], onDelete: Cascade)
-  reporterId      String?                               @db.Uuid
-  reporter        User?                                 @relation("SightingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
-  kind            SightingKind                          @default(SEEN)
-  seenAt          DateTime
+  id               String                                @id @default(uuid()) @db.Uuid
+  alertId          String                                @db.Uuid
+  alert            LostAlert                             @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  reporterId       String?                               @db.Uuid
+  reporter         User?                                 @relation("SightingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  kind             SightingKind                          @default(SEEN)
+  seenAt           DateTime
   /// Exact point: only the alert owner sees it. GiST index in migration SQL.
-  location        Unsupported("geography(Point,4326)")?
+  location         Unsupported("geography(Point,4326)")?
   /// Deterministically fuzzed point shown publicly. GiST index in migration SQL.
-  publicLocation  Unsupported("geography(Point,4326)")?
-  note            String?
-  photoId         String?                               @db.Uuid
-  photo           Photo?                                @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  publicLocation   Unsupported("geography(Point,4326)")?
+  /// false: the finder gave no location ("have it" / QR find without one) and both points are
+  /// the alert's last-seen point, a placeholder — never drawn on the trail or the map.
+  locationProvided Boolean                               @default(true)
+  note             String?
+  photoId          String?                               @db.Uuid
+  photo            Photo?                                @relation(fields: [photoId], references: [id], onDelete: SetNull)
   /// Private: only the alert owner sees it.
-  contactPhone    String?
+  contactPhone     String?
   /// Hash of the client IP for anonymous sightings (rate limiting / abuse), never the raw IP.
-  ipHash          String?
-  clientRequestId String?                               @db.Uuid
-  createdAt       DateTime                              @default(now())
+  ipHash           String?
+  clientRequestId  String?                               @db.Uuid
+  createdAt        DateTime                              @default(now())
 
   @@unique([reporterId, clientRequestId])
   @@index([alertId, createdAt(sort: Desc), id(sort: Desc)])

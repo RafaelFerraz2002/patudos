@@ -7,10 +7,12 @@ import { InteractionManager, useColorScheme } from 'react-native';
 import 'react-native-reanimated';
 import { installAppStateFocus } from '@/api/focus-manager';
 import { createQueryClient } from '@/api/query-client';
+import { clearCacheOnSignOut } from '@/api/session-cache';
 import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
 import { setStoredLocale } from '@/i18n/locale-storage';
 import { PushBootstrap } from '@/notifications/PushBootstrap';
+import { PushPromptHost } from '@/notifications/PushPromptHost';
 import { OutboxBootstrap } from '@/offline/OutboxBootstrap';
 import { useTheme } from '@/theme';
 
@@ -37,6 +39,8 @@ installAppStateFocus();
 
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
+  // Every sign-out (manual, account deletion, refresh rejected) empties the cache.
+  useEffect(() => clearCacheOnSignOut(queryClient), [queryClient]);
   const hydrate = useSession((s) => s.hydrate);
   useEffect(() => {
     void hydrate();
@@ -78,6 +82,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
+        <PushPromptHost />
       </ThemeProvider>
     </QueryClientProvider>
   );

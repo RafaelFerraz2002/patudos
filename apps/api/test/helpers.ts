@@ -399,7 +399,8 @@ export async function createPublicSighting(
 
 /**
  * "Encontrei este animal" through the public QR endpoint (201), anonymous unless `auth` is
- * given. Returns the new scan id.
+ * given. An anonymous find needs a phone or a 10+ character message (CONTACT_REQUIRED): when
+ * the body has neither, a default message is added. Returns the new scan id.
  */
 export async function createTestQrScan(
   app: INestApplication,
@@ -409,6 +410,10 @@ export async function createTestQrScan(
 ): Promise<string> {
   const req = request(app.getHttpServer()).post(`/v1/public/qr/${token}/found`);
   if (auth) req.set(auth);
-  const res = await req.send(body).expect(201);
+  const needsContact =
+    !auth && !('message' in body) && !('contactPhone' in body);
+  const res = await req
+    .send(needsContact ? { message: 'Encontrei-o na rua', ...body } : body)
+    .expect(201);
   return (res.body as { id: string }).id;
 }

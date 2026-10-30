@@ -114,6 +114,7 @@ export class MapGeoRepository {
         WHERE ${wants('SIGHTING')}
           AND a.status = 'ACTIVE'
           AND s.kind = 'SEEN'
+          AND s."locationProvided"
           AND s."publicLocation" IS NOT NULL
           AND a."ownerId"::text <> ALL(${hiddenUserIds}::text[])
           AND (s."reporterId" IS NULL OR s."reporterId"::text <> ALL(${hiddenUserIds}::text[]))

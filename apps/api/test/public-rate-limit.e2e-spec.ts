@@ -67,7 +67,8 @@ describe('public endpoints rate limit (e2e)', () => {
       'x-patudos-proxy-secret': process.env.PROXY_SHARED_SECRET!,
     };
     const url = `/v1/public/qr/${animal.qrToken}/found`;
-    const post = () => http().post(url).set(headers).send({ message: 'Olá' });
+    const post = () =>
+      http().post(url).set(headers).send({ message: 'Olá, está comigo' });
     expect((await post()).status).toBe(201);
     expect((await post()).status).toBe(201);
     const res = await post();

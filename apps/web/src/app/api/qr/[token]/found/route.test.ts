@@ -67,13 +67,19 @@ describe('POST /api/qr/[token]/found', () => {
     expect(call.body).toEqual({ ...validBody, contactPhone: '+351912345678' });
   });
 
-  it('accepts an empty find (every field is optional)', async () => {
-    fetchMock.mockResolvedValue(apiResponse(201, { id: SCAN_ID }));
+  it('anonymous: rejects a find with neither a phone nor a 10+ character message (CONTACT_REQUIRED)', async () => {
+    for (const body of [{}, { message: 'Achei-o' }]) {
+      const res = await POST(request(body), ctx);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ code: 'CONTACT_REQUIRED' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-    const res = await POST(request({}), ctx);
-
-    expect(res.status).toBe(201);
-    expect(forwarded().body).toEqual({});
+  it('accepts a phone alone, or a long enough message alone', async () => {
+    fetchMock.mockImplementation(async () => apiResponse(201, { id: SCAN_ID }));
+    expect((await POST(request({ contactPhone: '912 345 678' }), ctx)).status).toBe(201);
+    expect((await POST(request({ message: 'Está comigo no café' }), ctx)).status).toBe(201);
   });
 
   it('encodes the token in the API path', async () => {

@@ -133,10 +133,13 @@ export const animals = {
     delete: 'Eliminar',
     deleteConfirmTitle: 'Eliminar {{name}}?',
     deleteConfirmBody:
-      'Esta ação não pode ser anulada. As fotos e as publicações deste animal também são eliminadas.',
+      'Esta ação não pode ser anulada. As fotos e as publicações deste animal também são eliminadas, tal como os alertas antigos, os avistamentos e as leituras do QR.',
     deleteConfirm: 'Sim, eliminar',
     deleteError: 'Não foi possível eliminar. Tenta outra vez.',
     galleryLabel: 'Galeria de fotos de {{name}}',
+    missingSince: 'Desde {{when}}',
+    missingBody: 'Se o vires, avisa o dono pelo alerta.',
+    missingOpen: 'Ver alerta',
   },
   follow: {
     follow: 'Seguir',
@@ -192,6 +195,7 @@ export const qr = {
   scanWithContact: 'Deixou contacto',
   call: 'Ligar para {{phone}}',
   openAlert: 'Ver no alerta',
+  sendMessage: 'Enviar mensagem',
   tagTitle: 'Encontraste-me?',
   imageLabel: 'Código QR de {{name}}',
   imageError: 'Não foi possível carregar a imagem do código.',
@@ -210,7 +214,15 @@ export const qr = {
     phone: 'O teu telefone (opcional)',
     location: 'Onde está o animal (opcional)',
     submit: 'Avisar o dono',
-    thanks: 'Obrigado! O dono de {{name}} já foi avisado.',
+    thanks: 'Obrigado! Enviámos o teu aviso ao dono de {{name}}.',
+    phoneRequired: 'O teu telefone',
+    phoneHint:
+      'Só o dono vê o teu número. Sem telefone, escreve na mensagem (10 caracteres no mínimo) como te pode encontrar.',
+    sentBefore:
+      'Já enviaste um aviso sobre {{name}} a {{when}}. Se o voltaste a encontrar, envia outro aviso.',
+    sentBeforeNoDate:
+      'Já enviaste um aviso sobre {{name}}. Se o voltaste a encontrar, envia outro aviso.',
+    sendAnother: 'Enviar outro aviso',
     openInApp: 'Abrir na app',
     activeAlertBanner: '{{name}} está dado/a como desaparecido/a',
     addLocation: 'Indicar onde está',

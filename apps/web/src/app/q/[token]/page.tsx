@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { animalAttributes } from '@/lib/alerts';
 import { copy } from '@/lib/copy';
 import { interpolate, t } from '@/lib/i18n';
-import { getPublicQr, qrDescription, qrPageUrl, qrTitle } from '@/lib/qr';
+import { getPublicQr, qrDescription, qrPageUrl, qrShare, qrTitle } from '@/lib/qr';
 import { SIGHTING_FORM_ANCHOR } from '@/lib/submit';
 
 // Never cached: a regenerated token must stop working at once, and the alert state changes.
@@ -33,8 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function QrPage({ params }: Props) {
   const { token } = await params;
-  const { animal, activeAlert, appUrl } = await getPublicQr(token);
-  const shareUrl = qrPageUrl(token);
+  const page = await getPublicQr(token);
+  const { animal, activeAlert, appUrl } = page;
+  const share = qrShare(page);
   const alertHref = activeAlert ? `/a/${encodeURIComponent(activeAlert.publicSlug)}` : null;
 
   return (
@@ -83,13 +84,12 @@ export default async function QrPage({ params }: Props) {
         </a>
       </section>
 
-      <section aria-labelledby="share-title">
-        <h2 id="share-title">{interpolate(copy.qr.shareTitle, { name: animal.name })}</h2>
-        <ShareButtons
-          shareUrl={shareUrl}
-          text={t('qr.found.shareText', { name: animal.name, url: shareUrl })}
-        />
-      </section>
+      {share ? (
+        <section aria-labelledby="share-title">
+          <h2 id="share-title">{interpolate(copy.qr.shareTitle, { name: animal.name })}</h2>
+          <ShareButtons shareUrl={share.url} text={share.text} posterHref={share.posterHref} />
+        </section>
+      ) : null}
     </main>
   );
 }

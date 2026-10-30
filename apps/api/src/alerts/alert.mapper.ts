@@ -69,15 +69,20 @@ export interface AlertMapContext {
 
 export function toAlertDto(row: AlertRow, ctx: AlertMapContext): AlertDto {
   const isMine = ctx.viewerId !== null && row.ownerId === ctx.viewerId;
+  // The exact last-seen point (often the owner's home) and the reward only help while the
+  // animal is missing: once resolved, only the owner keeps them (decision 50).
+  const redacted = !isMine && row.status !== 'ACTIVE';
   const { animal } = row;
   const dto: AlertDto = {
     id: row.id,
     publicSlug: row.publicSlug,
     status: row.status,
     lastSeenAt: row.lastSeenAt.toISOString(),
-    lastSeenLocation: { lat: ctx.lastSeen.lat, lng: ctx.lastSeen.lng },
+    lastSeenLocation: redacted
+      ? null
+      : { lat: ctx.lastSeen.lat, lng: ctx.lastSeen.lng },
     description: row.description,
-    rewardCents: row.rewardCents,
+    rewardCents: redacted ? null : row.rewardCents,
     animal: {
       id: animal.id,
       name: animal.name,
@@ -95,6 +100,7 @@ export function toAlertDto(row: AlertRow, ctx: AlertMapContext): AlertDto {
     owner: ctx.users.toPublicDto(row.owner),
     sightingsCount: row._count.sightings + (isMine ? row.sightings.length : 0),
     matchesCount: isMine ? row._count.matches : 0,
+    notifiedCount: isMine ? row.notifiedCount : null,
     isMine,
     shareUrl: alertShareUrl(ctx.webBaseUrl, row.publicSlug),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,

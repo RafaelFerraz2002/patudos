@@ -32,18 +32,22 @@ export const copy = {
     locationUnavailable: 'Não foi possível obter a tua localização. Marca o local no mapa.',
     locationPrivacy:
       'A tua localização só é usada para pôr o marcador no mapa. O dono vê o local que marcares; os outros visitantes veem um local aproximado.',
-    sightingThanks: 'Obrigado! O dono já foi avisado do teu avistamento.',
+    sightingThanks: 'Obrigado! Enviámos o teu aviso ao dono.',
     haveItTitle: 'Tenho este animal',
     haveItIntro:
       'Está contigo ou sabes onde está? Deixa uma mensagem ao dono. O teu contacto só é mostrado ao dono.',
     haveItNote: 'Mensagem para o dono',
     haveItNotePlaceholder: 'Onde está o animal, como está, como te podem contactar…',
-    haveItPhone: 'Telefone (opcional)',
-    haveItPhoneHint: 'Só o dono vê o teu número.',
+    haveItPhone: 'O teu telefone',
+    haveItPhoneHint:
+      'Só o dono vê o teu número. Sem telefone, escreve na mensagem (10 caracteres no mínimo) como te pode encontrar.',
     haveItWhere: 'Onde está (opcional)',
     haveItSubmit: 'Avisar o dono',
     haveItSubmitting: 'A avisar o dono…',
-    haveItThanks: 'Obrigado! O dono foi avisado e vai entrar em contacto contigo.',
+    haveItThanks:
+      'Obrigado! Enviámos o teu aviso ao dono, que te pode ligar para o número que deixaste.',
+    haveItThanksNoPhone:
+      'Obrigado! Enviámos o teu aviso ao dono. Sem telefone, ele só sabe o que escreveste na mensagem — se puderes, envia outro aviso com o teu número.',
     noteTooShort: 'Escreve pelo menos 3 caracteres.',
     phoneInvalid: 'Indica um número de telefone válido (9 a 20 dígitos).',
     fixErrors: 'Corrige os campos assinalados.',
@@ -61,6 +65,11 @@ export const copy = {
     locationPrivacy:
       'A tua localização só é usada para pôr o marcador no mapa. Só o dono vê o local que marcares.',
     messageTooLong: 'A mensagem pode ter no máximo {{max}} caracteres.',
+    phone: 'O teu telefone',
+    thanks:
+      'Obrigado! Enviámos o teu aviso ao dono de {{name}}, que te pode ligar para o número que deixaste.',
+    thanksNoPhone:
+      'Obrigado! Enviámos o teu aviso ao dono de {{name}}. Sem telefone, ele só sabe o que escreveste na mensagem.',
     appTitle: 'Tens a app Patudos?',
     ogBody: 'Avisa o meu dono por esta página.',
     shareTitle: 'Partilha para ajudar {{name}} a voltar para casa',

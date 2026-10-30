@@ -1,6 +1,8 @@
-import { applyDecorators } from '@nestjs/common';
+import { applyDecorators, HttpStatus } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
+  ANONYMOUS_CONTACT_MESSAGE_MIN,
+  COMMON_ERROR_CODES,
   type PublicAlert,
   type PublicSightingCreated,
   SIGHTING_NOTE_MAX,
@@ -19,17 +21,24 @@ import {
   CreateSightingDto,
   SightingDto,
 } from '../../alerts/dto/sighting.dto.js';
+import { AppError } from '../../common/errors/app-error.js';
 import { LatLngDto, trim, whenPresent } from '../../posts/dto/post.dto.js';
 
-/** `phoneSchema`'s pattern (validated with the spaces; `normalizePhone` strips them). */
-export const PHONE_PATTERN = /^\+?[0-9 ]{9,20}$/;
+import { PHONE_PATTERN } from '../../common/phone.js';
+
+export { normalizePhone, PHONE_PATTERN } from '../../common/phone.js';
 
 /**
- * Stored form of a validated phone, like `phoneSchema`'s transform. Not a class-transformer
- * Transform: that would run before validation and change what the pattern counts.
+ * 422 CONTACT_REQUIRED: an anonymous find (web "Tenho este animal", collar "Encontrei") with
+ * neither a phone nor a message of ANONYMOUS_CONTACT_MESSAGE_MIN characters — the owner could
+ * never answer it (`hasAnonymousContact`).
  */
-export function normalizePhone(phone: string): string {
-  return phone.replace(/\s+/g, '');
+export function contactRequired(): AppError {
+  return new AppError(
+    COMMON_ERROR_CODES.CONTACT_REQUIRED,
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    `Leave a phone number or a message of at least ${ANONYMOUS_CONTACT_MESSAGE_MIN} characters`,
+  );
 }
 
 /** Longest honeypot value accepted (same as the zod schemas). */
@@ -70,12 +79,17 @@ export class PublicSightingCreatedDto implements PublicSightingCreated {
 /** Mirrors `publicSightingBodySchema`: an anonymous "Vi este animal" (no photo). */
 export class PublicSightingDto extends OmitType(CreateSightingDto, [
   'photoId',
+  'kind',
+  'contactPhone',
 ] as const) {
   @Honeypot()
   website?: string;
 }
 
-/** Mirrors `publicHaveItBodySchema`: an anonymous "Encontrei este animal". */
+/**
+ * Mirrors `publicHaveItBodySchema`: an anonymous "Encontrei este animal". Without a phone the
+ * note needs ANONYMOUS_CONTACT_MESSAGE_MIN characters (422 CONTACT_REQUIRED, checked by the service).
+ */
 export class PublicHaveItDto {
   @ApiProperty({ minLength: 3, maxLength: SIGHTING_NOTE_MAX })
   @trim()

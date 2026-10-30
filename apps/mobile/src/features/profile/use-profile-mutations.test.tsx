@@ -77,9 +77,10 @@ describe('useUpdateMe', () => {
 });
 
 describe('useDeleteAccount', () => {
-  it('signs out and drops cached queries after deleting', async () => {
+  it('signs out and drops cached queries after deleting (even without the layout subscription)', async () => {
     api.delete.mockResolvedValue(undefined);
-    const removeQueries = jest.spyOn(queryClient, 'removeQueries');
+    queryClient.setQueryDefaults(['animals'], { gcTime: Infinity });
+    queryClient.setQueryData(['animals', 'mine'], [{ id: 'a' }]);
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
     await act(async () => {
@@ -89,7 +90,7 @@ describe('useDeleteAccount', () => {
 
     expect(api.delete).toHaveBeenCalledWith('secret123');
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
-    expect(removeQueries).toHaveBeenCalled();
+    expect(queryClient.getQueryData(['animals', 'mine'])).toBeUndefined();
   });
 
   it('drops the offline outbox and its photos and logs out with the push token when the session ends', async () => {

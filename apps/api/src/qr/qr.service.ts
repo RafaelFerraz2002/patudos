@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   ALERT_ERROR_CODES,
   type CursorPage,
+  hasAnonymousContact,
   QR_ERROR_CODES,
 } from '@patudos/shared';
 import { AlertsGeoRepository } from '../alerts/alerts.geo.repository.js';
@@ -28,7 +29,7 @@ import { type Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { toPosterLocale } from '../pdf/poster.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { normalizePhone } from '../public/dto/public.dto.js';
+import { contactRequired, normalizePhone } from '../public/dto/public.dto.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import {
@@ -200,7 +201,8 @@ export class QrService {
    * IP hash for anonymous scanners). When the animal has an ACTIVE alert the find is also a
    * HAVE_IT sighting on it, created without its own push: the owner gets one QR_SCAN
    * notification. The owner scanning their own tag (a test) is stored but notifies nobody.
-   * A signed-in scanner blocked either way with the owner gets 404. null = honeypot filled.
+   * A signed-in scanner blocked either way with the owner gets 404. An anonymous one must leave
+   * a phone or a message of 10+ characters (422 CONTACT_REQUIRED). null = honeypot filled.
    */
   async found(
     token: string,
@@ -210,6 +212,9 @@ export class QrService {
   ): Promise<QrScanCreatedDto | null> {
     if (isBot(dto.website)) return null;
     const animal = await this.findByToken(token);
+    // Without an account the owner can only answer through the phone or the message.
+    if (!scannerId && !hasAnonymousContact(dto.message, dto.contactPhone))
+      throw contactRequired();
     const isOwner = scannerId === animal.ownerId;
     if (
       scannerId &&
@@ -236,7 +241,7 @@ export class QrService {
       return row.id;
     });
 
-    const sightingId = isOwner
+    const haveIt = isOwner
       ? null
       : await this.haveItSighting(animal.id, scannerId, {
           location,
@@ -244,10 +249,10 @@ export class QrService {
           contactPhone,
           ipHash,
         });
-    if (sightingId) {
+    if (haveIt) {
       await this.prisma.qrScan.update({
         where: { id: scanId },
-        data: { sightingId },
+        data: { sightingId: haveIt.sightingId },
       });
     }
 
@@ -258,6 +263,8 @@ export class QrService {
           scanId,
           animalName: animal.name,
           hasContact: !!contactPhone,
+          // Found while lost: the tap opens the alert on this find (its HAVE_IT sighting).
+          ...(haveIt ?? {}),
         }),
       );
     }
@@ -288,7 +295,7 @@ export class QrService {
       contactPhone: string | null;
       ipHash: string | null;
     },
-  ): Promise<string | null> {
+  ): Promise<{ alertId: string; sightingId: string } | null> {
     const alert = await this.prisma.lostAlert.findFirst({
       where: { animalId, status: 'ACTIVE' },
       select: { id: true },
@@ -314,10 +321,11 @@ export class QrService {
           contactPhone: find.contactPhone,
           ipHash: find.ipHash,
           publicLocation: lastSeen ?? undefined,
+          locationProvided: !!find.location,
           skipNotify: true,
         },
       );
-      return sighting.id;
+      return { alertId: alert.id, sightingId: sighting.id };
     } catch (err) {
       // Resolved or deleted in the meantime: the find is still stored (and notified) as a scan.
       if (

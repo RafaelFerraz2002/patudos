@@ -51,5 +51,10 @@ env:
 - assertNotVisible:
     id: qr-share-pdf
 - pressKey: Back
+# PROD-01: with the notification permission still undecided, the "why notifications" sheet
+# follows the share; "Agora não" closes it (and is remembered on this phone).
+- tapOn:
+    text: 'Agora não'
+    optional: true
 - assertVisible:
     id: qr-image

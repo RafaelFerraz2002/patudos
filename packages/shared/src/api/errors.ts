@@ -27,5 +27,7 @@ export const COMMON_ERROR_CODES = {
   RATE_LIMITED: 'RATE_LIMITED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   NETWORK_ERROR: 'NETWORK_ERROR',
+  /** Anonymous "have it" / collar find with neither a phone nor a long enough message. */
+  CONTACT_REQUIRED: 'CONTACT_REQUIRED',
 } as const;
 export type CommonErrorCode = (typeof COMMON_ERROR_CODES)[keyof typeof COMMON_ERROR_CODES];

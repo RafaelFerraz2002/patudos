@@ -19,7 +19,8 @@ export interface PublicFormOptions<F extends string> {
   fieldOrder: readonly F[];
   /** Messages shown when the server rejects a field (422 VALIDATION_ERROR details). */
   fieldMessages: Record<F, string>;
-  successMessage: string;
+  /** Text after a successful submission; a function gets the body that was sent. */
+  successMessage: string | ((body: unknown) => string);
   /** Shown when the failure has no more specific translation. */
   fallbackMessage: string;
   /**
@@ -69,7 +70,11 @@ export function usePublicForm<F extends string>(opts: PublicFormOptions<F>) {
     if (result.kind === 'ok') {
       form.reset();
       opts.onSuccess?.();
-      setStatus({ ok: true, text: opts.successMessage });
+      const text =
+        typeof opts.successMessage === 'function'
+          ? opts.successMessage(prepared.body)
+          : opts.successMessage;
+      setStatus({ ok: true, text });
     } else if (result.kind === 'invalid' && result.fields.length > 0) {
       const serverErrs: FieldErrors<F> = {};
       for (const f of result.fields) {

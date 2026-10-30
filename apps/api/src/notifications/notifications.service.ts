@@ -84,9 +84,11 @@ export class NotificationsService {
   }
 
   /**
-   * Fan-out to everyone whose enabled alert zone covers `point`, except the author, anyone
-   * blocked either way with the author, and users who already got `PROXIMITY_PUSH_DAILY_MAX`
-   * proximity notifications in the last 24 h.
+   * Fan-out to everyone whose enabled alert zone covers `point`, except the author and anyone
+   * blocked either way with the author. Everyone gets the notification in the inbox; only
+   * those who were pushed fewer than `PROXIMITY_PUSH_DAILY_MAX` proximity notifications in the
+   * last 24 h get a push too (decision 53: over the cap a nearby alert is never dropped, and
+   * only rows actually pushed — `pushedAt` set — count). `notified` = inbox rows written.
    */
   async notifyNearby(input: {
     type: ProximityType;
@@ -106,18 +108,15 @@ export class NotificationsService {
       where: {
         userId: { in: hits.map((h) => h.userId) },
         type: { in: [...PROXIMITY_TYPES] },
+        pushedAt: { not: null },
         createdAt: { gt: new Date(Date.now() - DAY_MS) },
       },
       _count: { _all: true },
     });
-    const sent = new Map(counts.map((c) => [c.userId, c._count._all]));
-    const eligible = hits.filter(
-      (h) => (sent.get(h.userId) ?? 0) < this.dailyMax,
-    );
-    if (eligible.length === 0) return { notified: 0 };
+    const pushed = new Map(counts.map((c) => [c.userId, c._count._all]));
 
     const rows = await this.prisma.notification.createManyAndReturn({
-      data: eligible.map((h) => ({
+      data: hits.map((h) => ({
         userId: h.userId,
         type: input.type,
         payload: input.payload(
@@ -127,12 +126,14 @@ export class NotificationsService {
       select: { id: true, userId: true, payload: true },
     });
     await this.deliver(
-      rows.map((r) => ({
-        id: r.id,
-        userId: r.userId,
-        type: input.type,
-        payload: r.payload as Record<string, unknown>,
-      })),
+      rows
+        .filter((r) => (pushed.get(r.userId) ?? 0) < this.dailyMax)
+        .map((r) => ({
+          id: r.id,
+          userId: r.userId,
+          type: input.type,
+          payload: r.payload as Record<string, unknown>,
+        })),
     );
     return { notified: rows.length };
   }

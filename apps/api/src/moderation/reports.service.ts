@@ -272,12 +272,21 @@ export class ReportsService {
     throw invalidAction(`HIDE_CONTENT does not apply to ${type}`);
   }
 
-  /** A suspended user's live alerts and found reports stop showing up for everyone. */
+  /**
+   * A suspended user's live alerts and found reports stop showing up for everyone, and they
+   * stop receiving anything: their alert zone is switched off and their devices are dropped
+   * (a scammer kept getting "dog lost 800 m away" pushes — decision 54).
+   */
   private async takeDownLostAndFound(
     tx: Db,
     userId: string,
     now: Date,
   ): Promise<void> {
+    await tx.alertZone.updateMany({
+      where: { userId },
+      data: { enabled: false },
+    });
+    await tx.device.deleteMany({ where: { userId } });
     await tx.lostAlert.updateMany({
       where: { ownerId: userId, status: 'ACTIVE' },
       data: { status: 'CANCELLED', resolvedAt: now },

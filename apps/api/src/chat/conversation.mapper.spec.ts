@@ -143,11 +143,17 @@ describe('toConversationDto / toMessageDto', () => {
     createdAt: new Date('2026-09-21T10:00:00.000Z'),
     readAt: null,
   };
-  const person = (id: string, name: string, c: typeof ownerContacts) => ({
+  const person = (
+    id: string,
+    name: string,
+    c: typeof ownerContacts,
+    status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE',
+  ) => ({
     id,
     displayName: name,
     createdAt: created,
     avatarPhoto: null,
+    status,
     ...c,
   });
   const full: ConversationRow = {
@@ -176,7 +182,7 @@ describe('toConversationDto / toMessageDto', () => {
       context: { title: 'Bolinhas', thumb: null },
     });
     expect(conversationSchema.parse(dto)).toEqual(dto);
-    expect(dto.other?.id).toBe(OWNER);
+    expect(dto.other).toMatchObject({ id: OWNER, suspended: false });
     expect(dto.otherContacts).toEqual({
       phone: ownerContacts.phone,
       email: null,
@@ -185,6 +191,18 @@ describe('toConversationDto / toMessageDto', () => {
     expect(dto.unreadCount).toBe(1);
     expect(dto.lastMessage?.body).toBe('Olá');
     expect(dto.contextTitle).toBe('Bolinhas');
+  });
+
+  it('flags a suspended counterpart', () => {
+    const dto = toConversationDto(
+      {
+        ...full,
+        otherUser: person(OTHER, 'Rui', otherContacts, 'SUSPENDED'),
+      },
+      { callerId: OWNER, users, context: { title: 'Bolinhas', thumb: null } },
+    );
+    expect(conversationSchema.parse(dto)).toEqual(dto);
+    expect(dto.other).toMatchObject({ id: OTHER, suspended: true });
   });
 
   it('shows other: null when the counterpart was deleted', () => {

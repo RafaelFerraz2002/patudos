@@ -28,6 +28,7 @@ import {
   makeAdmin,
   minutesAgo,
   registerUser,
+  remoteSpot,
   TEST_PASSWORD,
   type TestUser,
   uploadTestPhoto,
@@ -407,6 +408,101 @@ describe('alerts & sightings (e2e)', () => {
         ])
           expect(raw).not.toContain(leak);
       }
+    });
+
+    it('tells the owner how many people nearby were notified (notifiedCount)', async () => {
+      const spot = remoteSpot();
+      const { owner, animal } = await ownerWithAnimal();
+      for (let i = 0; i < 2; i++) {
+        const neighbour = await registerUser(app);
+        await http()
+          .put('/v1/me/alert-zone')
+          .set(neighbour.auth)
+          .send({ location: spot, radiusM: 5000 })
+          .expect(200);
+      }
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenLocation: spot,
+      });
+      // Counted after the response.
+      expect(alert.notifiedCount).toBeNull();
+      await flushBackgroundJobs();
+      const own = alertSchema.parse(
+        (await getAlert(alert.id, owner.auth).expect(200)).body,
+      );
+      expect(own.notifiedCount).toBe(2);
+      // Owner-only.
+      const other = await registerUser(app);
+      expect(
+        (await getAlert(alert.id, other.auth).expect(200)).body.notifiedCount,
+      ).toBeNull();
+
+      // Nobody's zone covers the spot: 0, not null.
+      const lonely = await ownerWithAnimal('Sozinho');
+      const alone = await createTestAlert(
+        app,
+        lonely.owner.auth,
+        lonely.animal.id,
+        {
+          lastSeenLocation: remoteSpot(),
+        },
+      );
+      await flushBackgroundJobs();
+      expect(
+        (await getAlert(alone.id, lonely.owner.auth).expect(200)).body
+          .notifiedCount,
+      ).toBe(0);
+    });
+
+    it('a FOUND alert is read-only for others: no exact point, no reward, no writes', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        rewardCents: 5000,
+      });
+      await http()
+        .post(`/v1/alerts/${alert.id}/found`)
+        .set(owner.auth)
+        .send({})
+        .expect(200);
+      const other = await registerUser(app);
+      for (const res of [
+        await getAlert(alert.id, other.auth).expect(200),
+        await getAlert(alert.id).expect(200),
+      ]) {
+        const dto = alertSchema.parse(res.body);
+        expect(dto).toMatchObject({
+          status: 'FOUND',
+          isMine: false,
+          lastSeenLocation: null,
+          rewardCents: null,
+        });
+      }
+      // The owner still sees everything.
+      const own = alertSchema.parse(
+        (await getAlert(alert.id, owner.auth).expect(200)).body,
+      );
+      expect(own).toMatchObject({ lastSeenLocation: PORTO, rewardCents: 5000 });
+      // Writes, the sightings list and new chats stay ACTIVE-only.
+      await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(other.auth)
+        .send({ seenAt: minutesAgo(5), location: PORTO })
+        .expect(422);
+      await http()
+        .get(`/v1/alerts/${alert.id}/sightings`)
+        .set(other.auth)
+        .expect(404);
+      await http()
+        .post('/v1/conversations')
+        .set(other.auth)
+        .send({ contextType: 'ALERT', contextId: alert.id })
+        .expect(404);
+      // Blocked either way: still 404.
+      await http()
+        .post(`/v1/users/${other.user.id}/block`)
+        .set(owner.auth)
+        .expect(204);
+      await getAlert(alert.id, other.auth).expect(404);
     });
 
     it('a CANCELLED alert is 404 for others and 200 for the owner; unknown ids are 404', async () => {
@@ -939,6 +1035,90 @@ describe('alerts & sightings (e2e)', () => {
         (await getAlert(alert.id, stranger.auth).expect(200)).body,
       );
       expect(count.sightingsCount).toBe(1);
+    });
+
+    it('kind HAVE_IT ("Está comigo"): HAVE_IT push, private to the owner, phone only for them', async () => {
+      const { owner, animal } = await ownerWithAnimal('Pipoca');
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const finder = await registerUser(app, { displayName: 'Quem tem' });
+
+      const bad = await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(finder.auth)
+        .send({
+          seenAt: minutesAgo(1),
+          location: PORTO,
+          kind: 'HAVE_IT',
+          contactPhone: 'liga-me',
+        })
+        .expect(422);
+      expect(bad.body.details).toEqual([
+        expect.objectContaining({ field: 'contactPhone' }),
+      ]);
+      await http()
+        .post(`/v1/alerts/${alert.id}/sightings`)
+        .set(finder.auth)
+        .send({ seenAt: minutesAgo(1), location: PORTO, kind: 'LOST' })
+        .expect(422);
+
+      const created = sightingSchema.parse(
+        await createTestSighting(app, finder.auth, alert.id, {
+          location: PORTO,
+          kind: 'HAVE_IT',
+          contactPhone: '+351 913 000 111',
+          note: 'Está comigo em casa',
+        }),
+      );
+      expect(created.kind).toBe('HAVE_IT');
+      expect(created).not.toHaveProperty('contactPhone');
+
+      await flushBackgroundJobs();
+      const notes = await prisma.notification.findMany({
+        where: { userId: owner.user.id },
+      });
+      expect(notes.map((n) => n.type)).toEqual(['HAVE_IT']);
+      expect(notes[0]!.payload).toEqual({
+        alertId: alert.id,
+        sightingId: created.id,
+        animalName: 'Pipoca',
+      });
+
+      const asOwner = sightingPageSchema.parse(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/sightings`)
+            .set(owner.auth)
+            .expect(200)
+        ).body,
+      );
+      expect(asOwner.items[0]).toMatchObject({
+        id: created.id,
+        kind: 'HAVE_IT',
+        contactPhone: '+351913000111',
+        reporter: expect.objectContaining({ id: finder.user.id }),
+      });
+      // Everyone else (the finder included) never lists it, and it is not counted.
+      for (const auth of [finder.auth, undefined]) {
+        const req = http().get(`/v1/alerts/${alert.id}/sightings`);
+        const res = await (auth ? req.set(auth) : req).expect(200);
+        expect(sightingPageSchema.parse(res.body).items).toEqual([]);
+      }
+      expect(
+        alertSchema.parse(
+          (await getAlert(alert.id, finder.auth).expect(200)).body,
+        ).sightingsCount,
+      ).toBe(0);
+
+      // A plain sighting never keeps a phone.
+      const seen = sightingSchema.parse(
+        await createTestSighting(app, finder.auth, alert.id, {
+          contactPhone: '+351 913 000 222',
+        }),
+      );
+      const row = await prisma.sighting.findUniqueOrThrow({
+        where: { id: seen.id },
+      });
+      expect(row).toMatchObject({ kind: 'SEEN', contactPhone: null });
     });
 
     it('rejects a photo that is not the reporter’s (404 PHOTO_NOT_FOUND)', async () => {

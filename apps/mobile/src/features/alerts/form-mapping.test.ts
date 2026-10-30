@@ -234,6 +234,53 @@ describe('validateSightingForm', () => {
   });
 });
 
+describe('validateSightingForm — "Está comigo"', () => {
+  const base = {
+    seenAt: '2026-09-26T11:30:00.000Z',
+    location: { lat: 41.15, lng: -8.61 },
+    note: 'Está comigo em casa',
+    photoId: null,
+  };
+
+  it('sends kind HAVE_IT with the phone as typed (the API normalizes it)', () => {
+    expect(
+      validateSightingForm({ ...base, kind: 'HAVE_IT', contactPhone: ' 912 345 678 ' }, NOW),
+    ).toEqual({
+      ok: true,
+      body: {
+        seenAt: base.seenAt,
+        location: base.location,
+        note: 'Está comigo em casa',
+        kind: 'HAVE_IT',
+        contactPhone: '912 345 678',
+      },
+    });
+  });
+
+  it('the phone is optional (the owner can message a signed-in finder)', () => {
+    expect(validateSightingForm({ ...base, kind: 'HAVE_IT', contactPhone: '  ' }, NOW)).toEqual({
+      ok: true,
+      body: { seenAt: base.seenAt, location: base.location, note: base.note, kind: 'HAVE_IT' },
+    });
+  });
+
+  it('rejects a phone the API would refuse', () => {
+    expect(
+      validateSightingForm({ ...base, kind: 'HAVE_IT', contactPhone: 'liga-me' }, NOW),
+    ).toEqual({
+      ok: false,
+      errors: { contactPhone: { key: 'sightings.form.errors.contactPhone' } },
+    });
+  });
+
+  it('"Vi-o" never sends a kind or a phone', () => {
+    const result = validateSightingForm({ ...base, kind: 'SEEN', contactPhone: '912345678' }, NOW);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.body).not.toHaveProperty('kind');
+    expect(result.ok && result.body).not.toHaveProperty('contactPhone');
+  });
+});
+
 describe('sightingIssuesToErrors', () => {
   it('keeps the SEEN_AT_* code of a zod refine on the date field', () => {
     expect(

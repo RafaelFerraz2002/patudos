@@ -3,8 +3,8 @@ import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { Section } from '@/components/ui/Section';
+import { usePushPermission } from '@/notifications/use-push-permission';
 import { spacing, useTheme } from '@/theme';
-import { usePushPermission } from './use-push-permission';
 
 /** Push opt-in: explains why before the system prompt; blocked → the settings app. */
 export function PushSection() {

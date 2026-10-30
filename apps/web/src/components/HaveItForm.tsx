@@ -1,6 +1,6 @@
 'use client';
 
-import { SIGHTING_NOTE_MAX } from '@patudos/shared';
+import { hasAnonymousContact, SIGHTING_NOTE_MAX } from '@patudos/shared';
 import { useState } from 'react';
 import { copy } from '@/lib/copy';
 import { t } from '@/lib/i18n';
@@ -28,7 +28,10 @@ export interface HaveItFormFields {
   wherePrivacy: string;
   submit: string;
   submitting: string;
+  /** After sending with a phone. */
   thanks: string;
+  /** After sending without a phone: no promise that the owner will call. */
+  thanksNoPhone: string;
   /** Shown when a failure has no more specific translation. */
   failed: string;
 }
@@ -46,6 +49,7 @@ const DEFAULT_FIELDS: HaveItFormFields = {
   submit: copy.form.haveItSubmit,
   submitting: copy.form.haveItSubmitting,
   thanks: copy.form.haveItThanks,
+  thanksNoPhone: copy.form.haveItThanksNoPhone,
   failed: t('sightings.form.errors.generic'),
 };
 
@@ -74,7 +78,8 @@ interface Props {
 
 /**
  * "Tenho este animal" (alert page) / "Encontrei este animal" (collar QR page): message to the
- * owner, optional phone and location, anonymous.
+ * owner, phone and optional location, anonymous. Without a phone the message needs 10+
+ * characters (CONTACT_REQUIRED): nobody can answer an anonymous visitor otherwise.
  */
 export function HaveItForm({
   url,
@@ -89,6 +94,7 @@ export function HaveItForm({
   const fields = { ...DEFAULT_FIELDS, ...overrides };
   const [location, setLocation] = useState<MapPoint | null>(null);
   const noteMessage = noteRequired ? copy.form.noteTooShort : fields.noteTooLong;
+  const contactRequired = t('errors.CONTACT_REQUIRED');
   const {
     fieldErrors: errors,
     status,
@@ -105,7 +111,10 @@ export function HaveItForm({
       contactPhone: copy.form.phoneInvalid,
       location: t('sightings.form.errors.location'),
     },
-    successMessage: fields.thanks,
+    successMessage: (body) =>
+      (body as { contactPhone: string | null }).contactPhone ? fields.thanks : fields.thanksNoPhone,
+    // Anonymous: the owner can only answer through the phone or what the message says.
+    codeFields: { CONTACT_REQUIRED: { field: 'contactPhone', message: contactRequired } },
     fallbackMessage: fields.failed,
     onSuccess: () => setLocation(null),
     prepare: (data) => {
@@ -116,6 +125,8 @@ export function HaveItForm({
       if (noteRequired && note.length < NOTE_MIN) errors[noteField] = copy.form.noteTooShort;
       else if (note.length > noteMax) errors[noteField] = fields.noteTooLong;
       if (phone && !PHONE_RE.test(phone)) errors.contactPhone = copy.form.phoneInvalid;
+      else if (!errors[noteField] && !hasAnonymousContact(note, phone))
+        errors.contactPhone = contactRequired;
       if (Object.keys(errors).length > 0) return { errors };
       return {
         body: {

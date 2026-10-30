@@ -33,10 +33,12 @@ import {
   useSendMessage,
 } from '@/features/chat/queries';
 import { ScamNotice } from '@/features/chat/ScamNotice';
+import { SharedContactsCard } from '@/features/chat/SharedContactsCard';
 import { SharingSheet } from '@/features/chat/SharingSheet';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatShortDate } from '@/features/posts/time';
 import { useBlockUser } from '@/features/posts/use-moderation';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function ConversationScreen() {
@@ -99,6 +101,8 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const other = conversation.other;
+  // Suspended by moderation (often a scam): a fixed warning, and no more messages to them.
+  const suspended = other?.suspended ?? false;
   const otherName = other?.displayName ?? t('chat.deletedUser');
   const messages = useMemo(() => flattenMessages(messagesQuery.data), [messagesQuery.data]);
   const items = useMemo(() => {
@@ -118,13 +122,15 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
     }
   }, [messagesQuery]);
 
-  const canSend = other !== null && draft.trim().length > 0 && !send.isPending;
+  const canSend = other !== null && !suspended && draft.trim().length > 0 && !send.isPending;
   const submit = () => {
     const body = draft.trim();
-    if (!body || other === null) return;
+    if (!body || other === null || suspended) return;
     setDraft('');
     setNotice(null);
     send.mutate(body, {
+      // Without push the reply only shows when the app is opened (PROD-01).
+      onSuccess: () => void askForPushAt('chatMessage'),
       onError: () => {
         // Give the text back so nothing typed is lost.
         setDraft((current) => (current ? current : body));
@@ -222,12 +228,24 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0}
       >
         <ScamNotice />
+        {suspended ? (
+          <View style={styles.notice} testID="chat-suspended">
+            <Notice kind="error" text={t('chat.suspendedWarning')} />
+          </View>
+        ) : null}
         <Text
           style={[styles.context, { color: colors.muted, borderBottomColor: colors.border }]}
           numberOfLines={1}
         >
           {conversationContext(conversation, t, i18n.language)}
         </Text>
+        {other && !suspended ? (
+          <SharedContactsCard
+            name={otherName}
+            phone={conversation.otherContacts.phone}
+            email={conversation.otherContacts.email}
+          />
+        ) : null}
         {notice ? (
           <View style={styles.notice}>
             <Notice kind={notice.kind} text={notice.text} />
@@ -235,9 +253,12 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
         ) : null}
         <View style={styles.fill}>{body}</View>
 
-        {other === null ? (
+        {other === null || suspended ? (
           <View style={[styles.composer, { borderTopColor: colors.border }]}>
-            <Notice kind="info" text={t('chat.deletedUserBody')} />
+            <Notice
+              kind="info"
+              text={t(other === null ? 'chat.deletedUserBody' : 'chat.suspendedBody')}
+            />
           </View>
         ) : (
           <View

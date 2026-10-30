@@ -42,6 +42,7 @@ export function toSightingDto(
     seenAt: row.seenAt.toISOString(),
     location: { lat: point.lat, lng: point.lng },
     approximate: !ctx.isOwner,
+    locationProvided: row.locationProvided,
     note: row.note,
     photo: row.photo ? toPhotoDto(row.photo, ctx.storage) : null,
     reporter: row.reporter ? ctx.users.toPublicDto(row.reporter) : null,

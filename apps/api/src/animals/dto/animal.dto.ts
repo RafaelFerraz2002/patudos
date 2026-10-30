@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  type AnimalActiveAlert,
   ANIMAL_MAX_PHOTOS,
   BIRTH_PRECISION,
   type Breed,
@@ -47,6 +48,13 @@ export class BreedDto implements Breed {
   @ApiProperty({ example: 'Portuguese Water Dog' }) nameEn!: string;
 }
 
+/** Mirrors `animalActiveAlertSchema`: never the last-seen point. */
+export class AnimalActiveAlertDto implements AnimalActiveAlert {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() publicSlug!: string;
+  @ApiProperty() lastSeenAt!: string;
+}
+
 export class PublicAnimalDto implements PublicAnimal {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
@@ -68,6 +76,12 @@ export class PublicAnimalDto implements PublicAnimal {
   @ApiProperty() followersCount!: number;
   @ApiProperty() postsCount!: number;
   @ApiProperty() followedByMe!: boolean;
+  @ApiProperty({
+    type: AnimalActiveAlertDto,
+    nullable: true,
+    description: 'The ACTIVE lost alert, if any (no location)',
+  })
+  activeAlert!: AnimalActiveAlertDto | null;
   @ApiProperty() createdAt!: string;
 }
 

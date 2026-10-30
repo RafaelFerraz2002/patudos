@@ -28,10 +28,14 @@ export const alertSchema = z.object({
   id: z.uuid(),
   publicSlug: z.string(),
   status: z.enum(ALERT_STATUS),
-  /** Exact by design (PLAN §2); the form warns the owner. */
   lastSeenAt: z.iso.datetime(),
-  lastSeenLocation: latLngSchema,
+  /**
+   * Exact by design while the alert is ACTIVE (PLAN §2; the form warns the owner). Null for
+   * everyone but the owner once it is resolved (a FOUND alert stays readable, decision 50).
+   */
+  lastSeenLocation: latLngSchema.nullable(),
   description: z.string().nullable(),
+  /** Null when there is none, and for everyone but the owner once the alert is resolved. */
   rewardCents: z.number().int().nullable(),
   animal: alertAnimalSchema,
   photos: z.array(photoSchema),
@@ -39,6 +43,11 @@ export const alertSchema = z.object({
   sightingsCount: z.number().int(),
   /** Non-dismissed matches; only meaningful (non-zero) for the owner. */
   matchesCount: z.number().int(),
+  /**
+   * Owner only: how many people nearby were told when the alert went out (their alert zone
+   * covered the last-seen point). Null for others and until that fan-out has run.
+   */
+  notifiedCount: z.number().int().nullable(),
   isMine: z.boolean(),
   /** Link to the public web page of the alert; always present (anyone can share it). */
   shareUrl: z.string(),
@@ -85,6 +94,11 @@ export const sightingSchema = z.object({
   /** Exact for the alert owner; fuzzed ~100–300 m for everyone else (`approximate: true`). */
   location: latLngSchema,
   approximate: z.boolean(),
+  /**
+   * false: sent without a location ("have it" / collar find); `location` is then the alert's
+   * last-seen point as a placeholder and is never drawn on the trail or the map.
+   */
+  locationProvided: z.boolean(),
   note: z.string().nullable(),
   photo: photoSchema.nullable(),
   /** null = anonymous (web). */
@@ -138,10 +152,17 @@ const createSightingBodyShape = z.object({
   note: z.string().trim().max(SIGHTING_NOTE_MAX).nullable().optional(),
   photoId: z.uuid().nullable().optional(),
 });
-export const createSightingBodySchema = createSightingBodyShape.refine(
-  seenAtNotInFuture,
-  SEEN_AT_IN_FUTURE_ISSUE,
-);
+/**
+ * Signed-in "Vi este animal" (`kind` SEEN, the default) or "Está comigo" (`kind` HAVE_IT,
+ * private to the alert owner, who gets a HAVE_IT push). `contactPhone` is only kept on a
+ * HAVE_IT (ignored on SEEN) and only the alert owner ever sees it.
+ */
+export const createSightingBodySchema = createSightingBodyShape
+  .extend({
+    kind: z.enum(SIGHTING_KIND).optional(),
+    contactPhone: phoneSchema.nullable().optional(),
+  })
+  .refine(seenAtNotInFuture, SEEN_AT_IN_FUTURE_ISSUE);
 export type CreateSightingBody = z.input<typeof createSightingBodySchema>;
 
 // ---------- public (web, anonymous) ----------
@@ -165,15 +186,39 @@ export const publicSightingBodySchema = createSightingBodyShape
 export type PublicSightingBody = z.input<typeof publicSightingBodySchema>;
 
 /**
- * Anonymous "Encontrei este animal". Without `location` the alert's last-seen point is used.
- * `contactPhone` is only ever shown to the alert owner. `website` is a honeypot.
+ * Shortest message that counts as a way back to an anonymous finder when they leave no phone
+ * (e.g. "Está comigo no café da esquina"): the owner can't chat with someone without an account.
  */
-export const publicHaveItBodySchema = z.object({
-  note: z.string().trim().min(3).max(SIGHTING_NOTE_MAX),
-  contactPhone: phoneSchema.nullable().optional(),
-  location: latLngSchema.nullable().optional(),
-  website: z.string().max(200).optional(),
-});
+export const ANONYMOUS_CONTACT_MESSAGE_MIN = 10;
+
+/**
+ * Whether an anonymous "have it" / collar find leaves the owner a way back: a phone, or a
+ * message of at least ANONYMOUS_CONTACT_MESSAGE_MIN characters. Signed-in finders are exempt
+ * (the owner can message them in the app). Pure, so the API and the web agree.
+ */
+export function hasAnonymousContact(
+  message: string | null | undefined,
+  contactPhone: string | null | undefined,
+): boolean {
+  return !!contactPhone?.trim() || (message?.trim().length ?? 0) >= ANONYMOUS_CONTACT_MESSAGE_MIN;
+}
+
+/** Zod issue of the rule above: its message is the API error code (`CONTACT_REQUIRED`). */
+export const CONTACT_REQUIRED_ISSUE = { message: 'CONTACT_REQUIRED', path: ['contactPhone'] };
+
+/**
+ * Anonymous "Encontrei este animal". Without `location` the alert's last-seen point is used.
+ * `contactPhone` is only ever shown to the alert owner; without it the note needs at least
+ * ANONYMOUS_CONTACT_MESSAGE_MIN characters (`CONTACT_REQUIRED`). `website` is a honeypot.
+ */
+export const publicHaveItBodySchema = z
+  .object({
+    note: z.string().trim().min(3).max(SIGHTING_NOTE_MAX),
+    contactPhone: phoneSchema.nullable().optional(),
+    location: latLngSchema.nullable().optional(),
+    website: z.string().max(200).optional(),
+  })
+  .refine((b) => hasAnonymousContact(b.note, b.contactPhone), CONTACT_REQUIRED_ISSUE);
 export type PublicHaveItBody = z.input<typeof publicHaveItBodySchema>;
 
 export const publicSightingCreatedSchema = z.object({ id: z.uuid() });

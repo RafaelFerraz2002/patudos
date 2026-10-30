@@ -12,7 +12,7 @@ import {
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
-import { registerUser, type TestUser } from './helpers.js';
+import { createTestAlert, registerUser, type TestUser } from './helpers.js';
 
 const MICROCHIP = '620098100123456';
 const MIXED = 'Sem raça definida';
@@ -472,6 +472,78 @@ describe('animals (e2e)', () => {
         .delete(`/v1/animals/${animal.id}`)
         .set(owner.auth)
         .expect(404);
+    });
+  });
+
+  describe('GET /animals/:id — activeAlert', () => {
+    it('everyone sees the ACTIVE alert (id, slug, lastSeenAt) but never its location', async () => {
+      const owner = await registerUser(app);
+      const stranger = await registerUser(app);
+      const animal = await createAnimal(owner);
+      const before = publicAnimalSchema.parse(
+        (await http().get(`/v1/animals/${animal.id}`).expect(200)).body,
+      );
+      expect(before.activeAlert).toBeNull();
+
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenLocation: { lat: 41.1234567, lng: -8.6543219 },
+      });
+      const expected = {
+        id: alert.id,
+        publicSlug: alert.publicSlug,
+        lastSeenAt: alert.lastSeenAt,
+      };
+      for (const auth of [owner.auth, stranger.auth, undefined]) {
+        const req = http().get(`/v1/animals/${animal.id}`);
+        const res = await (auth ? req.set(auth) : req).expect(200);
+        expect(res.body.activeAlert).toEqual(expected);
+        const json = JSON.stringify(res.body);
+        expect(json).not.toContain('41.123');
+        expect(json).not.toContain('8.654');
+        expect(json).not.toContain('lastSeenLocation');
+      }
+      const mine = await http()
+        .get('/v1/me/animals')
+        .set(owner.auth)
+        .expect(200);
+      expect(mine.body[0].activeAlert).toEqual(expected);
+
+      await http()
+        .post(`/v1/alerts/${alert.id}/found`)
+        .set(owner.auth)
+        .send({})
+        .expect(200);
+      const after = await http()
+        .get(`/v1/animals/${animal.id}`)
+        .set(stranger.auth)
+        .expect(200);
+      expect(after.body.activeAlert).toBeNull();
+    });
+  });
+
+  describe('DELETE with an ACTIVE alert', () => {
+    it('422 ANIMAL_HAS_ACTIVE_ALERT until the alert is resolved', async () => {
+      const owner = await registerUser(app);
+      const animal = await createAnimal(owner);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const res = await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(422);
+      expect(res.body).toMatchObject({
+        code: 'ANIMAL_HAS_ACTIVE_ALERT',
+        details: { alertId: alert.id },
+      });
+      expect(await prisma.lostAlert.count({ where: { id: alert.id } })).toBe(1);
+
+      await http()
+        .post(`/v1/alerts/${alert.id}/cancel`)
+        .set(owner.auth)
+        .expect(200);
+      await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(204);
     });
   });
 

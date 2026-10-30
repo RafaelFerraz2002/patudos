@@ -6,6 +6,7 @@ import {
   createSightingBodySchema,
   type LatLng,
   SIGHTING_NOTE_MAX,
+  type SightingKind,
   sightingSeenAtError,
 } from '@patudos/shared';
 
@@ -153,7 +154,7 @@ export function validateAlertForm(
   return { ok: true, body };
 }
 
-export type SightingField = 'seenAt' | 'location' | 'note';
+export type SightingField = 'seenAt' | 'location' | 'note' | 'contactPhone';
 export type SightingFieldErrors = Partial<Record<SightingField, FieldMessage>>;
 
 export interface SightingFormValues {
@@ -161,9 +162,13 @@ export interface SightingFormValues {
   location: LatLng | null;
   note: string;
   photoId: string | null;
+  /** "Vi-o" (SEEN, the default) or "Está comigo" (HAVE_IT: private to the owner, with a phone). */
+  kind?: SightingKind;
+  /** Only sent with HAVE_IT; optional. */
+  contactPhone?: string;
 }
 
-const SIGHTING_FIELDS: readonly SightingField[] = ['seenAt', 'location', 'note'];
+const SIGHTING_FIELDS: readonly SightingField[] = ['seenAt', 'location', 'note', 'contactPhone'];
 
 export function sightingFieldMessage(field: SightingField): FieldMessage {
   return field === 'note'
@@ -213,11 +218,15 @@ export function validateSightingForm(
   lastSeenAt: string | null = null,
 ): SightingValidation {
   const note = values.note.trim();
+  const haveIt = values.kind === 'HAVE_IT';
+  const phone = haveIt ? (values.contactPhone?.trim() ?? '') : '';
   const body: CreateSightingBody = {
     seenAt: values.seenAt,
     location: values.location ?? (undefined as unknown as LatLng),
     note: note ? note : null,
     ...(values.photoId ? { photoId: values.photoId } : {}),
+    ...(haveIt ? { kind: 'HAVE_IT' as const } : {}),
+    ...(phone ? { contactPhone: phone } : {}),
   };
   const parsed = createSightingBodySchema.safeParse(body);
   const errors = parsed.success ? {} : sightingIssuesToErrors(parsed.error.issues);

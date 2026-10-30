@@ -8,6 +8,7 @@ import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { errorMessageKey, fieldForError } from '@/features/auth/error-message';
 import { useFormState } from '@/features/auth/use-form-state';
+import { usePendingOutboxGuard } from '@/features/profile/use-pending-outbox-guard';
 import { useDeleteAccount } from '@/features/profile/use-profile-mutations';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -17,17 +18,22 @@ export default function DeleteAccountScreen() {
   const router = useRouter();
   const form = useFormState({ password: '' });
   const remove = useDeleteAccount();
+  const outboxGuard = usePendingOutboxGuard();
 
   const submit = () => {
     if (remove.isPending) return;
     if (!form.values.password) return form.setFieldError('password', 'auth.validation.required');
-    remove.mutate(form.values.password, {
-      onSuccess: () => router.replace('/(tabs)/profile'),
-      onError: (err) => {
-        const field = fieldForError(err);
-        if (field) form.setFieldError(field, errorMessageKey(err));
-      },
-    });
+    const password = form.values.password;
+    // Deleting the account ends the session, which drops unsent offline creations: ask first.
+    outboxGuard.guard(() =>
+      remove.mutate(password, {
+        onSuccess: () => router.replace('/(tabs)/profile'),
+        onError: (err) => {
+          const field = fieldForError(err);
+          if (field) form.setFieldError(field, errorMessageKey(err));
+        },
+      }),
+    );
   };
 
   const formError = remove.error && !fieldForError(remove.error) ? remove.error : null;
@@ -86,6 +92,7 @@ export default function DeleteAccountScreen() {
           onPress={() => router.back()}
         />
       </FormScreen>
+      {outboxGuard.sheet}
     </>
   );
 }

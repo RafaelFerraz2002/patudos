@@ -25,6 +25,7 @@ import { LocationPicker } from '@/features/alerts/LocationPicker';
 import { usePinLocation } from '@/features/alerts/use-pin-location';
 import { usePhotoUploads } from '@/features/animals/use-photo-uploads';
 import { LocationCard } from '@/features/feed/LocationCard';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { radius, spacing, useTheme } from '@/theme';
 import { describeFoundError } from './api-errors';
 import {
@@ -88,6 +89,8 @@ export function FoundForm() {
       { body: result.body, localPhotoUris: uploads.entries.map((e) => e.localUri) },
       {
         onSuccess: (outcome) => {
+          // Matches and the owner's messages only reach the finder in time as pushes (PROD-01).
+          void askForPushAt('foundReport');
           if (outcome.queued) {
             setQueued(true);
             return;

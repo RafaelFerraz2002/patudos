@@ -786,6 +786,62 @@ describe('found reports & matching (e2e)', () => {
 
   // ---------- read / update ----------
 
+  describe('match lists order', () => {
+    it('lists the most likely match first: score DESC, then newest, with a matching cursor', async () => {
+      // Far from every other fixture: only the matches inserted below exist.
+      const { owner, alert } = await lostDog({
+        lat: -20 - Math.random() * 5,
+        lng: 60 + Math.random() * 5,
+      });
+      const scores = [55, 99, 64, 99, 80];
+      const ids: { id: string; score: number }[] = [];
+      for (const score of scores) {
+        const finder = await registerUser(app);
+        const { report } = await createTestFoundReport(app, finder.auth);
+        const match = await prisma.match.create({
+          data: {
+            alertId: alert.id,
+            foundReportId: report.id,
+            strategy: 'rules-v1',
+            score,
+            reasons: [],
+          },
+        });
+        ids.push({ id: match.id, score });
+      }
+      // Same score: the newer one first.
+      const expected = [...ids]
+        .reverse()
+        .sort((a, b) => b.score - a.score)
+        .map((m) => m.id);
+
+      const walked: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const q: string = cursor ? `&cursor=${cursor}` : '';
+        const page = matchPageSchema.parse(
+          (
+            await http()
+              .get(`/v1/alerts/${alert.id}/matches?limit=2${q}`)
+              .set(owner.auth)
+              .expect(200)
+          ).body,
+        );
+        walked.push(...page.items.map((m) => m.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(walked).toEqual(expected);
+      expect(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/matches?cursor=bm9wZQ`)
+            .set(owner.auth)
+            .expect(400)
+        ).body.code,
+      ).toBe('INVALID_CURSOR');
+    });
+  });
+
   describe('PATCH /found-reports/:id', () => {
     it('lets the reporter edit the note and resolve the report; others get 404', async () => {
       const spot = freshSpot();

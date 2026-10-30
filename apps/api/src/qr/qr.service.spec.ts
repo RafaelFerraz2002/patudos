@@ -15,7 +15,7 @@ const POINT = { lat: 41.1579, lng: -8.6291 };
  * alert is resolved or deleted in between) can't be timed from an e2e test, so the service
  * runs here against stubs.
  */
-function setup(sightingError: AppError | Error) {
+function setup(sightingResult: AppError | Error | { id: string }) {
   const qrScanUpdate = vi.fn();
   const prisma = {
     animal: {
@@ -31,7 +31,14 @@ function setup(sightingError: AppError | Error) {
       fn({ qrScan: { create: vi.fn(async () => ({ id: SCAN_ID })) } }),
     ),
   };
-  const sightings = { create: vi.fn().mockRejectedValue(sightingError) };
+  const sightings = {
+    create:
+      sightingResult instanceof Error
+        ? vi.fn().mockRejectedValue(sightingResult)
+        : vi
+            .fn()
+            .mockResolvedValue({ sighting: sightingResult, created: true }),
+  };
   const notifications = { notifyUser: vi.fn(async () => undefined) };
   const geo = { setLocation: vi.fn(async () => undefined) };
   const alertsGeo = { readLastSeen: vi.fn(async () => new Map()) };
@@ -105,10 +112,38 @@ describe('QrService.found — alert gone before the sighting', () => {
     await expect(
       service.found(
         'tk1',
-        { message: null, contactPhone: null, location: POINT },
+        { message: 'Está comigo no café', contactPhone: null, location: POINT },
         null,
         '203.0.113.7',
       ),
     ).rejects.toThrow('db down');
+  });
+});
+
+describe('QrService.found — animal with an ACTIVE alert', () => {
+  it('the QR_SCAN push carries the alert and its HAVE_IT sighting (the tap opens that find)', async () => {
+    const SIGHTING_ID = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
+    const { service, notifications, qrScanUpdate } = setup({ id: SIGHTING_ID });
+
+    await service.found(
+      'tk1',
+      { message: 'Está comigo', contactPhone: '912 345 678', location: POINT },
+      null,
+      '203.0.113.7',
+    );
+    await flushBackgroundJobs();
+
+    expect(qrScanUpdate).toHaveBeenCalledWith({
+      where: { id: SCAN_ID },
+      data: { sightingId: SIGHTING_ID },
+    });
+    expect(notifications.notifyUser).toHaveBeenCalledWith(OWNER_ID, 'QR_SCAN', {
+      animalId: ANIMAL_ID,
+      scanId: SCAN_ID,
+      animalName: 'Bolinhas',
+      hasContact: true,
+      alertId: ALERT_ID,
+      sightingId: SIGHTING_ID,
+    });
   });
 });

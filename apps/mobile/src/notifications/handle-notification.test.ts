@@ -4,7 +4,8 @@ describe('routeForNotification', () => {
   it.each([
     ['ALERT_NEARBY', { alertId: 'a1' }, '/alerts/a1'],
     ['SIGHTING', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1'],
-    ['HAVE_IT', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1'],
+    ['HAVE_IT', { alertId: 'a1', sightingId: 's1' }, '/alerts/a1?focus=s1'],
+    ['HAVE_IT', { alertId: 'a1' }, '/alerts/a1'],
     ['FOUND_NEARBY', { foundReportId: 'f1' }, '/found/f1'],
     ['MATCH', { matchId: 'm1', alertId: 'a1', foundReportId: 'f1' }, '/alerts/a1/matches'],
     [
@@ -23,6 +24,18 @@ describe('routeForNotification', () => {
       { animalId: 'an1', scanId: 's1', animalName: 'Bolinhas', hasContact: true },
       '/animals/an1/qr',
     ],
+    [
+      'QR_SCAN',
+      {
+        animalId: 'an1',
+        scanId: 's1',
+        animalName: 'Bolinhas',
+        hasContact: false,
+        alertId: 'a1',
+        sightingId: 'si1',
+      },
+      '/alerts/a1?focus=si1',
+    ],
   ])('routes %s', (type, payload, expected) => {
     expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);
   });
@@ -39,6 +52,9 @@ describe('routeForNotification', () => {
   it('never lets a payload inject extra path segments', () => {
     expect(routeForNotification({ type: 'MESSAGE', conversationId: '../admin' })).toBe(
       '/chat/..%2Fadmin',
+    );
+    expect(routeForNotification({ type: 'HAVE_IT', alertId: 'a1', sightingId: 'x&y=1' })).toBe(
+      '/alerts/a1?focus=x%26y%3D1',
     );
   });
 });

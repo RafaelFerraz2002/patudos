@@ -52,6 +52,7 @@ function alertRow(): AlertRow {
     lastSeenAt: new Date('2026-09-20T08:30:00.000Z'),
     description: 'Fugiu',
     rewardCents: 2500,
+    notifiedCount: 4,
     snapshot: {},
     clientRequestId: null,
     resolvedAt: null,
@@ -148,6 +149,7 @@ describe('toAlertDto', () => {
       lastSeenAt: '2026-09-20T08:30:00.000Z',
       shareUrl: 'http://localhost:3001/a/bolinhas-abc123',
       rewardCents: 2500,
+      notifiedCount: 4,
       resolvedAt: null,
     });
     expect(dto.animal).toEqual({
@@ -177,6 +179,7 @@ describe('toAlertDto', () => {
       expect(dto).toMatchObject({
         isMine: false,
         matchesCount: 0,
+        notifiedCount: null,
         // "Have it" sightings are private to the owner: not counted for others.
         sightingsCount: 3,
       });
@@ -185,6 +188,24 @@ describe('toAlertDto', () => {
       expect(raw).not.toContain('snapshot');
       expect(raw).not.toContain('clientRequestId');
     }
+  });
+
+  it('drops the exact point and the reward of a resolved alert for everyone but the owner', () => {
+    const found = {
+      ...alertRow(),
+      status: 'FOUND' as const,
+      resolvedAt: created,
+    };
+    for (const viewerId of [OTHER_ID, null]) {
+      const dto = toAlertDto(found, { ...base, viewerId });
+      expect(alertSchema.parse(dto)).toEqual(dto);
+      expect(dto).toMatchObject({ lastSeenLocation: null, rewardCents: null });
+    }
+    const own = toAlertDto(found, { ...base, viewerId: OWNER_ID });
+    expect(own).toMatchObject({
+      lastSeenLocation: lastSeen,
+      rewardCents: 2500,
+    });
   });
 
   it('adds distanceKm only when given', () => {
@@ -208,6 +229,7 @@ describe('toSightingDto', () => {
     photoId: null,
     contactPhone: '+351912345678',
     ipHash: 'hash',
+    locationProvided: true,
     clientRequestId: null,
     createdAt: created,
     photo: null,

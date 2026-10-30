@@ -16,6 +16,13 @@ export const messageSchema = z.object({
 });
 export type Message = z.infer<typeof messageSchema>;
 
+/** The counterpart of a conversation: a public user, plus whether moderation suspended them. */
+export const conversationCounterpartSchema = publicUserSchema.extend({
+  /** Suspended account: the app warns and stops sending (no data, no payments). */
+  suspended: z.boolean(),
+});
+export type ConversationCounterpart = z.infer<typeof conversationCounterpartSchema>;
+
 export const conversationSchema = z.object({
   id: z.uuid(),
   contextType: z.enum(CONVERSATION_CONTEXT),
@@ -24,7 +31,7 @@ export const conversationSchema = z.object({
   contextTitle: z.string(),
   contextThumb: photoVariantSchema.nullable(),
   /** The counterpart; null when that account was deleted. */
-  other: publicUserSchema.nullable(),
+  other: conversationCounterpartSchema.nullable(),
   /** Counterpart contacts, present only when they opted in for this conversation. */
   otherContacts: z.object({ phone: z.string().nullable(), email: z.string().nullable() }),
   mySharing: z.object({ phone: z.boolean(), email: z.boolean() }),
@@ -39,11 +46,14 @@ export const messagePageSchema = cursorPageSchema(messageSchema);
 
 /**
  * Start (or reopen) a conversation about a context. `contextId` is the alert id (`ALERT`),
- * the found report id (`FOUND_REPORT`) or the caller's own `QrScan` id (`QR_SCAN`: the
- * scanner ↔ the animal owner; someone else's scan or an unknown id is 404 CONTEXT_NOT_FOUND).
+ * the found report id (`FOUND_REPORT`), a `QrScan` id (`QR_SCAN`: the caller's own find, or a
+ * signed-in find of the caller's animal — the animal owner answering the scanner) or a
+ * sighting id (`SIGHTING`: only the alert owner, about a signed-in reporter's sighting; stored
+ * as the `ALERT` conversation the reporter would have started). Anything else is 404
+ * CONTEXT_NOT_FOUND. Both directions land in the same conversation.
  */
 export const createConversationBodySchema = z.object({
-  contextType: z.enum(['ALERT', 'FOUND_REPORT', 'QR_SCAN']),
+  contextType: z.enum(['ALERT', 'FOUND_REPORT', 'QR_SCAN', 'SIGHTING']),
   contextId: z.uuid(),
 });
 export type CreateConversationBody = z.input<typeof createConversationBodySchema>;

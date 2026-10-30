@@ -58,7 +58,7 @@ export class AlertZoneGeoRepository {
     };
   }
 
-  /** Users with an enabled zone covering `point`, minus `excludedUserIds`. */
+  /** Users with an enabled zone covering `point`, minus `excludedUserIds` and suspended accounts. */
   async usersCovering(
     point: LatLng,
     excludedUserIds: string[],
@@ -70,8 +70,11 @@ export class AlertZoneGeoRepository {
         SELECT ST_SetSRID(ST_MakePoint(${point.lng}::float8, ${point.lat}::float8), 4326)::geography AS geog
       )
       SELECT z."userId", ST_Distance(z.location, q.geog) AS "distanceM"
-      FROM "AlertZone" z, q
+      FROM "AlertZone" z
+      JOIN "User" u ON u.id = z."userId"
+      CROSS JOIN q
       WHERE z.enabled
+        AND u.status <> 'SUSPENDED'
         AND z.location IS NOT NULL
         AND ST_DWithin(z.location, q.geog, z."radiusM")
         AND z."userId"::text <> ALL(${excludedUserIds}::text[])`;

@@ -12,6 +12,7 @@ import { Section } from '@/components/ui/Section';
 import { TextArea } from '@/components/ui/TextArea';
 import { TextField } from '@/components/ui/TextField';
 import { LocationCard } from '@/features/feed/LocationCard';
+import { askForPushAt } from '@/notifications/push-prompt';
 import { spacing } from '@/theme';
 import { describeAlertError } from './api-errors';
 import { DateTimeField } from './DateTimeField';
@@ -85,6 +86,8 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
     setErrors({});
     create.mutate(result.body, {
       onSuccess: (outcome) => {
+        // Sightings and "Está comigo" only reach the owner in time as pushes (PROD-01).
+        void askForPushAt('alertCreated');
         if (outcome.queued) {
           setQueued(true);
           return;

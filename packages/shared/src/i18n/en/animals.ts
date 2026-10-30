@@ -134,10 +134,13 @@ export const animals: DeepStringify<typeof ptAnimals> = {
     delete: 'Delete',
     deleteConfirmTitle: 'Delete {{name}}?',
     deleteConfirmBody:
-      'This cannot be undone. The photos and posts of this animal are deleted as well.',
+      'This cannot be undone. The photos and posts of this animal are deleted as well, along with its past alerts, sightings and QR scans.',
     deleteConfirm: 'Yes, delete',
     deleteError: "Couldn't delete. Please try again.",
     galleryLabel: '{{name}}’s photo gallery',
+    missingSince: 'Since {{when}}',
+    missingBody: 'If you see it, let the owner know through the alert.',
+    missingOpen: 'View alert',
   },
   follow: {
     follow: 'Follow',
@@ -192,6 +195,7 @@ export const qr: DeepStringify<typeof ptQr> = {
   scanWithContact: 'Left a contact',
   call: 'Call {{phone}}',
   openAlert: 'View on the alert',
+  sendMessage: 'Send a message',
   tagTitle: 'Found me?',
   imageLabel: "{{name}}'s QR code",
   imageError: "Couldn't load the code image.",
@@ -210,7 +214,15 @@ export const qr: DeepStringify<typeof ptQr> = {
     phone: 'Your phone number (optional)',
     location: 'Where the pet is (optional)',
     submit: 'Tell the owner',
-    thanks: "Thank you! {{name}}'s owner has been notified.",
+    thanks: "Thank you! We sent your message to {{name}}'s owner.",
+    phoneRequired: 'Your phone number',
+    phoneHint:
+      'Only the owner sees your number. Without a phone, say in the message (at least 10 characters) how they can find you.',
+    sentBefore:
+      'You already sent a message about {{name}} on {{when}}. If you found it again, send another one.',
+    sentBeforeNoDate:
+      'You already sent a message about {{name}}. If you found it again, send another one.',
+    sendAnother: 'Send another message',
     openInApp: 'Open in the app',
     activeAlertBanner: '{{name}} has been reported missing',
     addLocation: 'Say where it is',

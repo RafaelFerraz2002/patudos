@@ -127,8 +127,8 @@ describe('map & public alert endpoints (e2e)', () => {
         species: 'DOG',
         title: 'Bolinhas',
         at: dog.alert.lastSeenAt,
-        lat: dog.alert.lastSeenLocation.lat,
-        lng: dog.alert.lastSeenLocation.lng,
+        lat: dog.alert.lastSeenLocation!.lat,
+        lng: dog.alert.lastSeenLocation!.lng,
       });
       expect(alert.thumb?.url).toContain('thumb.webp');
 
@@ -311,7 +311,10 @@ describe('map & public alert endpoints (e2e)', () => {
     });
 
     it('shows FOUND alerts (the happy ending) and 404s cancelled or unknown ones', async () => {
-      const found = await lostDog(remoteSpot());
+      const found = await lostDog(remoteSpot(), 'Bolinhas', {
+        rewardCents: 2000,
+      });
+      await createPublicSighting(app, found.alert.publicSlug);
       await http()
         .post(`/v1/alerts/${found.alert.id}/found`)
         .set(found.owner.auth)
@@ -321,6 +324,13 @@ describe('map & public alert endpoints (e2e)', () => {
         (await http().get(publicUrl(found.alert.publicSlug)).expect(200)).body,
       );
       expect(page.status).toBe('FOUND');
+      // Once found, the page no longer points at the owner's last-seen spot (often their
+      // home) nor offers the reward; the approximate sightings go with the map.
+      expect(page).toMatchObject({
+        lastSeenLocation: null,
+        rewardCents: null,
+        sightings: [],
+      });
 
       const cancelled = await lostDog(remoteSpot());
       await http()
@@ -400,6 +410,27 @@ describe('map & public alert endpoints (e2e)', () => {
           where: { userId: dog.owner.user.id },
         }),
       ).toBe(0);
+    });
+
+    it('have-it without a phone needs a note of 10+ characters (422 CONTACT_REQUIRED)', async () => {
+      const dog = await lostDog(remoteSpot());
+      const url = publicUrl(dog.alert.publicSlug);
+      const res = await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Tenho-o' })
+        .expect(422);
+      expect(res.body.code).toBe(COMMON_ERROR_CODES.CONTACT_REQUIRED);
+      await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Tenho-o', contactPhone: '912 345 678' })
+        .expect(201);
+      await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Está comigo no café da esquina' })
+        .expect(201);
+      expect(
+        await prisma.sighting.count({ where: { alertId: dog.alert.id } }),
+      ).toBe(2);
     });
 
     it('rejects sightings on FOUND alerts (422) and invalid bodies (422)', async () => {
@@ -608,12 +639,30 @@ describe('map & public alert endpoints (e2e)', () => {
       expect(own.body.items[0]).toMatchObject({
         id: body.id,
         location,
+        locationProvided: true,
         contactPhone: null,
       });
       const [dist] = await prisma.$queryRaw<{ metres: number }[]>`
         SELECT ST_Distance(location, "publicLocation") AS metres
         FROM "Sighting" WHERE id = ${body.id}::uuid`;
       expect(Number(dist!.metres)).toBeGreaterThanOrEqual(95);
+    });
+
+    it('have-it without a location is flagged locationProvided: false (placeholder point)', async () => {
+      const spot = remoteSpot();
+      const dog = await lostDog(spot);
+      const { body } = await http()
+        .post(`${publicUrl(dog.alert.publicSlug)}/have-it`)
+        .send({ note: 'Está comigo em casa' })
+        .expect(201);
+      const trail = await http()
+        .get(`/v1/alerts/${dog.alert.id}/sightings?order=seenAt`)
+        .set(dog.owner.auth)
+        .expect(200);
+      const item = (
+        trail.body.items as { id: string; locationProvided: boolean }[]
+      ).find((i) => i.id === body.id);
+      expect(item).toMatchObject({ locationProvided: false, location: spot });
     });
 
     it('GET /public/alerts/:slug/poster.pdf renders the poster of ACTIVE alerts only', async () => {

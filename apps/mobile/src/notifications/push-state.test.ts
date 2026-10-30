@@ -1,4 +1,4 @@
-import { pushStateOf } from './use-push-permission';
+import { pushStateOf } from './push-state';
 
 describe('pushStateOf', () => {
   it('maps the expo-notifications permission to what the screen shows', () => {

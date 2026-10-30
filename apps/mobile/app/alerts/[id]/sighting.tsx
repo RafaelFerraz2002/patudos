@@ -48,14 +48,12 @@ export default function NewSightingScreen() {
     );
   } else {
     return (
-      <>
-        <Stack.Screen options={{ title: t('sightings.form.title') }} />
-        <SightingForm
-          alertId={alert.data.id}
-          near={alert.data.lastSeenLocation}
-          lastSeenAt={alert.data.lastSeenAt}
-        />
-      </>
+      // The form sets the title itself ("Vi este animal" / "Está comigo").
+      <SightingForm
+        alertId={alert.data.id}
+        near={alert.data.lastSeenLocation ?? undefined}
+        lastSeenAt={alert.data.lastSeenAt}
+      />
     );
   }
 

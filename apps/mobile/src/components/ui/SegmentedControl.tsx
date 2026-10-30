@@ -13,6 +13,8 @@ interface Props<K extends string> {
   accessibilityLabel: string;
   /** E2E selector prefix: each segment gets `${testID}-${key}`. */
   testID?: string;
+  /** Dimmed and not pressable (announced as disabled). */
+  disabled?: boolean;
 }
 
 /** Two-or-more way switch (tabs inside a screen). Each segment is a ≥ 44 pt tab. */
@@ -22,13 +24,21 @@ export function SegmentedControl<K extends string>({
   onChange,
   accessibilityLabel,
   testID,
+  disabled = false,
 }: Props<K>) {
   const { colors } = useTheme();
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.track, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[
+        styles.track,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          opacity: disabled ? 0.5 : 1,
+        },
+      ]}
     >
       {segments.map((segment) => {
         const selected = segment.key === value;
@@ -38,7 +48,8 @@ export function SegmentedControl<K extends string>({
             testID={testID ? `${testID}-${segment.key}` : undefined}
             accessibilityRole="tab"
             accessibilityLabel={segment.label}
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
             onPress={() => onChange(segment.key)}
             style={({ pressed }) => [
               styles.segment,

@@ -55,4 +55,30 @@ describe('sighting body schemas', () => {
       expect(schema.safeParse({ seenAt: new Date().toISOString(), location }).success).toBe(true);
     }
   });
+
+  it('the signed-in body takes kind HAVE_IT with a phone (same phone rule as the web)', () => {
+    const now = new Date().toISOString();
+    const parsed = createSightingBodySchema.safeParse({
+      seenAt: now,
+      location,
+      kind: 'HAVE_IT',
+      contactPhone: '+351 912 345 678',
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.contactPhone).toBe('+351912345678');
+    const bad = createSightingBodySchema.safeParse({
+      seenAt: now,
+      location,
+      kind: 'HAVE_IT',
+      contactPhone: '12ab',
+    });
+    expect(bad.error?.issues).toEqual([expect.objectContaining({ path: ['contactPhone'] })]);
+    expect(createSightingBodySchema.safeParse({ seenAt: now, location, kind: 'X' }).success).toBe(
+      false,
+    );
+    // The anonymous "Vi este animal" never takes a kind or a phone.
+    expect(
+      publicSightingBodySchema.safeParse({ seenAt: now, location, kind: 'HAVE_IT' }).data,
+    ).not.toHaveProperty('kind');
+  });
 });

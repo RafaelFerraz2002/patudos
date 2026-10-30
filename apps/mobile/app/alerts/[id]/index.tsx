@@ -1,6 +1,6 @@
 import { type Alert } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Linking,
@@ -22,13 +22,18 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
+import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
 import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
+import { useHandledHaveIts } from '@/features/alerts/handled-have-it-store';
+import { HaveItCard, latestHaveIt } from '@/features/alerts/HaveItCard';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
-import { TrailMap } from '@/features/alerts/TrailMap';
+import { TrailMap, trailSteps } from '@/features/alerts/TrailMap';
 import { useAlertActions } from '@/features/alerts/use-alert-actions';
+import { getErrorCode } from '@/features/auth/error-message';
+import { useOpenConversation } from '@/features/chat/use-open-conversation';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatRelativeTime } from '@/features/posts/time';
@@ -36,8 +41,17 @@ import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function AlertDetailScreen() {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `focus`: a sighting to scroll to (the HAVE_IT / QR_SCAN push opens the alert on it).
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const alert = useAlert(id);
+  // The pull-to-refresh spinner follows the user's pulls only, never the background polling.
+  const [pulled, setPulled] = useState(false);
+  const { refetch } = alert;
+  const poll = useCallback(() => void refetch(), [refetch]);
+  const pull = useCallback(() => {
+    setPulled(true);
+    void refetch().finally(() => setPulled(false));
+  }, [refetch]);
   const notFound =
     alert.error instanceof ApiClientError &&
     (alert.error.statusCode === 404 || alert.error.code === 'ALERT_NOT_FOUND');
@@ -66,8 +80,10 @@ export default function AlertDetailScreen() {
         ) : (
           <AlertDetail
             alert={alert.data}
-            refreshing={alert.isRefetching}
-            onRefresh={() => void alert.refetch()}
+            focus={typeof focus === 'string' && focus ? focus : null}
+            refreshing={pulled}
+            onRefresh={pull}
+            onPoll={poll}
           />
         )}
       </Screen>
@@ -86,30 +102,87 @@ function openInMaps(lat: number, lng: number, label: string) {
 
 function AlertDetail({
   alert,
+  focus,
   refreshing,
   onRefresh,
+  onPoll,
 }: {
   alert: Alert;
+  focus: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  /** Background re-read (no spinner). */
+  onPoll: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const status = useSession((s) => s.status);
-  const sightings = useAlertSightings(alert.id, 'seenAt');
+  // Others can't list the sightings of a resolved alert (the API answers 404).
+  const sightings = useAlertSightings(
+    alert.id,
+    'seenAt',
+    alert.isMine || alert.status === 'ACTIVE',
+  );
   const actions = useAlertActions(alert);
+  const chat = useOpenConversation((err) => {
+    const generic = t('errors.INTERNAL_ERROR');
+    const code = getErrorCode(err);
+    actions.setNotice({
+      kind: 'error',
+      text: code ? t(`errors.${code}`, { defaultValue: generic }) : generic,
+    });
+  });
   const [sheet, setSheet] = useState<'found' | 'cancel' | 'report' | null>(null);
   const [publishReunion, setPublishReunion] = useState(true);
 
   const active = alert.status === 'ACTIVE';
   const isOwner = alert.isMine;
+  // Someone else's resolved alert (FOUND: the happy ending for those who helped): read-only,
+  // without the last-seen point, the reward, the trail or any action.
+  const readOnly = !isOwner && !active;
+  const lastSeenPoint = alert.lastSeenLocation;
+  // How many people nearby the alert reached (owner only; counted just after creation).
+  const notified = isOwner && active ? alert.notifiedCount : null;
+  const nobodyNotified = notified === 0;
+  const counting = isOwner && active && alert.notifiedCount === null;
+  useEffect(() => {
+    // Only right after creation: older alerts (before the count existed) stay without one.
+    if (!counting || Date.now() - new Date(alert.createdAt).getTime() > NOTIFIED_WAIT_MS) return;
+    const timer = setTimeout(onPoll, NOTIFIED_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [counting, alert.createdAt, onPoll]);
   const now = new Date();
   const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
   const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
   const trail = sightings.data ?? [];
+  // Trail numbers (oldest = 1), the same as the markers on the map ("Está comigo" has none).
+  const steps = trailSteps(trail);
   const closeSheet = () => setSheet(null);
+  // Owner: the newest "Está comigo" (web, app or collar QR find) is pinned at the top.
+  const handledHaveIts = useHandledHaveIts((s) => s.ids);
+  const haveIt = isOwner && active ? latestHaveIt(trail, handledHaveIts) : null;
+  const haveItCount = haveIt ? trail.filter((s) => s.kind === 'HAVE_IT').length : 0;
+
+  // Scroll to a sighting once both the list and its row have been laid out.
+  const scrollRef = useRef<ScrollView>(null);
+  const listY = useRef<number | null>(null);
+  const rowY = useRef(new Map<string, number>());
+  const scrollTarget = useRef<string | null>(focus);
+  const tryScroll = useCallback(() => {
+    const target = scrollTarget.current;
+    const y = target ? rowY.current.get(target) : undefined;
+    if (listY.current === null || y === undefined) return;
+    scrollTarget.current = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, listY.current + y - spacing.md), animated: true });
+  }, []);
+  const scrollToSighting = (sightingId: string) => {
+    scrollTarget.current = sightingId;
+    tryScroll();
+  };
+  const messageReporter = (sightingId: string) =>
+    chat.open({ contextType: 'SIGHTING', contextId: sightingId });
 
   const onReport = () => {
     if (status !== 'signedIn') router.push('/(auth)/login');
@@ -118,7 +191,7 @@ function AlertDetail({
 
   return (
     <>
-      {!isOwner ? (
+      {!isOwner && !readOnly ? (
         <Stack.Screen
           options={{
             headerRight: () => (
@@ -132,6 +205,8 @@ function AlertDetail({
         />
       ) : null}
       <ScrollView
+        testID="alert-detail-scroll"
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -145,6 +220,25 @@ function AlertDetail({
           />
         }
       >
+        {haveIt ? (
+          <View style={styles.haveIt}>
+            <HaveItCard
+              sighting={haveIt}
+              animalName={alert.animal.name}
+              count={haveItCount}
+              onMessage={() => messageReporter(haveIt.id)}
+              messagePending={chat.pendingId === haveIt.id}
+              onSeeAll={() => scrollToSighting(haveIt.id)}
+              onHandled={() => useHandledHaveIts.getState().markHandled(haveIt.id)}
+              onOpenMap={
+                haveIt.locationProvided
+                  ? () => openInMaps(haveIt.location.lat, haveIt.location.lng, alert.animal.name)
+                  : undefined
+              }
+            />
+          </View>
+        ) : null}
+
         {alert.photos.length > 0 ? (
           <PhotoCarousel photos={alert.photos} width={width} hiRes />
         ) : null}
@@ -167,7 +261,61 @@ function AlertDetail({
             {t('animals.detail.ownerLine', { name: alert.owner.displayName })}
           </Text>
           {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
+          {isOwner && active ? (
+            // While it is lost, sharing is what helps most: the main action, right under the name.
+            <>
+              <AlertPushBanner alertId={alert.id} animalName={alert.animal.name} />
+              {notified !== null ? (
+                <View
+                  testID="alert-notified"
+                  style={[
+                    styles.notified,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: nobodyNotified ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.value, { color: colors.text }]}>
+                    {nobodyNotified
+                      ? t('alerts.detail.notifiedNone')
+                      : t('alerts.detail.notifiedCount', { count: notified })}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.row}>
+                <Button
+                  testID="alert-share-primary"
+                  label={t('alerts.detail.share')}
+                  onPress={() => void actions.share()}
+                  style={styles.flex}
+                />
+                <Button
+                  label={t('alerts.detail.poster')}
+                  variant="secondary"
+                  onPress={actions.downloadPoster}
+                  loading={actions.posterPending}
+                  style={styles.flex}
+                />
+              </View>
+            </>
+          ) : null}
         </View>
+
+        {readOnly ? (
+          <View
+            testID="alert-found-card"
+            accessible
+            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.success }]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.foundCardTitle')}
+            </Text>
+            <Text style={[styles.value, { color: colors.text }]}>
+              {t('alerts.detail.foundCardBody', { name: alert.animal.name })}
+            </Text>
+          </View>
+        ) : null}
 
         <View
           style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -183,12 +331,12 @@ function AlertDetail({
                 : ''}
             </Text>
           </View>
-          <TextLink
-            label={t('common.openInMaps')}
-            onPress={() =>
-              openInMaps(alert.lastSeenLocation.lat, alert.lastSeenLocation.lng, alert.animal.name)
-            }
-          />
+          {lastSeenPoint ? (
+            <TextLink
+              label={t('common.openInMaps')}
+              onPress={() => openInMaps(lastSeenPoint.lat, lastSeenPoint.lng, alert.animal.name)}
+            />
+          ) : null}
           {alert.rewardCents ? (
             <View accessible>
               <Text style={[styles.label, { color: colors.muted }]}>
@@ -211,23 +359,24 @@ function AlertDetail({
           ) : null}
         </View>
 
-        <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-            {t('alerts.detail.trail')}
-          </Text>
-          <TrailMap
-            lastSeen={alert.lastSeenLocation}
-            lastSeenAt={alert.lastSeenAt}
-            sightings={trail}
-            showApproximateNote={!isOwner && trail.some((s) => s.approximate)}
-          />
-        </View>
+        {lastSeenPoint ? (
+          <View style={styles.block}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.trail')}
+            </Text>
+            <TrailMap
+              lastSeen={lastSeenPoint}
+              lastSeenAt={alert.lastSeenAt}
+              sightings={trail}
+              showApproximateNote={!isOwner && trail.some((s) => s.approximate)}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.block}>
           {isOwner ? (
             active ? (
               <>
-                <Button label={t('alerts.detail.markFound')} onPress={() => setSheet('found')} />
                 <Button
                   label={t('alerts.detail.matchesCount', { count: alert.matchesCount })}
                   variant="secondary"
@@ -235,21 +384,13 @@ function AlertDetail({
                     router.push({ pathname: '/alerts/[id]/matches', params: { id: alert.id } })
                   }
                 />
-                <View style={styles.row}>
-                  <Button
-                    label={t('alerts.detail.share')}
-                    variant="secondary"
-                    onPress={() => void actions.share()}
-                    style={styles.flex}
-                  />
-                  <Button
-                    label={t('alerts.detail.poster')}
-                    variant="secondary"
-                    onPress={actions.downloadPoster}
-                    loading={actions.posterPending}
-                    style={styles.flex}
-                  />
-                </View>
+                {/* Closing the alert happens once, at the end: secondary (a sheet confirms it). */}
+                <Button
+                  testID="alert-mark-found"
+                  label={t('alerts.detail.markFound')}
+                  variant="secondary"
+                  onPress={() => setSheet('found')}
+                />
                 <Button
                   testID="alert-cancel"
                   label={t('alerts.detail.cancel')}
@@ -282,31 +423,53 @@ function AlertDetail({
           ) : null}
         </View>
 
-        <View style={styles.block}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-            {t('alerts.detail.sightingsTitle', { count: alert.sightingsCount })}
-          </Text>
-          {sightings.isPending ? (
-            <StateView kind="loading" title={t('common.loading')} />
-          ) : sightings.isError ? (
-            <StateView
-              kind="error"
-              title={t('alerts.detail.sightingsError')}
-              actionLabel={t('common.retry')}
-              onAction={() => void sightings.refetch()}
-            />
-          ) : trail.length === 0 ? (
-            <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
-          ) : (
-            // Newest first; the number matches the marker on the trail map (oldest = 1).
-            trail
-              .map((sighting, index) => ({ sighting, step: index + 1 }))
-              .reverse()
-              .map(({ sighting, step }) => (
-                <SightingRow key={sighting.id} sighting={sighting} step={step} />
-              ))
-          )}
-        </View>
+        {readOnly ? null : (
+          <View
+            style={styles.block}
+            onLayout={(e) => {
+              listY.current = e.nativeEvent.layout.y;
+              tryScroll();
+            }}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+              {t('alerts.detail.sightingsTitle', { count: alert.sightingsCount })}
+            </Text>
+            {sightings.isPending ? (
+              <StateView kind="loading" title={t('common.loading')} />
+            ) : sightings.isError ? (
+              <StateView
+                kind="error"
+                title={t('alerts.detail.sightingsError')}
+                actionLabel={t('common.retry')}
+                onAction={() => void sightings.refetch()}
+              />
+            ) : trail.length === 0 ? (
+              <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
+            ) : (
+              // Newest first; the number matches the marker on the trail map (oldest = 1).
+              trail
+                .map((sighting) => ({ sighting, step: steps.get(sighting.id) ?? null }))
+                .reverse()
+                .map(({ sighting, step }) => (
+                  <View
+                    key={sighting.id}
+                    onLayout={(e) => {
+                      rowY.current.set(sighting.id, e.nativeEvent.layout.y);
+                      tryScroll();
+                    }}
+                  >
+                    <SightingRow
+                      sighting={sighting}
+                      step={step}
+                      onMessage={isOwner ? () => messageReporter(sighting.id) : undefined}
+                      messagePending={chat.pendingId === sighting.id}
+                      focused={sighting.id === focus}
+                    />
+                  </View>
+                ))
+            )}
+          </View>
+        )}
       </ScrollView>
 
       <ActionSheet
@@ -368,6 +531,10 @@ function AlertDetail({
   );
 }
 
+/** After creating an alert, re-read it every few seconds until the fan-out stored its count. */
+const NOTIFIED_POLL_MS = 3_000;
+const NOTIFIED_WAIT_MS = 2 * 60_000;
+
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xl * 2, gap: spacing.md },
   block: { paddingHorizontal: spacing.md, gap: spacing.sm },
@@ -385,6 +552,8 @@ const styles = StyleSheet.create({
   value: { fontSize: 16, lineHeight: 22 },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', gap: spacing.sm },
+  notified: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   flex: { flex: 1 },
+  haveIt: { paddingTop: spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
 });

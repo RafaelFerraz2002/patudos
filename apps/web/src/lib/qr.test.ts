@@ -11,7 +11,7 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-forwarded-for': '203.0.113.9' }),
 }));
 
-const { getPublicQr, qrDescription, qrPageUrl, qrTitle } = await import('./qr');
+const { getPublicQr, qrDescription, qrPageUrl, qrShare, qrTitle } = await import('./qr');
 
 const OWNER = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -73,6 +73,31 @@ describe('qrDescription', () => {
     expect(text).toContain('Bolinhas está dado/a como desaparecido/a');
     expect(text).not.toMatch(/41[.,]1579|-8[.,]6291/);
     expect(text).not.toMatch(/\d+[.,]\d{3,}/);
+  });
+});
+
+describe('qrShare', () => {
+  it('shares nothing while the animal is not missing (the /q link stays private)', () => {
+    expect(qrShare(page)).toBeNull();
+  });
+
+  it("shares the ACTIVE alert's public page, never the /q link", () => {
+    const share = qrShare({
+      ...page,
+      activeAlert: {
+        ...alert,
+        publicSlug: 'bolinhas-ab12',
+        shareUrl: 'https://patudos.test/a/bolinhas-ab12',
+        lastSeenAt: '2026-10-28T10:00:00.000Z',
+      },
+    });
+    expect(share).toMatchObject({
+      url: 'https://patudos.test/a/bolinhas-ab12',
+      posterHref: '/a/bolinhas-ab12/poster.pdf',
+    });
+    expect(share!.text).toContain('https://patudos.test/a/bolinhas-ab12');
+    expect(share!.text).toContain('Bolinhas');
+    expect(JSON.stringify(share)).not.toContain('/q/');
   });
 });
 

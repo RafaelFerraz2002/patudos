@@ -17,7 +17,8 @@ function warnOnce(message: string, err?: unknown) {
   console.warn(`[push] ${message}`, err ?? '');
 }
 
-function pushSupported(): boolean {
+/** Push only exists on a phone (or an emulator in development). */
+export function pushSupported(): boolean {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return false;
   return Device.isDevice || __DEV__;
 }
