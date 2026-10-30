@@ -39,6 +39,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 1 — API: segurança, privacidade, correção    | [#7](https://github.com/RafaelFerraz2002/patudos/pull/7)   | integrado |
 | 1 — fluxos de Perdidos & Achados             | [#8](https://github.com/RafaelFerraz2002/patudos/pull/8)   | integrado |
 | 1 — design, acessibilidade e limpeza         | [#10](https://github.com/RafaelFerraz2002/patudos/pull/10) | integrado |
+| 2 — contas de organização                    | [#11](https://github.com/RafaelFerraz2002/patudos/pull/11) | integrado |
 
 ## Decisões que tomei
 
