@@ -62,6 +62,9 @@ export const common: DeepStringify<typeof ptCommon> = {
       'This animal has an active alert. Mark it as found or cancel the alert before deleting it.',
     CONTACT_REQUIRED:
       'Leave your phone number or a message of at least 10 characters so the owner can reach you.',
+    ORG_NOT_FOUND: 'This organization does not exist or is no longer available.',
+    ORG_ALREADY_EXISTS: 'This account already has an organization request.',
+    ORG_INVALID_TRANSITION: 'This request has already been reviewed. Refresh the page.',
     notFoundScreen: "This screen doesn't exist.",
     goHome: 'Go home',
   },

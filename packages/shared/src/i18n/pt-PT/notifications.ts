@@ -32,6 +32,12 @@ export const notifications = {
     MESSAGE: 'Nova mensagem',
     QR_SCAN: 'Alguém encontrou o teu animal',
   },
+  ORG_VERIFICATION: {
+    approvedTitle: 'A tua organização foi verificada',
+    approvedBody: '{{name}} já tem página pública e selo Verificado.',
+    rejectedTitle: 'Pedido de organização não aprovado',
+    rejectedBody: 'Motivo: {{reason}}. Podes corrigir e reenviar.',
+  },
   prompt: {
     alertCreated: 'Queres saber logo quando alguém o vir?',
     qrTag: 'Queres saber logo quando alguém ler a chapa?',

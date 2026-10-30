@@ -67,6 +67,9 @@ export const common = {
       'Este animal tem um alerta ativo. Marca-o como encontrado ou cancela o alerta antes de o eliminar.',
     CONTACT_REQUIRED:
       'Deixa o teu telefone ou uma mensagem com pelo menos 10 caracteres, para o dono te conseguir contactar.',
+    ORG_NOT_FOUND: 'Esta organização não existe ou já não está disponível.',
+    ORG_ALREADY_EXISTS: 'Esta conta já tem um pedido de organização.',
+    ORG_INVALID_TRANSITION: 'Este pedido já foi analisado. Atualiza a página.',
     notFoundScreen: 'Este ecrã não existe.',
     goHome: 'Ir para o início',
   },

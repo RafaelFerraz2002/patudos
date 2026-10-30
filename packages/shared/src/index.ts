@@ -14,5 +14,6 @@ export * from './api/found-reports.js';
 export * from './api/map.js';
 export * from './api/matches.js';
 export * from './api/notifications.js';
+export * from './api/organizations.js';
 export * from './api/qr.js';
 export * from './matching/index.js';

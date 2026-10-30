@@ -21,6 +21,7 @@ const map = {
   typeALERT: 'Desaparecidos',
   typeFOUND: 'Encontrados',
   typeSIGHTING: 'Avistamentos',
+  typeORG: 'Abrigos e veterinários',
   allSpecies: 'Todas as espécies',
   emptyTitle: 'Nada por aqui',
   emptyBody: 'Aproxima ou afasta o mapa para veres alertas, animais encontrados e avistamentos.',

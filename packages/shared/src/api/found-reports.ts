@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { COLORS, CUSTODY, FOUND_REPORT_STATUS, SEX, SIZE, SPECIES } from '../enums.js';
 import { photoSchema } from './media.js';
+import { orgRefSchema } from './org-ref.js';
 import { cursorPageSchema } from './pagination.js';
 import { latLngSchema } from './social.js';
 import { publicUserSchema } from './users.js';
@@ -23,6 +24,11 @@ export const foundReportSchema = z.object({
   foundAt: z.iso.datetime(),
   photos: z.array(photoSchema),
   reporter: publicUserSchema,
+  /**
+   * The public organization holding the animal: set when the reporter is a verified
+   * organization and `custody` is WITH_ME ("Está em <organização>"); else null.
+   */
+  heldAt: orgRefSchema.nullable(),
   isMine: z.boolean(),
   matchesCount: z.number().int(),
   resolvedAt: z.iso.datetime().nullable(),
