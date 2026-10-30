@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
+import { AdminStatsModule } from './admin-stats/admin-stats.module.js';
 import { AlertsModule } from './alerts/alerts.module.js';
 import { AnimalsModule } from './animals/animals.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -90,6 +91,7 @@ import { UsersModule } from './users/users.module.js';
     PlacesModule,
     HealthBookletModule,
     ModerationModule,
+    AdminStatsModule,
     HealthModule,
   ],
   providers: [

@@ -1,6 +1,7 @@
 import { type INestApplication } from '@nestjs/common';
 import { type OpenAPIObject } from '@nestjs/swagger';
 import {
+  adminStatsSchema,
   alertPageSchema,
   alertSchema,
   alertZoneResponseSchema,
@@ -182,6 +183,7 @@ const CONTRACTS: Contract[] = [
     publicOrganizationPageSchema,
   ),
   c('get', '/v1/admin/organizations', '200', adminOrganizationPageSchema),
+  c('get', '/v1/admin/stats', '200', adminStatsSchema),
   c('get', '/v1/admin/organizations/{id}', '200', adminOrganizationSchema),
   c('patch', '/v1/admin/organizations/{id}', '200', adminOrganizationSchema),
   c('get', '/health', '200', healthResponseSchema),

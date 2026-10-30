@@ -13,7 +13,7 @@ export type StatsPreset = (typeof STATS_PRESETS)[number];
 export const STATS_DEFAULT_DAYS = 30;
 export const STATS_MAX_DAYS = 366;
 export const STATS_MIN_DATE = '2020-01-01';
-export const STATS_TIME_ZONE = 'Europe/Lisbon';
+export const STATS_TIME_ZONE = 'Europe/Lisbon' as const;
 
 export interface StatsRangeInput {
   from?: string | null;
@@ -70,7 +70,8 @@ export const adminStatsSchema = z.object({
     from: isoDateSchema,
     to: isoDateSchema,
     days: z.number().int(),
-    timeZone: z.literal(STATS_TIME_ZONE),
+    // An enum, not a literal: the OpenAPI contract test compares enum values.
+    timeZone: z.enum([STATS_TIME_ZONE]),
   }),
   generatedAt: z.iso.datetime(),
   /** The cohort: alerts created in the range, in their current state. */
