@@ -1,0 +1,124 @@
+# Health booklet ("Saúde"): Ana opens Bolinhas's "Saúde" tab (seeded: Milbemax overdue), adds a
+# vaccine with "Daqui a 1 mês", sees it in the history, then finds it in "Próximos cuidados" (from
+# the profile card) and deletes it there, confirmation included — so the flow can run again
+# without touching the database (R19).
+# testIDs: animal-tab-health, health-tab, health-add, health-type-VACCINE, health-title,
+#          health-next-due-oneMonth, health-save, profile-upcoming-care, profile-upcoming-care-all,
+#          health-upcoming, health-delete, health-delete-confirm
+# Needs `pnpm seed` (the seeded Bolinhas entries; dates are refreshed on every seed).
+appId: pt.patudos.app
+name: Add a vaccine with a next date and delete it from upcoming care
+env:
+  EMAIL: ana.silva@patudos.dev
+  PASSWORD: patudos123
+  DISPLAY_NAME: Ana Silva
+  ANIMAL_NAME: Bolinhas
+  VACCINE: Leptospirose Maestro
+---
+- runFlow:
+    file: login.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      DISPLAY_NAME: ${DISPLAY_NAME}
+# Login lands on the profile tab, where "Os meus animais" lists Bolinhas.
+- scrollUntilVisible:
+    element: ${ANIMAL_NAME}
+    direction: DOWN
+    timeout: 20000
+- tapOn: ${ANIMAL_NAME}
+- scrollUntilVisible:
+    element:
+      id: animal-tab-health
+    direction: DOWN
+- tapOn:
+    id: animal-tab-health
+- extendedWaitUntil:
+    visible:
+      id: health-tab
+    timeout: 15000
+# The seeded overdue deworming is at the top, in words (never colour alone).
+- extendedWaitUntil:
+    visible: 'Milbemax'
+    timeout: 15000
+- assertVisible: 'Em atraso há .*'
+- scrollUntilVisible:
+    element:
+      id: health-add
+    direction: DOWN
+- tapOn:
+    id: health-add
+- tapOn:
+    id: health-type-VACCINE
+- tapOn:
+    id: health-title
+- inputText: ${VACCINE}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: health-next-due-oneMonth
+    direction: DOWN
+- tapOn:
+    id: health-next-due-oneMonth
+- assertVisible: 'Próximo: .*'
+- scrollUntilVisible:
+    element:
+      id: health-save
+    direction: DOWN
+- tapOn:
+    id: health-save
+# R14: with the notification permission undecided, the "why notifications" sheet follows the
+# first entry with a next date; "Agora não" closes it (and is remembered on this phone).
+- tapOn:
+    text: 'Agora não'
+    optional: true
+# Back on the "Saúde" tab: the new entry is in the history.
+- extendedWaitUntil:
+    visible:
+      id: health-tab
+    timeout: 15000
+- scrollUntilVisible:
+    element: ${VACCINE}
+    direction: DOWN
+    timeout: 20000
+# Back to the profile: its "Próximos cuidados" card → "Ver todos".
+- pressKey: Back
+- scrollUntilVisible:
+    element:
+      id: profile-upcoming-care
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: profile-upcoming-care-all
+    direction: DOWN
+- tapOn:
+    id: profile-upcoming-care-all
+- extendedWaitUntil:
+    visible:
+      id: health-upcoming
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'Em atraso'
+    timeout: 15000
+- scrollUntilVisible:
+    element: ${VACCINE}
+    direction: DOWN
+    timeout: 20000
+# Open it and delete it (red button apart at the end, then the inline confirmation).
+- tapOn: ${VACCINE}
+- scrollUntilVisible:
+    element:
+      id: health-delete
+    direction: DOWN
+- tapOn:
+    id: health-delete
+- tapOn:
+    id: health-delete-confirm
+- extendedWaitUntil:
+    visible:
+      id: health-upcoming
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: ${VACCINE}
+    timeout: 15000
