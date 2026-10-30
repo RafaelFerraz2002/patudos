@@ -51,15 +51,14 @@ async function main(): Promise<void> {
   }
 
   const started = Date.now();
+  const overpassUrl = process.env.OVERPASS_URL || DEFAULT_OVERPASS_URL;
   const json: unknown = args.file
     ? JSON.parse(await readFile(args.file, 'utf8'))
-    : await fetchOverpass({
-        url: process.env.OVERPASS_URL || DEFAULT_OVERPASS_URL,
-      });
+    : await fetchOverpass({ url: overpassUrl });
   const { rows, skipped } = parseOverpass(json);
   const summary = summarize(rows);
   console.log(
-    `Overpass: ${args.file ?? process.env.OVERPASS_URL ?? DEFAULT_OVERPASS_URL} (${((Date.now() - started) / 1000).toFixed(1)} s)`,
+    `Overpass: ${args.file ?? overpassUrl} (${((Date.now() - started) / 1000).toFixed(1)} s)`,
   );
   console.log(`parsed: ${summary.total}`);
   console.log(`skipped: ${JSON.stringify(skipped)}`);

@@ -252,7 +252,10 @@ Ficheiros:
 - `osm-parser.ts` (**puro**, sem I/O): `parseOverpass(json): { rows: ParsedPlace[]; skipped: Record<Reason, number> }`
   - `element.type` → `OsmElementType`; ponto = `lat/lon` (nó) ou `center` (via/relação); sem ponto → `skipped.noPoint`.
   - `tags.name` (trim, ≤ 120) obrigatório → senão `skipped.unnamed`.
-  - Tipo: `amenity=veterinary` → `VET`; `amenity=animal_shelter` → `KENNEL` pela regra R9, senão `SHELTER`.
+  - Tipo: `amenity=veterinary` → `VET`; `amenity=animal_shelter` → `KENNEL` pela regra R9 (também `CROA` e
+    "Centro de Recolha Animal"), senão `SHELTER`. Um abrigo cujo `animal_shelter=*` só lista animais que não são de
+    companhia (`wildlife`, `bird`, `horse`, …) sai com `skipped.notPets` (PLAN §8, decisão 133).
+  - Uma resposta com erro no `remark` é recusada no próprio `parseOverpass` (rede e `--file`).
   - `formatAddress(tags)`: `addr:full` se existir; senão `"<addr:street>, <addr:housenumber>, <addr:postcode>
 <addr:city|addr:place|addr:suburb>"` sem partes vazias (≤ 200); nulo se não houver rua nem localidade.
   - Telefone: primeiro valor de `phone` ou `contact:phone` (separados por `;`), sem espaços, aceite se casar

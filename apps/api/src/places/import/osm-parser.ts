@@ -9,7 +9,7 @@ import { EXCLUDED_OSM_ELEMENTS, type ExcludedOsmElement } from './excluded.js';
 export type ParsedPlace = OsmPlaceRow;
 
 export type SkipReason =
-  'unnamed' | 'noPoint' | 'duplicate' | 'excluded' | 'unknownKind';
+  'unnamed' | 'noPoint' | 'duplicate' | 'excluded' | 'unknownKind' | 'notPets';
 
 export interface ParseResult {
   rows: ParsedPlace[];
@@ -29,15 +29,52 @@ const ELEMENT_TYPES = {
   relation: 'RELATION',
 } as const satisfies Record<string, OsmPlaceRow['osmType']>;
 
-/** R9: an official (municipal) collection centre, by name or operator. */
+/**
+ * R9: an official (municipal) collection centre, by name or operator. SIAC calls them CRO or
+ * CROA ("Centro de Recolha Oficial de Animais"); OSM names also use "Centro de Recolha Animal".
+ */
 const OFFICIAL_KENNEL =
-  /\b(canil|gatil)\b.*\b(municipal|intermunicipal)\b|centro de recolha oficial|\bCRO\b/i;
+  /\b(canil|gatil)\b.*\b(municipal|intermunicipal)\b|centro de recolha (oficial|animal)|\bCROA?\b/i;
 const PUBLIC_OPERATOR_TYPES = new Set(['government', 'public']);
 
-/** `amenity=veterinary` → VET; `amenity=animal_shelter` → KENNEL (R9) or SHELTER. */
+/** `animal_shelter=*` values of shelters that take no dogs or cats (wildlife centres, stables…). */
+const NON_PET_SHELTER_TYPES = new Set([
+  'wildlife',
+  'bird',
+  'birds',
+  'horse',
+  'horses',
+  'equine',
+  'donkey',
+  'livestock',
+  'farm_animal',
+  'farm_animals',
+  'reptile',
+  'reptiles',
+  'marine',
+  'marine_mammals',
+]);
+
+/**
+ * False for an animal shelter tagged only for non-pet animals (`animal_shelter=wildlife`,
+ * `bird;horse`, …): a finder with a dog or a cat must not be sent there. No subtag, `dog`,
+ * `cat` or any value we do not know keeps it.
+ */
+export function isPetShelter(tags: Tags): boolean {
+  const types = (tags.animal_shelter ?? '')
+    .split(';')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  return types.length === 0 || types.some((t) => !NON_PET_SHELTER_TYPES.has(t));
+}
+
+/**
+ * `amenity=veterinary` → VET; `amenity=animal_shelter` → KENNEL (R9) or SHELTER, and null for
+ * a shelter only for non-pet animals (`isPetShelter`).
+ */
 export function placeKindOf(tags: Tags): PlaceKind | null {
   if (tags.amenity === 'veterinary') return 'VET';
-  if (tags.amenity !== 'animal_shelter') return null;
+  if (tags.amenity !== 'animal_shelter' || !isPetShelter(tags)) return null;
   const official =
     PUBLIC_OPERATOR_TYPES.has(tags['operator:type']?.trim() ?? '') ||
     OFFICIAL_KENNEL.test(tags.name ?? '') ||
@@ -128,6 +165,17 @@ function pointOf(el: OverpassElement): { lat: number; lng: number } | null {
   return { lat, lng };
 }
 
+/**
+ * Overpass answers 200 with whatever it had when a query hits its own timeout or memory limit,
+ * and says so only in "remark": never import such a partial list (from the network or --file).
+ */
+export function assertCompleteOverpass(json: unknown): void {
+  const remark = (json as { remark?: unknown } | null)?.remark;
+  if (typeof remark === 'string' && /error/i.test(remark)) {
+    throw new Error(`Overpass returned a partial answer: ${remark}`);
+  }
+}
+
 export function parseOverpass(
   json: unknown,
   options: { excluded?: readonly ExcludedOsmElement[] } = {},
@@ -136,6 +184,7 @@ export function parseOverpass(
   if (!Array.isArray(elements)) {
     throw new Error('Unexpected Overpass response: no "elements" array');
   }
+  assertCompleteOverpass(json);
   const excluded = new Set(
     (options.excluded ?? EXCLUDED_OSM_ELEMENTS).map(
       (e) => `${e.osmType}/${e.osmId}`,
@@ -147,6 +196,7 @@ export function parseOverpass(
     duplicate: 0,
     excluded: 0,
     unknownKind: 0,
+    notPets: 0,
   };
   const seen = new Set<string>();
   const rows: ParsedPlace[] = [];
@@ -158,6 +208,10 @@ export function parseOverpass(
         : undefined;
     const id = el.id;
     const tags = el.tags ?? {};
+    if (tags.amenity === 'animal_shelter' && !isPetShelter(tags)) {
+      skipped.notPets += 1;
+      continue;
+    }
     const kind = placeKindOf(tags);
     if (
       !osmType ||

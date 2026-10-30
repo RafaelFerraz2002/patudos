@@ -348,7 +348,7 @@ guardada em vez da rede). `OVERPASS_URL` muda o servidor (por omissão `https://
 Código de saída ≠ 0 em qualquer falha (rede, resposta parcial, recusa).
 
 **O que o resumo deve mostrar**: `parsed`, `skipped` por motivo (`unnamed` — locais sem nome, ignorados —,
-`noPoint`, `duplicate`, `excluded`, `unknownKind`), totais por tipo e por região (continente / Madeira / Açores) e
+`noPoint`, `duplicate`, `excluded`, `unknownKind`, `notPets` — abrigos só de fauna selvagem, aves ou cavalos), totais por tipo e por região (continente / Madeira / Açores) e
 quantas linhas importadas já há na BD. Ordem de grandeza no `--dry-run` de 30-10-2026: **638** locais (552
 veterinários, 52 abrigos, 34 canis municipais; 591 no continente, 32 na Madeira, 15 nos Açores) e 112 sem nome.
 Um aviso aparece se a Madeira ou os Açores ficarem a 0 (a consulta da área falhou).
@@ -356,7 +356,7 @@ Um aviso aparece se a Madeira ou os Açores ficarem a 0 (a consulta da área fal
 **Proteções**: a escrita é uma transação; é recusada se a resposta trouxer menos de 70 % das linhas OSM atuais
 (a Overpass às vezes devolve resultados parciais) — confirmar no OSM que a queda é real e só então repetir com
 `--allow-shrink`; uma resposta vazia nunca é escrita; respostas 200 com erro no `remark` (tempo ou memória
-esgotados) são recusadas; 429/504 têm uma nova tentativa ao fim de 60 s.
+esgotados) são recusadas, também quando vêm de `--file`; 429/504 têm uma nova tentativa ao fim de 60 s.
 
 **Pedidos de remoção** (ex.: um veterinário que trabalha em casa e não quer aparecer): acrescentar o elemento a
 `EXCLUDED_OSM_ELEMENTS` em `apps/api/src/places/import/excluded.ts` (com data e motivo), fazer deploy e correr a

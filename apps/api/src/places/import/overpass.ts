@@ -1,3 +1,5 @@
+import { assertCompleteOverpass } from './osm-parser.js';
+
 /**
  * The Overpass API query and request of the OSM places import. One query per run; the
  * Overpass usage policy asks for few, heavy queries off-peak (docs/operacoes.md §10).
@@ -37,12 +39,8 @@ export async function fetchOverpass(options: {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.ok) {
-      const json = (await res.json()) as { remark?: unknown };
-      // Overpass answers 200 with whatever it had when a query hits its own timeout or memory
-      // limit, and says so only in "remark": never import such a partial list.
-      if (typeof json.remark === 'string' && /error/i.test(json.remark)) {
-        throw new Error(`Overpass returned a partial answer: ${json.remark}`);
-      }
+      const json: unknown = await res.json();
+      assertCompleteOverpass(json);
       return json;
     }
     if (attempt === 1 && RETRY_STATUSES.has(res.status)) {

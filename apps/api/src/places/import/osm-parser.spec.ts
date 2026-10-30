@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   formatAddress,
+  isPetShelter,
   parseOverpass,
   parsePhone,
   placeKindOf,
@@ -29,6 +30,7 @@ describe('parseOverpass (hand-written fixture)', () => {
       'NODE/4004',
       'NODE/5005',
       'NODE/9009',
+      'NODE/11011',
     ]);
     expect(skipped).toEqual({
       unnamed: 1,
@@ -36,6 +38,7 @@ describe('parseOverpass (hand-written fixture)', () => {
       duplicate: 1,
       excluded: 1,
       unknownKind: 0,
+      notPets: 1,
     });
   });
 
@@ -96,6 +99,15 @@ describe('parseOverpass (hand-written fixture)', () => {
     expect(() => parseOverpass(null)).toThrow(/Overpass/);
   });
 
+  it('refuses a partial answer (runtime error in "remark"), also from a saved --file', () => {
+    expect(() =>
+      parseOverpass({
+        elements: [],
+        remark: 'runtime error: Query timed out in "query" at line 3.',
+      }),
+    ).toThrow(/partial/);
+  });
+
   it('is pure: the same input gives the same output', () => {
     expect(parseOverpass(fixture, { excluded })).toEqual({ rows, skipped });
   });
@@ -119,8 +131,25 @@ describe('placeKindOf (R9)', () => {
       'KENNEL',
     );
     expect(shelter({ operator: 'CRO de Exemplo' })).toBe('KENNEL');
+    expect(shelter({ name: 'CROA de Exemplo' })).toBe('KENNEL');
+    expect(shelter({ name: 'Centro de Recolha Animal de Exemplo' })).toBe(
+      'KENNEL',
+    );
     expect(shelter({ name: 'Canil da Associação Exemplo' })).toBe('SHELTER');
     expect(shelter({ name: 'Microbiologia' })).toBe('SHELTER');
+  });
+
+  it('shelters only for wildlife, birds or horses are not places for a found pet', () => {
+    const shelter = (subtype: string) =>
+      placeKindOf({ amenity: 'animal_shelter', animal_shelter: subtype });
+    expect(shelter('wildlife')).toBeNull();
+    expect(shelter('bird;wildlife')).toBeNull();
+    expect(shelter('horse')).toBeNull();
+    expect(shelter('dog')).toBe('SHELTER');
+    expect(shelter('cat; horse')).toBe('SHELTER');
+    expect(shelter('other')).toBe('SHELTER');
+    expect(isPetShelter({ amenity: 'animal_shelter' })).toBe(true);
+    expect(isPetShelter({ animal_shelter: 'wildlife' })).toBe(false);
   });
 
   it('anything else is not a place', () => {

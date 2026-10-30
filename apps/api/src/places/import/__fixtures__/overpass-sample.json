@@ -25,7 +25,10 @@
     {
       "type": "way",
       "id": 2002,
-      "center": { "lat": 38.7223, "lon": -9.1393 },
+      "center": {
+        "lat": 38.7223,
+        "lon": -9.1393
+      },
       "tags": {
         "amenity": "veterinary",
         "name": "Hospital Veterinário Fictício",
@@ -37,7 +40,10 @@
     {
       "type": "relation",
       "id": 3003,
-      "center": { "lat": 32.6669, "lon": -16.9241 },
+      "center": {
+        "lat": 32.6669,
+        "lon": -16.9241
+      },
       "tags": {
         "amenity": "animal_shelter",
         "name": "Abrigo Imaginário da Ilha",
@@ -75,12 +81,17 @@
       "id": 6006,
       "lat": 40.2033,
       "lon": -8.4103,
-      "tags": { "amenity": "veterinary" }
+      "tags": {
+        "amenity": "veterinary"
+      }
     },
     {
       "type": "way",
       "id": 7007,
-      "tags": { "amenity": "veterinary", "name": "Sem Ponto de Exemplo" }
+      "tags": {
+        "amenity": "veterinary",
+        "name": "Sem Ponto de Exemplo"
+      }
     },
     {
       "type": "node",
@@ -113,6 +124,28 @@
         "operator": "Associação Amigos de Exemplo",
         "addr:postcode": "2400-001",
         "phone": "12345"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10010,
+      "lat": 40.2,
+      "lon": -8.4,
+      "tags": {
+        "amenity": "animal_shelter",
+        "animal_shelter": "wildlife;bird",
+        "name": "Centro Imaginário de Recuperação de Fauna"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11011,
+      "lat": 40.3,
+      "lon": -8.5,
+      "tags": {
+        "amenity": "animal_shelter",
+        "animal_shelter": "dog;horse",
+        "name": "Quinta Inventada dos Animais"
       }
     }
   ]
