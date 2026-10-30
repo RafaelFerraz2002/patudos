@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { chatApi } from '@/api/chat';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
 import { PhotoGrid } from '@/components/ui/PhotoGrid';
@@ -274,12 +275,11 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
                 ? t('animals.photos.permissionBlockedBody')
                 : t('animals.photos.permissionBody')}
             </Text>
-            <View style={styles.row}>
+            <ButtonRow>
               <Button
                 label={t('common.cancel')}
                 variant="secondary"
                 onPress={uploads.dismissPermission}
-                style={styles.flex}
               />
               <Button
                 label={
@@ -288,9 +288,8 @@ export function SightingForm({ alertId, near, lastSeenAt }: Props) {
                     : t('animals.photos.permissionContinue')
                 }
                 onPress={() => void uploads.confirmPermission()}
-                style={styles.flex}
               />
-            </View>
+            </ButtonRow>
           </View>
         ) : null}
         <PhotoGrid
@@ -344,6 +343,4 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardBody: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
 });

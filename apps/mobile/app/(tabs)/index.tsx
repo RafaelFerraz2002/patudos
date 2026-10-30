@@ -1,8 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +23,7 @@ import {
   roundCoords,
   useFeedStore,
 } from '@/features/feed/feed-store';
+import { nextFabHidden } from '@/features/feed/fab-visibility';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { PostList } from '@/features/feed/PostList';
 import { useFollowingFeed, useNearbyFeed } from '@/features/feed/queries';
@@ -23,6 +31,9 @@ import { useApproxLocation } from '@/features/feed/use-location';
 import { spacing, useTheme } from '@/theme';
 
 const FAB_SIZE = 56;
+const FAB_HIDE_OFFSET = FAB_SIZE + spacing.md * 2;
+
+type ScrollHandler = (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 
 export default function FeedScreen() {
   const { t } = useTranslation();
@@ -31,6 +42,18 @@ export default function FeedScreen() {
   const status = useSession((s) => s.status);
   // Keeps the session user loaded so cards can tell "my post" from other people's.
   useMe();
+
+  // The "+" hides while scrolling down so it never covers a card's actions (DES-12).
+  const [fabHidden, setFabHidden] = useState(false);
+  const lastY = useRef(0);
+  const onScroll = useCallback<ScrollHandler>((e) => {
+    const y = e.nativeEvent.contentOffset.y;
+    setFabHidden((hidden) => {
+      const next = nextFabHidden({ lastY: lastY.current, y, hidden });
+      if (next !== hidden || Math.abs(y - lastY.current) > 8 || y <= 0) lastY.current = y;
+      return next;
+    });
+  }, []);
 
   const segments: { key: FeedTab; label: string }[] = [
     { key: 'following', label: t('social.feed.following') },
@@ -47,13 +70,17 @@ export default function FeedScreen() {
           accessibilityLabel={t('social.feed.tabsLabel')}
         />
       </View>
-      {tab === 'following' ? <FollowingFeed /> : <NearbyFeed />}
-      {status === 'signedIn' ? <NewPostFab /> : null}
+      {tab === 'following' ? (
+        <FollowingFeed onScroll={onScroll} />
+      ) : (
+        <NearbyFeed onScroll={onScroll} />
+      )}
+      {status === 'signedIn' ? <NewPostFab hidden={fabHidden} /> : null}
     </Screen>
   );
 }
 
-function FollowingFeed() {
+function FollowingFeed({ onScroll }: { onScroll: ScrollHandler }) {
   const { t } = useTranslation();
   const router = useRouter();
   const status = useSession((s) => s.status);
@@ -80,6 +107,7 @@ function FollowingFeed() {
   return (
     <PostList
       query={query}
+      onScroll={onScroll}
       empty={
         <StateView
           kind="empty"
@@ -92,7 +120,7 @@ function FollowingFeed() {
   );
 }
 
-function NearbyFeed() {
+function NearbyFeed({ onScroll }: { onScroll: ScrollHandler }) {
   const { t } = useTranslation();
   const coords = useFeedStore((s) => s.coords);
   const setCoords = useFeedStore((s) => s.setCoords);
@@ -141,6 +169,7 @@ function NearbyFeed() {
   return (
     <PostList
       query={query}
+      onScroll={onScroll}
       header={header}
       showDistance
       empty={
@@ -155,22 +184,43 @@ function NearbyFeed() {
   );
 }
 
-function NewPostFab() {
+function NewPostFab({ hidden }: { hidden: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const [offset] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(offset, {
+      toValue: hidden ? FAB_HIDE_OFFSET : 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+  }, [hidden, offset]);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('social.feed.newPost')}
-      onPress={() => router.push('/posts/new')}
-      style={({ pressed }) => [
-        styles.fab,
-        { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
+    <Animated.View
+      style={[
+        styles.fabWrap,
+        {
+          transform: [{ translateY: offset }],
+          // Fades as it slides, so no sliver is left above the tab bar.
+          opacity: offset.interpolate({ inputRange: [0, FAB_HIDE_OFFSET], outputRange: [1, 0] }),
+        },
       ]}
+      pointerEvents={hidden ? 'none' : 'box-none'}
     >
-      <Ionicons name="add" size={30} color={colors.onPrimary} accessibilityElementsHidden />
-    </Pressable>
+      <Pressable
+        testID="feed-new-post"
+        accessibilityRole="button"
+        accessibilityLabel={t('social.feed.newPost')}
+        onPress={() => router.push('/posts/new')}
+        style={({ pressed }) => [
+          styles.fab,
+          { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <Ionicons name="add" size={30} color={colors.onPrimary} accessibilityElementsHidden />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -184,10 +234,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
   },
+  fabWrap: { position: 'absolute', right: spacing.md, bottom: spacing.md },
   fab: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: spacing.md,
     width: FAB_SIZE,
     height: FAB_SIZE,
     borderRadius: FAB_SIZE / 2,

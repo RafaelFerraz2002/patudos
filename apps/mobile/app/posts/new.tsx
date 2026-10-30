@@ -14,6 +14,7 @@ import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { Toggle } from '@/components/ui/Toggle';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Chip } from '@/components/ui/Chip';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
@@ -234,12 +235,11 @@ function ComposerForm({ animals }: { animals: Animal[] }) {
                 ? t('animals.photos.permissionBlockedBody')
                 : t('animals.photos.permissionBody')}
             </Text>
-            <View style={styles.row}>
+            <ButtonRow>
               <Button
                 label={t('common.cancel')}
                 variant="secondary"
                 onPress={uploads.dismissPermission}
-                style={styles.flex}
               />
               <Button
                 label={
@@ -248,9 +248,8 @@ function ComposerForm({ animals }: { animals: Animal[] }) {
                     : t('animals.photos.permissionContinue')
                 }
                 onPress={() => void uploads.confirmPermission()}
-                style={styles.flex}
               />
-            </View>
+            </ButtonRow>
           </View>
         ) : null}
         <PhotoGrid
@@ -361,7 +360,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardBody: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   switchRow: {
     flexDirection: 'row',

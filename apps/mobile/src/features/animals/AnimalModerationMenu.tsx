@@ -6,6 +6,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Animal } from '@/api/animals';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Chip } from '@/components/ui/Chip';
 import { Notice } from '@/components/ui/Notice';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
@@ -286,21 +287,20 @@ function BlockConfirm({
         {t('moderation.block.confirmBody')}
       </Text>
       {block.isError ? <Notice kind="error" text={t(blockErrorKey(block.error))} /> : null}
-      <View style={styles.confirmActions}>
+      <ButtonRow>
         <Button
           label={t('common.cancel')}
           variant="secondary"
           onPress={onCancel}
           disabled={block.isPending}
-          style={styles.action}
         />
         <Button
           label={t('moderation.block.confirm')}
           onPress={() => block.mutate(userId, { onSuccess: onBlocked })}
           loading={block.isPending}
-          style={{ ...styles.action, backgroundColor: colors.danger, borderColor: colors.danger }}
+          style={{ backgroundColor: colors.danger, borderColor: colors.danger }}
         />
-      </View>
+      </ButtonRow>
     </View>
   );
 }
@@ -367,6 +367,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     fontSize: 16,
   },
-  confirmActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  action: { flex: 1 },
 });

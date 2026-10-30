@@ -17,6 +17,7 @@ import { useSession } from '@/auth/session-store';
 import { Toggle } from '@/components/ui/Toggle';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
@@ -280,21 +281,19 @@ function AlertDetail({
                   </Text>
                 </View>
               ) : null}
-              <View style={styles.row}>
+              <ButtonRow>
                 <Button
                   testID="alert-share-primary"
                   label={t('alerts.detail.share')}
                   onPress={() => void actions.share()}
-                  style={styles.flex}
                 />
                 <Button
                   label={t('alerts.detail.poster')}
                   variant="secondary"
                   onPress={actions.downloadPoster}
                   loading={actions.posterPending}
-                  style={styles.flex}
                 />
-              </View>
+              </ButtonRow>
             </>
           ) : null}
         </View>
@@ -558,7 +557,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13 },
   value: { fontSize: 16, lineHeight: 22 },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: spacing.sm },
   notified: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   flex: { flex: 1 },
   dangerAction: { marginTop: spacing.lg },

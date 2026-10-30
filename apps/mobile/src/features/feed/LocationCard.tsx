@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { radius, spacing, useTheme } from '@/theme';
 import { type ApproxLocation } from './use-location';
 
@@ -74,17 +75,12 @@ export function LocationCard({ location, idleBody, title: titleProp, onDismiss }
       {status === 'locating' ? (
         <ActivityIndicator color={colors.primary} accessibilityLabel={body} />
       ) : (
-        <View style={styles.actions}>
+        <ButtonRow>
           {onDismiss ? (
-            <Button
-              label={t('common.cancel')}
-              variant="secondary"
-              onPress={onDismiss}
-              style={styles.flex}
-            />
+            <Button label={t('common.cancel')} variant="secondary" onPress={onDismiss} />
           ) : null}
-          <Button label={primaryLabel} onPress={onPrimary} style={styles.flex} />
-        </View>
+          <Button label={primaryLabel} onPress={onPrimary} />
+        </ButtonRow>
       )}
     </View>
   );
@@ -101,6 +97,4 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { fontSize: 17, fontWeight: '700', flex: 1 },
   body: { fontSize: 15, lineHeight: 22 },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-  flex: { flex: 1 },
 });

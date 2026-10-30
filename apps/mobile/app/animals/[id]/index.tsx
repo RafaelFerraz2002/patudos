@@ -18,6 +18,7 @@ import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Notice } from '@/components/ui/Notice';
 import { PostGrid } from '@/components/ui/PostGrid';
 import { Screen } from '@/components/ui/Screen';
@@ -480,25 +481,20 @@ function OwnerPanel({ animal, onEdit }: { animal: Animal; onEdit: () => void }) 
                 : t('animals.detail.deleteError')}
             </Text>
           ) : null}
-          <View style={styles.confirmActions}>
+          <ButtonRow>
             <Button
               label={t('common.cancel')}
               variant="secondary"
               onPress={() => setConfirming(false)}
               disabled={remove.isPending}
-              style={styles.action}
             />
             <Button
               label={t('animals.detail.deleteConfirm')}
               onPress={confirmDelete}
               loading={remove.isPending}
-              style={{
-                ...styles.action,
-                backgroundColor: colors.danger,
-                borderColor: colors.danger,
-              }}
+              style={{ backgroundColor: colors.danger, borderColor: colors.danger }}
             />
-          </View>
+          </ButtonRow>
         </View>
       ) : (
         // Deleting is never next to editing: its own red button, apart, at the end.
@@ -574,8 +570,6 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 13, fontWeight: '700' },
   ownerActions: { gap: spacing.sm, paddingHorizontal: spacing.md },
   deleteAction: { marginTop: spacing.lg },
-  confirmActions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
   confirm: { paddingVertical: spacing.md, gap: spacing.sm },
   confirmTitle: { fontSize: 17, fontWeight: '700' },
   confirmBody: { fontSize: 14, lineHeight: 20 },

@@ -74,7 +74,8 @@ export function AlertCard({ alert, onPress, showDistance }: Props) {
         <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
           {species}
         </Text>
-        <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
+        {/* Never cut: it is what tells yesterday's alert from last month's (DES-12). */}
+        <Text testID="alert-card-last-seen" style={[styles.meta, { color: colors.muted }]}>
           {lastSeen}
         </Text>
         {distance ? (
