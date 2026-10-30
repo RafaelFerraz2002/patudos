@@ -22,6 +22,7 @@ export const notifications = {
     MATCH: 'Possível correspondência para {{animalName}} ({{score}}%)',
     MESSAGE: '{{fromName}}: {{preview}}',
     QR_SCAN: 'Alguém leu o QR de {{animalName}}',
+    HEALTH_REMINDER: 'Lembrete de saúde de {{animalName}}',
   },
   pushTitle: {
     ALERT_NEARBY: 'Animal desaparecido perto de ti',
@@ -31,6 +32,7 @@ export const notifications = {
     MATCH: 'Possível correspondência',
     MESSAGE: 'Nova mensagem',
     QR_SCAN: 'Alguém encontrou o teu animal',
+    HEALTH_REMINDER: 'Lembrete de saúde',
   },
   ORG_VERIFICATION: {
     approvedTitle: 'A tua organização foi verificada',
@@ -46,6 +48,7 @@ export const notifications = {
     chatMessage: 'Queres saber quando te responderem?',
     foundReport: 'Queres saber quando o dono aparecer?',
     haveIt: 'Queres saber quando o dono te responder?',
+    healthReminder: 'Queres que te lembremos quando chegar a data?',
     notNow: 'Agora não',
   },
 } as const;

@@ -41,6 +41,7 @@ const admin = (id = ADMIN_ID, role: PrivateUser['role'] = 'ADMIN'): PrivateUser 
   locale: 'pt-PT',
   role,
   accountType: 'PERSONAL',
+  healthReminders: true,
   org: null,
 });
 

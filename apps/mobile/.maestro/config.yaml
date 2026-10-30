@@ -12,3 +12,4 @@ executionOrder:
     - add-sighting
     - found-report
     - qr
+    - health

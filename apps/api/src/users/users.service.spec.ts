@@ -107,11 +107,13 @@ describe('UsersService.toPrivateDto', () => {
       locale: 'pt-PT',
       role: 'USER',
       accountType: 'ORGANIZATION',
+      healthReminders: false,
     } as never);
     expect(privateUserSchema.parse(dto)).toEqual(dto);
     expect(dto.displayName).toBe('Maria Pessoa');
     expect(dto.avatar?.id).toBe(AVATAR);
     expect(dto.accountType).toBe('ORGANIZATION');
+    expect(dto.healthReminders).toBe(false);
     expect(dto.org?.name).toBe('Abrigo X');
   });
 });

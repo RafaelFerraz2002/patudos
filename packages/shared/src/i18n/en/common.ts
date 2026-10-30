@@ -67,6 +67,8 @@ export const common: DeepStringify<typeof ptCommon> = {
     ORG_INVALID_TRANSITION: 'This request has already been reviewed. Refresh the page.',
     ORG_CHANGED:
       'The request changed since you opened it. Check the updated details before deciding.',
+    HEALTH_ENTRY_NOT_FOUND: 'This entry no longer exists.',
+    HEALTH_ENTRY_LIMIT: 'This animal already has 500 entries.',
     notFoundScreen: "This screen doesn't exist.",
     goHome: 'Go home',
   },

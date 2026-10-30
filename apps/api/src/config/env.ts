@@ -54,6 +54,8 @@ const baseSchema = z.object({
   THROTTLE_PUBLIC_LIMIT: z.coerce.number().int().positive().default(5),
   /** GET /places/nearby (requests per minute per user, or per IP / web visitor). */
   THROTTLE_PLACES_LIMIT: z.coerce.number().int().positive().default(30),
+  /** Health booklet writes: POST/PATCH/DELETE /animals/:id/health (requests per minute per user). */
+  THROTTLE_HEALTH_LIMIT: z.coerce.number().int().positive().default(30),
   /** Push device registration (requests per minute per user). */
   THROTTLE_DEVICES_LIMIT: z.coerce.number().int().positive().default(10),
   /**
@@ -120,6 +122,15 @@ const baseSchema = z.object({
    * them (and they do not count in the owner's "reached N people").
    */
   PROXIMITY_INBOX_DAILY_MAX: z.coerce.number().int().positive().default(30),
+
+  /**
+   * The daily health booklet reminder job (09:00 Europe/Lisbon). false = never runs (the e2e
+   * suite calls HealthRemindersService.runForDay with fixed days instead).
+   */
+  HEALTH_REMINDERS_CRON_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 
   // --- Error reporting (optional; read by src/instrument.ts before Nest boots) ---
   /** Sentry DSN; unset = error reporting off. */

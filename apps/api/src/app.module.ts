@@ -17,6 +17,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { type Env, validateEnv } from './config/env.js';
 import { HealthModule } from './health/health.module.js';
+import { HealthBookletModule } from './health-booklet/health-booklet.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MapModule } from './map/map.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -87,6 +88,7 @@ import { UsersModule } from './users/users.module.js';
     QrModule,
     OrganizationsModule,
     PlacesModule,
+    HealthBookletModule,
     ModerationModule,
     HealthModule,
   ],

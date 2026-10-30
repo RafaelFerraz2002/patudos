@@ -1,4 +1,12 @@
-import { type NotificationType, SPECIES, type Species } from '@patudos/shared';
+import {
+  healthReminderPayloadSchema,
+  healthReminderText,
+  lisbonTodayIso,
+  type NotificationType,
+  SPECIES,
+  type Species,
+  type Translate,
+} from '@patudos/shared';
 import { en, ptPT } from '@patudos/shared/i18n';
 
 export type PushLocale = 'pt-PT' | 'en';
@@ -16,6 +24,19 @@ export function interpolate(
   });
 }
 
+/** i18next-like `t` over one dictionary (dotted keys, `{{x}}` params; no plurals). */
+function translator(dict: unknown): Translate {
+  return (key, params = {}) => {
+    const value = key
+      .split('.')
+      .reduce<unknown>(
+        (node, k) => (node as Record<string, unknown> | undefined)?.[k],
+        dict,
+      );
+    return typeof value === 'string' ? interpolate(value, params) : key;
+  };
+}
+
 const isSpecies = (v: unknown): v is Species =>
   typeof v === 'string' && (SPECIES as readonly string[]).includes(v);
 
@@ -28,8 +49,20 @@ export function pushCopy(
   type: NotificationType,
   payload: Record<string, unknown>,
   locale: PushLocale,
+  options: { todayIso?: string } = {},
 ): { title: string; body: string } {
   const dict = dictionaries[locale];
+  if (type === 'HEALTH_REMINDER') {
+    // Built from the payload's dates against the run's day (Lisbon), never stored as text.
+    const parsed = healthReminderPayloadSchema.safeParse(payload);
+    if (parsed.success) {
+      return healthReminderText(
+        parsed.data,
+        options.todayIso ?? lisbonTodayIso(new Date()),
+        translator(dict),
+      );
+    }
+  }
   if (type === 'ORG_VERIFICATION') {
     // One type, three messages: approved, rejected or revoked (with the admin's reason).
     const copy = dict.notifications.ORG_VERIFICATION;

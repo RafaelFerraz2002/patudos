@@ -17,6 +17,8 @@ import {
   followerPageSchema,
   foundReportPageSchema,
   foundReportSchema,
+  healthEntryPageSchema,
+  healthEntrySchema,
   healthResponseSchema,
   mapResponseSchema,
   markAlertFoundResponseSchema,
@@ -45,6 +47,7 @@ import {
   sightingPageSchema,
   sightingSchema,
   unreadCountSchema,
+  upcomingHealthPageSchema,
 } from '@patudos/shared';
 import { z } from 'zod';
 import { createOpenApiDocument } from '../src/app.setup.js';
@@ -128,6 +131,13 @@ const CONTRACTS: Contract[] = [
   c('post', '/v1/alerts/{id}/sightings', '201', sightingSchema),
   c('get', '/v1/alerts/{id}/sightings', '200', sightingPageSchema),
   c('post', '/v1/found-reports', '201', createFoundReportResponseSchema),
+  // Health booklet (owner-only).
+  c('get', '/v1/animals/{id}/health', '200', healthEntryPageSchema),
+  c('post', '/v1/animals/{id}/health', '201', healthEntrySchema),
+  c('get', '/v1/animals/{id}/health/{entryId}', '200', healthEntrySchema),
+  c('patch', '/v1/animals/{id}/health/{entryId}', '200', healthEntrySchema),
+  c('get', '/v1/me/health/upcoming', '200', upcomingHealthPageSchema),
+  c('patch', '/v1/me', '200', privateUserSchema),
   c('get', '/v1/found-reports/nearby', '200', foundReportPageSchema),
   c('get', '/v1/me/found-reports', '200', foundReportPageSchema),
   c('get', '/v1/found-reports/{id}/matches', '200', matchPageSchema),

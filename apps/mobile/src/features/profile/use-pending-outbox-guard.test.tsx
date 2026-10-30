@@ -27,6 +27,7 @@ const user: PrivateUser = {
   locale: 'pt-PT',
   role: 'USER',
   accountType: 'PERSONAL',
+  healthReminders: true,
   org: null,
 };
 

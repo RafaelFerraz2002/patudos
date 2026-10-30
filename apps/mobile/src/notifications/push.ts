@@ -1,3 +1,4 @@
+import { HEALTH_REMINDER_ANDROID_CHANNEL } from '@patudos/shared';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -6,7 +7,7 @@ import { notificationsApi } from '@/api/notifications';
 import { i18n } from '@/i18n';
 import { setRegisteredPushToken } from './push-token';
 
-/** Expo sends pushes without a channelId, so Android uses this one. */
+/** Pushes sent without a channelId (lost animals, chat, matches…) use this one. */
 const ANDROID_CHANNEL_ID = 'default';
 
 let warned = false;
@@ -23,12 +24,20 @@ export function pushSupported(): boolean {
   return Device.isDevice || __DEV__;
 }
 
-/** Android 13+ only shows the permission prompt once a channel exists. */
+/**
+ * Android 13+ only shows the permission prompt once a channel exists. Health reminders have their
+ * own quieter channel (the API sends them with its id): muting it in the phone's settings never
+ * mutes the lost-animal alerts.
+ */
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
     name: i18n.t('notifications.title'),
     importance: Notifications.AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync(HEALTH_REMINDER_ANDROID_CHANNEL, {
+    name: i18n.t('health.upcoming.remindersToggle'),
+    importance: Notifications.AndroidImportance.DEFAULT,
   });
 }
 

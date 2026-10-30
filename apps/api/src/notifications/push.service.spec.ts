@@ -74,6 +74,18 @@ describe('PushService', () => {
     });
   });
 
+  it('high priority on the default channel unless the message asks otherwise', async () => {
+    const { push, client } = setup();
+    await push.send([
+      msg(token(1)),
+      { ...msg(token(2)), channelId: 'health', priority: 'normal' },
+    ]);
+    const [loud, quiet] = client.sendPushNotificationsAsync.mock.calls[0]![0];
+    expect(loud).toMatchObject({ priority: 'high', sound: 'default' });
+    expect(loud).not.toHaveProperty('channelId');
+    expect(quiet).toMatchObject({ priority: 'normal', channelId: 'health' });
+  });
+
   it('does not call Expo when no token is valid', async () => {
     const { push, client } = setup();
     expect(await push.send([msg('nope')])).toBe(0);

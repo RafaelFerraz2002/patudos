@@ -237,7 +237,35 @@ mudança continuam a apontar para o endereço antigo — voltar a abrir **Coleir
 tocar em **Partilhar/Imprimir chapa (PDF)**, ver a folha de partilha do Android e voltar). Passou no emulador
 (Pixel 9 Pro XL, 27/09/2026); no S24 corre com `-e METRO_URL=… -e MOCK_LOCATION=false` (`docs/operacoes.md` §6.3).
 
-## 10. Limitações conhecidas
+## 10. Checklist do boletim de saúde no telemóvel
+
+Com `pnpm seed` acabado de correr e sessão da Ana (`ana.silva@patudos.dev`):
+
+- [ ] **Separador Saúde**: Perfil → **Bolinhas** → **Saúde**. Em **Próximos** aparece o Milbemax "Em atraso há 10
+      dias" (contorno e texto vermelhos) e a Raiva "Amanhã"; o peso "12,4 kg · …" e "antes 12,1 kg"; o histórico
+      filtra por tipo (**Desparasitação** mostra só o Milbemax).
+- [ ] **Adicionar uma vacina com próxima data**: **Adicionar registo** → **Vacina** → título → **Daqui a 1 mês**
+      (a linha "Próximo: …" mostra a data) → **Guardar**. Com a permissão de notificações por decidir aparece a
+      folha "Queres que te lembremos quando chegar a data?". O registo aparece no histórico e em **Perfil →
+      Próximos cuidados → Ver todos**.
+- [ ] **Peso com vírgula**: **Adicionar registo** → **Peso** → "4,35" → **Guardar**; "12,345" mostra "Usa no
+      máximo 2 casas decimais." sem enviar.
+- [ ] **Registar como feito**: em **Próximos cuidados**, **Registar como feito** no Milbemax abre o formulário com
+      o tipo, o título, a data de hoje e a próxima com o mesmo intervalo; ao guardar, o Milbemax sai de "Em atraso".
+- [ ] **Apagar**: tocar no registo novo → **Apagar registo** (vermelho, no fim) → **Apagar** no cartão de
+      confirmação; desaparece do histórico e dos próximos. Apagar a vacina que fechou uma série volta a pôr a
+      anterior nos próximos.
+- [ ] **Lembretes**: em **Próximos cuidados** desligar **Lembretes de saúde**; no separador Saúde a linha passa a
+      "Lembretes: desligados". Voltar a ligar.
+- [ ] **Push `HEALTH_REMINDER`**: a Raiva do Bolinhas vence "amanhã" depois do `pnpm seed`, por isso às 09:00
+      (Lisboa) do dia seguinte chega a push "Bolinhas: cuidados de saúde" com "Vacina (Raiva) — hoje". Tocar na push (ou na
+      linha do sino) abre o Bolinhas no separador **Saúde**. Não há comando para disparar o job à mão (o
+      comportamento está coberto pelo e2e `health-reminders`).
+
+`apps/mobile/.maestro/health.yaml` cobre os dois primeiros pontos e o apagar (cria "Leptospirose Maestro" e
+apaga-a no fim, por isso é repetível sem limpar a BD). Passou no emulador (Pixel 9 Pro XL, 30/10/2026).
+
+## 11. Limitações conhecidas
 
 - **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas
   vezes não aparecem; a foto só aparece no cartão em baixo (PLAN.md §9).

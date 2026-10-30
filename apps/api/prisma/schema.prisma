@@ -33,20 +33,22 @@ enum AccountType {
 }
 
 model User {
-  id            String      @id @default(uuid()) @db.Uuid
-  email         String      @unique @db.Citext
-  passwordHash  String
-  displayName   String
+  id              String      @id @default(uuid()) @db.Uuid
+  email           String      @unique @db.Citext
+  passwordHash    String
+  displayName     String
   /// Never shown publicly; shared inside a chat only if the owner opts in (Phase 3).
-  phone         String?
-  locale        String      @default("pt-PT")
-  role          UserRole    @default(USER)
-  status        UserStatus  @default(ACTIVE)
-  accountType   AccountType @default(PERSONAL)
-  avatarPhotoId String?     @db.Uuid
-  avatarPhoto   Photo?      @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  phone           String?
+  locale          String      @default("pt-PT")
+  role            UserRole    @default(USER)
+  status          UserStatus  @default(ACTIVE)
+  accountType     AccountType @default(PERSONAL)
+  /// Health booklet reminders (push + inbox). Owner preference; default on (decision 148).
+  healthReminders Boolean     @default(true)
+  avatarPhotoId   String?     @db.Uuid
+  avatarPhoto     Photo?      @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
   identities            AuthIdentity[]
   refreshTokens         RefreshToken[]
@@ -286,11 +288,13 @@ model Animal {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  photos    AnimalPhoto[]
-  followers Follow[]
-  posts     PostAnimal[]
-  alerts    LostAlert[]
-  qrScans   QrScan[]
+  photos             AnimalPhoto[]
+  followers          Follow[]
+  posts              PostAnimal[]
+  alerts             LostAlert[]
+  qrScans            QrScan[]
+  healthEntries      HealthEntry[]
+  healthReminderLogs HealthReminderLog[]
 
   @@index([ownerId])
 }
@@ -502,6 +506,7 @@ enum NotificationType {
   MESSAGE
   QR_SCAN
   ORG_VERIFICATION
+  HEALTH_REMINDER
 }
 
 enum DevicePlatform {
@@ -790,4 +795,58 @@ model Place {
 
   @@unique([osmType, osmId])
   @@index([kind])
+}
+
+// ---------- Health booklet (item 4; docs/superpowers/plans/2026-10-30-health-booklet.md) ----------
+
+enum HealthEntryType {
+  VACCINE
+  DEWORMING_INTERNAL
+  DEWORMING_EXTERNAL
+  VET_VISIT
+  MEDICATION
+  WEIGHT
+}
+
+/// One fact of an animal's health booklet. Owner-only everywhere; never in a public DTO.
+/// Calendar dates (@db.Date), not instants. CHECKs in the migration SQL mirror healthEntryIssues.
+model HealthEntry {
+  id               String          @id @default(uuid()) @db.Uuid
+  animalId         String          @db.Uuid
+  animal           Animal          @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  type             HealthEntryType
+  /// The day it happened.
+  date             DateTime        @db.Date
+  /// Vaccine, product, reason or medicine. NULL only for WEIGHT.
+  title            String?
+  /// healthSeriesKey(type, title): normalised title, '' for deworming and WEIGHT (decision 144).
+  seriesKey        String          @default("")
+  /// WEIGHT only, 0.05–150.
+  weightKg         Decimal?        @db.Decimal(5, 2)
+  notes            String?
+  /// Next one due. Never for WEIGHT; after `date`.
+  nextDueAt        DateTime?       @db.Date
+  /// The nextDueAt the D−7 / D reminder was sent for (decision 147). Changing nextDueAt re-arms them.
+  earlyRemindedFor DateTime?       @db.Date
+  dueRemindedFor   DateTime?       @db.Date
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([animalId, date(sort: Desc), id(sort: Desc)])
+  @@index([animalId, type, seriesKey])
+  @@index([nextDueAt])
+}
+
+/// One reminder push per animal per day: inserted before the notification, in the same transaction.
+model HealthReminderLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  animalId       String   @db.Uuid
+  animal         Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  /// Lisbon calendar day of the run.
+  day            DateTime @db.Date
+  notificationId String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  @@unique([animalId, day])
+  @@index([day])
 }

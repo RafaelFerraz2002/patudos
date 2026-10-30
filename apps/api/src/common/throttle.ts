@@ -83,3 +83,7 @@ export const OrgThrottle = () => perHour('THROTTLE_ORG_LIMIT', 10);
  * which forwards the visitor's IP with the proxy secret).
  */
 export const PlacesThrottle = () => perMinute('THROTTLE_PLACES_LIMIT', 30);
+
+// --- Health booklet (per user) ---
+/** POST, PATCH and DELETE /animals/:id/health. */
+export const HealthThrottle = () => perMinute('THROTTLE_HEALTH_LIMIT', 30);

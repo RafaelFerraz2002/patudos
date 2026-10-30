@@ -23,6 +23,9 @@ export const E2E_ENV = {
   THROTTLE_ORG_FOUND_LIMIT: '100000',
   THROTTLE_ORG_LIMIT: '100000',
   THROTTLE_PLACES_LIMIT: '100000',
+  THROTTLE_HEALTH_LIMIT: '100000',
+  // A real 09:00 run in the middle of the suite would use up the test entries' milestones.
+  HEALTH_REMINDERS_CRON_ENABLED: 'false',
   PROXY_SHARED_SECRET: 'e2e-only-proxy-secret-0000',
   PUSH_ENABLED: 'false',
   PROXIMITY_PUSH_DAILY_MAX: '5',

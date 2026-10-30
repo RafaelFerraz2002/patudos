@@ -26,6 +26,8 @@ export const privateUserSchema = publicUserSchema.extend({
   locale: z.enum(LOCALES),
   role: z.enum(['USER', 'ADMIN']),
   accountType: z.enum(ACCOUNT_TYPES),
+  /** Health booklet reminders (push + inbox); on by default. */
+  healthReminders: z.boolean(),
 });
 export type PrivateUser = z.infer<typeof privateUserSchema>;
 
@@ -34,6 +36,7 @@ export const updateMeBodySchema = z.object({
   phone: phoneSchema.nullable().optional(),
   locale: z.enum(LOCALES).optional(),
   avatarPhotoId: z.uuid().nullable().optional(),
+  healthReminders: z.boolean().optional(),
 });
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
 

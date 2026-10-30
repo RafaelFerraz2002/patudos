@@ -200,7 +200,7 @@ em `apps/web/playwright-report` (`pnpm --filter web exec playwright show-report`
 Fluxos dos caminhos de emergência: `login`, `create-alert` (cria com os valores por omissão e cancela no fim, para
 poder repetir), `add-sighting` (Rui abre o alerta “Bolinhas” da Ana e envia um avistamento) e `found-report`
 (espécie/porte/cor/sexo/situação → correspondências imediatas ou a caixa “sem correspondências”); da Fase 4, `qr`
-(a Ana abre a **Coleira QR** do Bolinhas, vê o PNG e o URL e partilha o PDF; nunca toca em **Regenerar**, para não invalidar o token do seed). Usam `testID`s
+(a Ana abre a **Coleira QR** do Bolinhas, vê o PNG e o URL e partilha o PDF; nunca toca em **Regenerar**, para não invalidar o token do seed); da Fase 5, `health` (a Ana abre o separador **Saúde** do Bolinhas, cria a vacina "Leptospirose Maestro" com **Daqui a 1 mês**, encontra-a em **Próximos cuidados** pelo cartão do Perfil e apaga-a — repetível sem limpar a BD). Usam `testID`s
 (listados no cabeçalho de cada fluxo), não textos, exceto o nome do animal do seed e o estado do alerta.
 
 ```sh
@@ -214,7 +214,7 @@ maestro test -e METRO_URL=http%3A%2F%2Flocalhost%3A8081 -e MOCK_LOCATION=false a
 
 Precisam de um dev build com os módulos nativos da Fase 3 e do Sentry instalado no emulador/telemóvel e da API
 com o seed. O `login.yaml` entra com `EMAIL`/`PASSWORD`/`DISPLAY_NAME` (por omissão o Rui); o `qr` passa os da Ana
-por `runFlow env`. Pela mesma razão que abaixo, o `login.yaml` não tem `env:` (um `env:` no próprio fluxo ganhava ao
+(e o `health`) por `runFlow env`. Pela mesma razão que abaixo, o `login.yaml` não tem `env:` (um `env:` no próprio fluxo ganhava ao
 do chamador e o `qr` entrava como Rui). O que o `subflows/open-app.yaml` (entrada de todos os fluxos) faz (os parâmetros `METRO_URL` e
 `MOCK_LOCATION` não têm `env:` no fluxo, de propósito: um valor em `env:` ganha ao `-e`, e os valores por omissão
 aplicam-se dentro dos comandos):

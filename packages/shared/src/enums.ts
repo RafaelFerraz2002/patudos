@@ -59,6 +59,10 @@ export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
  * - `ORG_VERIFICATION` `{ organizationId, name, status, reason }` — an admin approved
  *   (`status: 'VERIFIED'`, `reason: null`) or rejected/revoked (`status: 'REJECTED'`, `reason`
  *   is the admin's text) the recipient's organization request; `name` is the organization name
+ * - `HEALTH_REMINDER` `{ animalId, animalName, items: [{ entryId, type, title, dueOn, milestone }],
+ *   moreCount }` — health booklet reminder, at most one per animal per day; `dueOn` is the
+ *   entry's `nextDueAt` (`YYYY-MM-DD`), `milestone` `EARLY` (7 days before) or `DUE`; at most 5
+ *   items (DUE first), `moreCount` the rest. The text is built when shown (healthReminderText)
  */
 export const NOTIFICATION_TYPES = [
   'ALERT_NEARBY',
@@ -69,6 +73,7 @@ export const NOTIFICATION_TYPES = [
   'MESSAGE',
   'QR_SCAN',
   'ORG_VERIFICATION',
+  'HEALTH_REMINDER',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -95,3 +100,14 @@ export type PlaceKind = (typeof PLACE_KINDS)[number];
 /** Where a nearby place comes from: an OpenStreetMap import or a verified organization. */
 export const PLACE_SOURCES = ['OSM', 'ORG'] as const;
 export type PlaceSource = (typeof PLACE_SOURCES)[number];
+
+/** Kinds of health booklet entry (owner-only). */
+export const HEALTH_ENTRY_TYPES = [
+  'VACCINE',
+  'DEWORMING_INTERNAL',
+  'DEWORMING_EXTERNAL',
+  'VET_VISIT',
+  'MEDICATION',
+  'WEIGHT',
+] as const;
+export type HealthEntryType = (typeof HEALTH_ENTRY_TYPES)[number];

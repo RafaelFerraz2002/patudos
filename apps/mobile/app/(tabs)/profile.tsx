@@ -11,6 +11,7 @@ import { StateView } from '@/components/ui/StateView';
 import { MyAnimalsSection } from '@/features/animals/MyAnimalsSection';
 import { UserName } from '@/components/ui/UserName';
 import { errorMessageKey } from '@/features/auth/error-message';
+import { UpcomingCareCard } from '@/features/health/UpcomingCareCard';
 import { useMyOrganization, usePendingOrganizationsCount } from '@/features/organizations/queries';
 import { ActionRow } from '@/features/profile/ActionRow';
 import { Avatar } from '@/features/profile/Avatar';
@@ -87,6 +88,7 @@ function SignedInProfile() {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileHeader user={user} />
         <MyAnimalsSection />
+        <UpcomingCareCard />
         <ProfileActions user={user} />
       </ScrollView>
     </Screen>
@@ -198,6 +200,12 @@ function ProfileActions({ user }: { user: PrivateUser }) {
         icon="locate-outline"
         label={t('zone.title')}
         onPress={() => router.push('/profile/alert-zone')}
+      />
+      {/* Always reachable: the profile card only shows when something is due within 30 days. */}
+      <ActionRow
+        icon="medkit-outline"
+        label={t('health.upcoming.title')}
+        onPress={() => router.push('/health/upcoming')}
       />
       <OrganizationEntry user={user} />
       <ActionRow

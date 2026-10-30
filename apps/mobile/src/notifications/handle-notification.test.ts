@@ -40,6 +40,22 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);
   });
 
+  it('HEALTH_REMINDER opens the animal on its "Saúde" tab', () => {
+    expect(
+      routeForNotification({
+        type: 'HEALTH_REMINDER',
+        animalId: 'an1',
+        animalName: 'Bolinhas',
+        items: [],
+        moreCount: 0,
+      }),
+    ).toBe('/animals/an1?tab=health');
+    expect(routeForNotification({ type: 'HEALTH_REMINDER', animalName: 'Bolinhas' })).toBeNull();
+    expect(routeForNotification({ type: 'HEALTH_REMINDER', animalId: '../x' })).toBe(
+      '/animals/..%2Fx?tab=health',
+    );
+  });
+
   it('ORG_VERIFICATION (approved or rejected) opens "A minha organização"', () => {
     for (const status of ['VERIFIED', 'REJECTED']) {
       expect(

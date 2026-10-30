@@ -1,7 +1,17 @@
 import { type PrivateUser, privateUserSchema } from '@patudos/shared';
 import * as SecureStore from 'expo-secure-store';
+import { z } from 'zod';
 
 const KEY = 'patudos.session.user';
+
+/**
+ * The stored copy may come from an older build: every field added to the private profile since
+ * gets its default here, or an offline start right after an update would lose the user (and with
+ * it the emergency outbox) until the first `GET /me`. The API contract itself stays strict.
+ */
+const storedUserSchema = privateUserSchema.extend({
+  healthReminders: z.boolean().default(true),
+});
 
 /**
  * Last known private profile, so an offline cold start still knows who is signed in (the outbox
@@ -12,7 +22,7 @@ export const userStorage = {
     try {
       const raw = await SecureStore.getItemAsync(KEY);
       if (!raw) return null;
-      const parsed = privateUserSchema.safeParse(JSON.parse(raw));
+      const parsed = storedUserSchema.safeParse(JSON.parse(raw));
       return parsed.success ? parsed.data : null;
     } catch {
       return null;

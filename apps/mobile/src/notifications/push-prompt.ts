@@ -7,8 +7,9 @@ import { type PushState, readPushState } from './push-state';
 /**
  * The moments an owner (or a finder) certainly wants push, where the app explains and asks
  * (PROD-01): after publishing a lost alert, after sharing/printing the collar QR tag, after
- * sending a chat message, after registering a found animal and after a signed-in finder says
- * "Está comigo" (app sighting or collar find: the owner may answer them in the app).
+ * sending a chat message, after registering a found animal, after a signed-in finder says
+ * "Está comigo" (app sighting or collar find: the owner may answer them in the app) and after
+ * saving a health booklet entry with a next date (its reminder is a push).
  */
 export const PUSH_PROMPT_MOMENTS = [
   'alertCreated',
@@ -16,6 +17,7 @@ export const PUSH_PROMPT_MOMENTS = [
   'chatMessage',
   'foundReport',
   'haveIt',
+  'healthReminder',
 ] as const;
 export type PushPromptMoment = (typeof PUSH_PROMPT_MOMENTS)[number];
 

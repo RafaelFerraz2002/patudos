@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { type Photo } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -22,6 +22,7 @@ import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Notice } from '@/components/ui/Notice';
 import { PostGrid } from '@/components/ui/PostGrid';
 import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StateView } from '@/components/ui/StateView';
 import { computeAge } from '@/features/animals/age';
 import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
@@ -33,6 +34,7 @@ import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
 import { getErrorCode } from '@/features/auth/error-message';
+import { HealthTab } from '@/features/health/HealthTab';
 import { useQrInfo } from '@/features/qr/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
@@ -74,6 +76,8 @@ export default function AnimalDetailScreen() {
   );
 }
 
+type AnimalTab = 'profile' | 'health';
+
 function AnimalDetail({ animal }: { animal: Animal }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -81,6 +85,28 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   const me = useMe();
   const isOwner = animal.qrToken !== undefined || me.data?.id === animal.owner.id;
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  // "Perfil | Saúde" lives in the URL (?tab=health): the HEALTH_REMINDER push opens it, and
+  // coming back from the entry form lands on it again (R12). Only the owner has the tabs.
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const tab: AnimalTab = isOwner && tabParam === 'health' ? 'health' : 'profile';
+  // Arriving on "Saúde" (reminder push, profile card): the photo is scrolled away so the tabs and
+  // what is due are in view. Kept there while the tab's content loads (the page is too short to
+  // scroll at first), until the user scrolls or changes tab.
+  const scrollRef = useRef<ScrollView>(null);
+  const pinTabs = useRef(tabParam === 'health');
+  const headerY = useRef<number | null>(null);
+  const tabsY = useRef<number | null>(null);
+  const pin = () => {
+    if (!pinTabs.current || headerY.current === null || tabsY.current === null) return;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, headerY.current + tabsY.current - spacing.sm),
+      animated: false,
+    });
+  };
+  const setTab = (next: AnimalTab) => {
+    pinTabs.current = false;
+    router.setParams({ tab: next === 'health' ? next : undefined });
+  };
 
   const age = computeAge(animal.birthDate, animal.birthPrecision);
   const rows: { label: string; value: string }[] = [
@@ -116,10 +142,23 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   ];
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView
+      ref={scrollRef}
+      contentContainerStyle={styles.content}
+      onContentSizeChange={pin}
+      onScrollBeginDrag={() => {
+        pinTabs.current = false;
+      }}
+    >
       <Gallery photos={animal.photos} name={animal.name} />
 
-      <View style={styles.headerBlock}>
+      <View
+        style={styles.headerBlock}
+        onLayout={(e) => {
+          headerY.current = e.nativeEvent.layout.y;
+          pin();
+        }}
+      >
         <View style={styles.nameRow}>
           <View style={styles.nameText}>
             <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
@@ -153,8 +192,58 @@ function AnimalDetail({ animal }: { animal: Animal }) {
           <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />
         ) : null}
         {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
+        {isOwner ? (
+          <View
+            onLayout={(e) => {
+              tabsY.current = e.nativeEvent.layout.y;
+              pin();
+            }}
+          >
+            <SegmentedControl
+              segments={[
+                { key: 'profile', label: t('health.profileTab') },
+                { key: 'health', label: t('health.tab') },
+              ]}
+              value={tab}
+              onChange={setTab}
+              accessibilityLabel={t('health.tabsLabel', { name: animal.name })}
+              testID="animal-tab"
+            />
+          </View>
+        ) : null}
       </View>
 
+      {tab === 'health' ? (
+        <HealthTab animal={animal} />
+      ) : (
+        <ProfileSections
+          animal={animal}
+          isOwner={isOwner}
+          rows={rows}
+          onEdit={() => router.push(`/animals/${animal.id}/edit`)}
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+/** "Perfil": numbers, details, "Desapareceu?", collar QR, the owner's panel and the posts. */
+function ProfileSections({
+  animal,
+  isOwner,
+  rows,
+  onEdit,
+}: {
+  animal: Animal;
+  isOwner: boolean;
+  rows: { label: string; value: string }[];
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <>
       <View style={styles.stats}>
         <Stat
           value={animal.followersCount}
@@ -191,12 +280,10 @@ function AnimalDetail({ animal }: { animal: Animal }) {
 
       {isOwner ? <QrEntry animalId={animal.id} /> : null}
 
-      {isOwner ? (
-        <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
-      ) : null}
+      {isOwner ? <OwnerPanel animal={animal} onEdit={onEdit} /> : null}
 
       <PostsSection animalId={animal.id} />
-    </ScrollView>
+    </>
   );
 }
 

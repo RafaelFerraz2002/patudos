@@ -39,3 +39,12 @@ jest.mock('react-native-maps', () => {
   const Circle = (props) => require('react').createElement(View, props);
   return { __esModule: true, default: MapView, Marker, Polyline, Circle };
 });
+
+// The system date/time dialog: a View carrying the picker's props (`value`, `minimumDate`,
+// `onChange`…) so tests can read them and call `onChange` like the dialog would.
+jest.mock('@react-native-community/datetimepicker', () => {
+  const { View } = require('react-native');
+  const DateTimePicker = (props) =>
+    require('react').createElement(View, { testID: 'native-date-picker', ...props });
+  return { __esModule: true, default: DateTimePicker };
+});
