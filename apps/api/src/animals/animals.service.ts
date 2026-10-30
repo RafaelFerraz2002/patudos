@@ -6,9 +6,12 @@ import {
   type Species,
 } from '@patudos/shared';
 import { isUUID } from 'class-validator';
+import { activeAlertVisibleTo } from '../alerts/alert-visibility.js';
 import { AppError } from '../common/errors/app-error.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { FollowsService } from './follows.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -40,6 +43,7 @@ export class AnimalsService {
     private readonly users: UsersService,
     private readonly storage: StorageService,
     private readonly follows: FollowsService,
+    private readonly blocks: BlocksService,
   ) {
     this.include = animalInclude(users);
   }
@@ -80,7 +84,7 @@ export class AnimalsService {
         });
         return this.toOwnerDto(row);
       } catch (err) {
-        if (attempt < ID_ATTEMPTS && isUniqueViolation(err)) continue;
+        if (attempt < ID_ATTEMPTS && uniqueViolation(err) !== null) continue;
         throw err;
       }
     }
@@ -93,7 +97,15 @@ export class AnimalsService {
   ): Promise<PublicAnimalDto | OwnerAnimalDto> {
     const row = await this.findOrThrow({ id });
     if (row.ownerId === viewerId) return this.toOwnerDto(row);
-    return this.toPublicDto(row, await this.follows.isFollowing(viewerId, id));
+    const [followedByMe, hidden] = await Promise.all([
+      this.follows.isFollowing(viewerId, id),
+      this.blocks.hiddenUserIds(viewerId),
+    ]);
+    const dto = this.toPublicDto(row, followedByMe);
+    // Blocked either way with the owner: the alert itself is a 404 for this viewer.
+    return activeAlertVisibleTo(row.ownerId, viewerId, hidden)
+      ? dto
+      : { ...dto, activeAlert: null };
   }
 
   async listMine(ownerId: string): Promise<OwnerAnimalDto[]> {
@@ -281,10 +293,4 @@ export class AnimalsService {
 
 function toPhotoRows(photoIds: string[]) {
   return photoIds.map((photoId, position) => ({ photoId, position }));
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
-  );
 }

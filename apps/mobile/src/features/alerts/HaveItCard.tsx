@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Sighting } from '@patudos/shared';
 import { useTranslation } from 'react-i18next';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { TextLink } from '@/components/ui/TextLink';
+import { ContactActions } from '@/features/contact/ContactActions';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
 import { haveItTint } from './SightingRow';
@@ -56,7 +57,8 @@ export function HaveItCard({
 }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const when = formatRelativeTime(sighting.createdAt, new Date(), i18n.language, t);
+  // When they had it (as on its row in the list), not when the report reached the server.
+  const when = formatRelativeTime(sighting.seenAt, new Date(), i18n.language, t);
   const who = sighting.reporter?.displayName ?? t('sightings.item.anonymous');
   const phone = sighting.contactPhone;
 
@@ -87,25 +89,13 @@ export function HaveItCard({
       {sighting.note ? (
         <Text style={[styles.note, { color: colors.text }]}>{sighting.note}</Text>
       ) : null}
-      {phone ? (
-        <Button
-          testID="have-it-call"
-          label={t('sightings.item.callNumber', { phone })}
-          // No telephony (a tablet): nothing to do, never an unhandled rejection.
-          onPress={() =>
-            void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => undefined)
-          }
-        />
-      ) : null}
-      {sighting.reporter ? (
-        <Button
-          testID="have-it-message"
-          label={t('sightings.item.sendMessage')}
-          variant={phone ? 'secondary' : 'primary'}
-          onPress={onMessage}
-          loading={messagePending}
-        />
-      ) : null}
+      <ContactActions
+        phone={phone}
+        onMessage={sighting.reporter ? onMessage : undefined}
+        messagePending={messagePending}
+        emphasis="strong"
+        testIDPrefix="have-it"
+      />
       {onOpenMap ? (
         <Button
           testID="have-it-map"

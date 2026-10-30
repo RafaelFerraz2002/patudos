@@ -79,6 +79,7 @@ export default async function AlertPage({ params }: Props) {
               id: s.id,
               lat: s.location.lat,
               lng: s.location.lng,
+              seenAt: s.seenAt,
               label: `${t('sightings.item.approximate')} · ${formatDateTime(s.seenAt)}`,
             }))}
           />
@@ -104,14 +105,15 @@ export default async function AlertPage({ params }: Props) {
         {lastSeen ? (
           <>
             <h2 id="help-title">{copy.alert.helpTitle}</h2>
+            {/* "Tenho este animal" first and filled: it is the action that brings the animal home. */}
+            <HaveItForm
+              url={`/api/alerts/${encodeURIComponent(alert.publicSlug)}/have-it`}
+              initialCenter={lastSeen}
+            />
             <SightingForm
               slug={alert.publicSlug}
               initialCenter={lastSeen}
               lastSeenAt={alert.lastSeenAt}
-            />
-            <HaveItForm
-              url={`/api/alerts/${encodeURIComponent(alert.publicSlug)}/have-it`}
-              initialCenter={lastSeen}
             />
           </>
         ) : (

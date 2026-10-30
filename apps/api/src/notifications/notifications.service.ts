@@ -41,6 +41,7 @@ interface NewNotification {
 @Injectable()
 export class NotificationsService {
   private readonly dailyMax: number;
+  private readonly inboxDailyMax: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -50,6 +51,9 @@ export class NotificationsService {
     config: ConfigService<Env, true>,
   ) {
     this.dailyMax = config.get('PROXIMITY_PUSH_DAILY_MAX', { infer: true });
+    this.inboxDailyMax = config.get('PROXIMITY_INBOX_DAILY_MAX', {
+      infer: true,
+    });
   }
 
   /** Upsert by token: a token registered by someone else (shared phone) moves to `userId`. */
@@ -88,7 +92,9 @@ export class NotificationsService {
    * blocked either way with the author. Everyone gets the notification in the inbox; only
    * those who were pushed fewer than `PROXIMITY_PUSH_DAILY_MAX` proximity notifications in the
    * last 24 h get a push too (decision 53: over the cap a nearby alert is never dropped, and
-   * only rows actually pushed — `pushedAt` set — count). `notified` = inbox rows written.
+   * only rows actually pushed — `pushedAt` set — count). The inbox has a cap of its own,
+   * `PROXIMITY_INBOX_DAILY_MAX` proximity rows in 24 h, so a busy city cannot bury the rest of
+   * the inbox. `notified` = inbox rows written.
    */
   async notifyNearby(input: {
     type: ProximityType;
@@ -103,20 +109,32 @@ export class NotificationsService {
     ]);
     if (hits.length === 0) return { notified: 0 };
 
-    const counts = await this.prisma.notification.groupBy({
-      by: ['userId'],
-      where: {
-        userId: { in: hits.map((h) => h.userId) },
-        type: { in: [...PROXIMITY_TYPES] },
-        pushedAt: { not: null },
-        createdAt: { gt: new Date(Date.now() - DAY_MS) },
-      },
-      _count: { _all: true },
-    });
-    const pushed = new Map(counts.map((c) => [c.userId, c._count._all]));
+    const recent = {
+      userId: { in: hits.map((h) => h.userId) },
+      type: { in: [...PROXIMITY_TYPES] },
+      createdAt: { gt: new Date(Date.now() - DAY_MS) },
+    } satisfies Prisma.NotificationWhereInput;
+    const [received, pushedCounts] = await Promise.all([
+      this.prisma.notification.groupBy({
+        by: ['userId'],
+        where: recent,
+        _count: { _all: true },
+      }),
+      this.prisma.notification.groupBy({
+        by: ['userId'],
+        where: { ...recent, pushedAt: { not: null } },
+        _count: { _all: true },
+      }),
+    ]);
+    const inbox = new Map(received.map((c) => [c.userId, c._count._all]));
+    const pushed = new Map(pushedCounts.map((c) => [c.userId, c._count._all]));
+    const recipients = hits.filter(
+      (h) => (inbox.get(h.userId) ?? 0) < this.inboxDailyMax,
+    );
+    if (recipients.length === 0) return { notified: 0 };
 
     const rows = await this.prisma.notification.createManyAndReturn({
-      data: hits.map((h) => ({
+      data: recipients.map((h) => ({
         userId: h.userId,
         type: input.type,
         payload: input.payload(

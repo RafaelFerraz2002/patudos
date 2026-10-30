@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatKm } from '@/lib/format';
 import { formatRelativeTime } from '@/features/posts/time';
-import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+import { Button } from '@/components/ui/Button';
+import { MIN_TOUCH, radius, spacing, type ThemeColors, useTheme } from '@/theme';
 
 const THUMB = 80;
 
@@ -16,8 +17,28 @@ interface Props {
    * or `alert` (a found report's matches embed the alert).
    */
   variant?: 'found' | 'alert';
+  /** Opens the other record ("Ver", or a tap on the card). */
   onPress: () => void;
-  onLongPress: () => void;
+  /** "Não é este" (button, long-press or accessibility action): the screen confirms it. */
+  onDismiss: () => void;
+}
+
+/** Far away or long after the loss: shown muted so it never reads like "cores iguais". */
+const WEAK_DISTANCE_KM = 5;
+const WEAK_DAYS = 7;
+
+export function isWeakReason(reason: Match['reasons'][number]): boolean {
+  const value = (key: string) => Number(reason.params?.[key]);
+  if (reason.code === 'DISTANCE') return value('km') > WEAK_DISTANCE_KM;
+  if (reason.code === 'TIME') return value('days') > WEAK_DAYS;
+  return false;
+}
+
+/** Score badge: >= 85 % success, 60–84 % primary, below that muted. */
+function scoreColor(score: number, colors: ThemeColors): string {
+  if (score >= 85) return colors.success;
+  if (score >= 60) return colors.primary;
+  return colors.muted;
 }
 
 /** Translated reason chips (`matches.reasons.<code>` with the API params; km localised). */
@@ -39,7 +60,7 @@ export function matchReasonLabels(
  * (photo, species, when, custody). `alert`: a missing-animal alert that may be the animal I
  * found (photo, name, species, last seen).
  */
-export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Props) {
+export function MatchCard({ match, variant = 'found', onPress, onDismiss }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const now = new Date();
@@ -75,71 +96,96 @@ export function MatchCard({ match, variant = 'found', onPress, onLongPress }: Pr
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[score, title, ...meta, ...reasons, locationHint]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityHint={t(
-        variant === 'alert' ? 'matches.actionsHintAlert' : 'matches.actionsHint',
-      )}
-      accessibilityActions={[{ name: 'dismiss', label: t('matches.dismiss') }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'dismiss') onLongPress();
-      }}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      <View style={styles.top}>
-        {photo ? (
-          <Image
-            source={{ uri: photo.thumb.url }}
-            style={[styles.thumb, { backgroundColor: colors.border }]}
-            contentFit="cover"
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Pressable
+        testID="match-card-open"
+        accessibilityRole="button"
+        accessibilityLabel={[score, title, ...meta, ...reasons, locationHint]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityHint={t(
+          variant === 'alert' ? 'matches.actionsHintAlert' : 'matches.actionsHint',
+        )}
+        accessibilityActions={[{ name: 'dismiss', label: t('matches.dismiss') }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'dismiss') onDismiss();
+        }}
+        onPress={onPress}
+        onLongPress={onDismiss}
+        style={({ pressed }) => [styles.open, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={styles.top}>
+          {photo ? (
+            <Image
+              source={{ uri: photo.thumb.url }}
+              style={[styles.thumb, { backgroundColor: colors.border }]}
+              contentFit="cover"
+              accessibilityElementsHidden
+            />
+          ) : (
+            <View
+              style={[styles.thumb, styles.placeholder, { backgroundColor: colors.background }]}
+            >
+              <Ionicons name="paw" size={28} color={colors.muted} accessibilityElementsHidden />
+            </View>
+          )}
+          <View style={styles.body}>
+            <View
+              testID="match-score"
+              style={[styles.score, { backgroundColor: scoreColor(match.score, colors) }]}
+            >
+              <Text style={[styles.scoreText, { color: colors.surface }]}>{score}</Text>
+            </View>
+            {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
+            {meta.length > 0 ? (
+              <Text style={[styles.meta, { color: colors.muted }]}>{meta.join(' · ')}</Text>
+            ) : null}
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={22}
+            color={colors.muted}
             accessibilityElementsHidden
           />
-        ) : (
-          <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.background }]}>
-            <Ionicons name="paw" size={28} color={colors.muted} accessibilityElementsHidden />
-          </View>
-        )}
-        <View style={styles.body}>
-          <View style={[styles.score, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.scoreText, { color: colors.onPrimary }]}>{score}</Text>
-          </View>
-          {title ? <Text style={[styles.title, { color: colors.text }]}>{title}</Text> : null}
-          {meta.length > 0 ? (
-            <Text style={[styles.meta, { color: colors.muted }]}>{meta.join(' · ')}</Text>
-          ) : null}
         </View>
+        {reasons.length > 0 ? (
+          <View style={styles.reasons}>
+            {reasons.map((label, index) => {
+              const reason = match.reasons[index];
+              const weak = reason ? isWeakReason(reason) : false;
+              return (
+                <View
+                  key={`${reason?.code ?? index}`}
+                  style={[
+                    styles.reason,
+                    {
+                      borderColor: weak ? colors.border : colors.borderStrong,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.reasonText, { color: weak ? colors.muted : colors.text }]}>
+                    {label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        {locationHint ? (
+          <Text style={[styles.meta, { color: colors.muted }]}>{locationHint}</Text>
+        ) : null}
+      </Pressable>
+      <View style={styles.actions}>
+        <Button label={t('matches.view')} onPress={onPress} style={styles.action} />
+        <Button
+          label={t('matches.dismiss')}
+          variant="secondary"
+          onPress={onDismiss}
+          style={styles.action}
+        />
       </View>
-      {reasons.length > 0 ? (
-        <View style={styles.reasons}>
-          {reasons.map((label, index) => (
-            <View
-              key={`${match.reasons[index]?.code ?? index}`}
-              style={[
-                styles.reason,
-                { borderColor: colors.border, backgroundColor: colors.background },
-              ]}
-            >
-              <Text style={[styles.reasonText, { color: colors.text }]}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {locationHint ? (
-        <Text style={[styles.meta, { color: colors.muted }]}>{locationHint}</Text>
-      ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -149,8 +195,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.sm + 2,
     gap: spacing.sm,
-    minHeight: MIN_TOUCH,
   },
+  open: { gap: spacing.sm, minHeight: MIN_TOUCH },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: 140 },
   top: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   thumb: { width: THUMB, height: THUMB, borderRadius: radius.sm },
   placeholder: { alignItems: 'center', justifyContent: 'center' },

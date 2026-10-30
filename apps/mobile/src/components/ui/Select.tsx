@@ -83,7 +83,7 @@ export function Select({
           styles.trigger,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
+            borderColor: colors.borderStrong,
             opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
           },
         ]}
@@ -124,7 +124,11 @@ export function Select({
             returnKeyType="search"
             style={[
               styles.search,
-              { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.borderStrong,
+                color: colors.text,
+              },
             ]}
           />
           {loading ? (

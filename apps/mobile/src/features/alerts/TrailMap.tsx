@@ -7,6 +7,7 @@ import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
 import { MAP_HEIGHT } from './LocationPicker';
+import { useMapStyle } from '@/features/map/map-style';
 
 interface Props {
   lastSeen: LatLng;
@@ -70,6 +71,7 @@ export function TrailMap({
   const sightings = useMemo(() => locatedSightings(allSightings), [allSightings]);
   const steps = useMemo(() => trailSteps(allSightings), [allSightings]);
   const { colors } = useTheme();
+  const mapStyle = useMapStyle();
   const mapRef = useRef<MapView>(null);
   const now = new Date();
   const path = useMemo(
@@ -93,6 +95,7 @@ export function TrailMap({
           ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          customMapStyle={mapStyle}
           initialRegion={{ ...toMap(lastSeen), latitudeDelta: 0.03, longitudeDelta: 0.03 }}
           onMapReady={() => setReady(true)}
           accessibilityLabel={t('alerts.detail.trail')}

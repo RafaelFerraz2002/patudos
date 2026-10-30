@@ -21,6 +21,9 @@ export const common = {
     confirm: 'Confirmar',
     now: 'Agora',
     call: 'Ligar',
+    callFailedTitle: 'Não foi possível ligar',
+    callFailedBody:
+      'Este telemóvel não consegue fazer chamadas. Liga para {{phone}} a partir de outro telefone.',
     openInMaps: 'Abrir no mapa',
     useMyLocation: 'Usar a minha localização',
     offlineQueued: 'Sem rede: guardado no telemóvel, será enviado automaticamente.',
@@ -34,11 +37,6 @@ export const common = {
   profile: {
     emptyTitle: 'Ainda não tens conta',
     emptyBody: 'Cria uma conta para adicionares os teus animais.',
-  },
-  status: {
-    apiOk: 'Ligado ao servidor',
-    apiDown: 'Sem ligação ao servidor',
-    checking: 'A verificar ligação…',
   },
   errors: {
     VALIDATION_ERROR: 'Alguns campos não estão corretos.',

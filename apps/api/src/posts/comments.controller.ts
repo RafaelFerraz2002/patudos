@@ -29,7 +29,7 @@ import {
   CommentPageDto,
   CreateCommentDto,
 } from './dto/post.dto.js';
-import { CommentsThrottle } from './throttle.js';
+import { CommentsThrottle } from '../common/throttle.js';
 
 @ApiTags('posts')
 @ApiBearerAuth()

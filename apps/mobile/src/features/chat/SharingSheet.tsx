@@ -1,7 +1,9 @@
 import { type Conversation } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
+import { formatPhone, openPhoneCall } from '@/lib/phone';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { useSession } from '@/auth/session-store';
 import { TextLink } from '@/components/ui/TextLink';
@@ -73,14 +75,12 @@ export function SharingSheet({
     >
       <View style={styles.switchRow}>
         <Text style={[styles.label, { color: colors.text }]}>{t('chat.sharePhone')}</Text>
-        <Switch
+        <Toggle
           value={conversation.mySharing.phone}
           onValueChange={(value) => toggle('phone', value)}
           disabled={phoneLocked}
           accessibilityState={{ disabled: phoneLocked, checked: conversation.mySharing.phone }}
           accessibilityLabel={t('chat.sharePhone')}
-          trackColor={{ true: colors.primary, false: colors.border }}
-          thumbColor={colors.surface}
         />
       </View>
       {phoneLocked ? (
@@ -91,12 +91,10 @@ export function SharingSheet({
       ) : null}
       <View style={styles.switchRow}>
         <Text style={[styles.label, { color: colors.text }]}>{t('chat.shareEmail')}</Text>
-        <Switch
+        <Toggle
           value={conversation.mySharing.email}
           onValueChange={(value) => toggle('email', value)}
           accessibilityLabel={t('chat.shareEmail')}
-          trackColor={{ true: colors.primary, false: colors.border }}
-          thumbColor={colors.surface}
         />
       </View>
 
@@ -107,8 +105,8 @@ export function SharingSheet({
         <>
           {phone ? (
             <TextLink
-              label={t('chat.callPhone', { phone })}
-              onPress={() => void Linking.openURL(`tel:${phone}`).catch(() => undefined)}
+              label={t('chat.callPhone', { phone: formatPhone(phone) })}
+              onPress={() => void openPhoneCall(phone, t)}
             />
           ) : null}
           {email ? (

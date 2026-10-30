@@ -62,6 +62,15 @@ describe('askForPushAt', () => {
     expect(usePushPromptStore.getState().pending).toBeNull();
   });
 
+  it('remembers which alert the sheet was asked for', async () => {
+    getPermissions.mockResolvedValue(permission('undetermined'));
+    await askForPushAt('alertCreated', { alertId: 'alert-1' });
+    expect(usePushPromptStore.getState()).toMatchObject({
+      pending: 'alertCreated',
+      pendingAlertId: 'alert-1',
+    });
+  });
+
   it('never replaces a sheet already queued', async () => {
     getPermissions.mockResolvedValue(permission('undetermined'));
     usePushPromptStore.setState({ pending: 'qrTag' });

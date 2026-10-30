@@ -54,7 +54,7 @@ export function ImmediateMatches({ reportId, onLongPress }: Props) {
           match={match}
           variant="alert"
           onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: match.alertId } })}
-          onLongPress={() => onLongPress(match.id)}
+          onDismiss={() => onLongPress(match.id)}
         />
       ))}
     </View>

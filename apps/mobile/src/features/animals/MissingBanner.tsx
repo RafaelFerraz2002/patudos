@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type AnimalActiveAlert } from '@patudos/shared';
+import { type AnimalActiveAlert, type Sex } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
+import { sexContext } from '@/i18n/sex-context';
 import { radius, spacing, useTheme } from '@/theme';
 
 /** "28 de outubro" (day and month in the app language). */
@@ -21,6 +22,8 @@ export function formatMissingSince(iso: string, locale: string): string {
 interface Props {
   alert: AnimalActiveAlert;
   animalName: string;
+  /** For "Desaparecida" / "Se a vires". */
+  sex?: Sex | null;
   isOwner: boolean;
 }
 
@@ -28,13 +31,15 @@ interface Props {
  * Animal profile while it is lost (an ACTIVE alert), for everyone: the "Desaparecido" badge,
  * since when, and the way into the alert — "Vi este animal" first for everyone but the owner.
  */
-export function MissingBanner({ alert, animalName, isOwner }: Props) {
+export function MissingBanner({ alert, sex, isOwner }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const since = t('animals.detail.missingSince', {
     when: formatMissingSince(alert.lastSeenAt, i18n.language),
   });
+  const context = sexContext(sex);
+  const status = t('alerts.status.ACTIVE', { context });
   const openAlert = () => router.push({ pathname: '/alerts/[id]', params: { id: alert.id } });
 
   return (
@@ -45,7 +50,8 @@ export function MissingBanner({ alert, animalName, isOwner }: Props) {
       <View
         style={styles.header}
         accessible
-        accessibilityLabel={`${t('alerts.status.ACTIVE')}, ${since}`}
+        // The badge and "Desde …" are read once, together (not the badge twice).
+        accessibilityLabel={`${status}, ${since}`}
       >
         <Ionicons
           name="alert-circle-outline"
@@ -54,14 +60,14 @@ export function MissingBanner({ alert, animalName, isOwner }: Props) {
           accessibilityElementsHidden
         />
         <View style={styles.flex}>
-          <AlertStatusBadge status="ACTIVE" />
+          <AlertStatusBadge status="ACTIVE" sex={sex} />
           <Text style={[styles.since, { color: colors.text }]}>{since}</Text>
         </View>
       </View>
       {isOwner ? null : (
         <>
           <Text style={[styles.body, { color: colors.muted }]}>
-            {t('animals.detail.missingBody')}
+            {t('animals.detail.missingBody', { context })}
           </Text>
           <Button
             testID="animal-missing-saw-it"

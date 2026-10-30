@@ -15,6 +15,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { FUTURE_TOLERANCE_MS } from '../common/clock.js';
 import { type Match, type Prisma } from '../generated/prisma/client.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -36,9 +37,6 @@ import {
 } from './found-visibility.js';
 import { FoundGeoRepository } from './found.geo.repository.js';
 import { foundInclude, type FoundRow, toFoundDto } from './found.mapper.js';
-
-/** A foundAt this far ahead of the server clock is still accepted (phone clock skew). */
-const FUTURE_TOLERANCE_MS = 5 * 60_000;
 
 export function foundReportNotFound(): AppError {
   return new AppError(

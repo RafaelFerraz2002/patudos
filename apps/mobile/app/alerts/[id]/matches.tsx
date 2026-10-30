@@ -7,6 +7,7 @@ import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
+import { isAccessDenied } from '@/features/matches/access';
 import { MatchCard } from '@/features/matches/MatchCard';
 import { flattenMatches, useAlertMatches, useDismissMatch } from '@/features/matches/queries';
 import { spacing, useTheme } from '@/theme';
@@ -43,6 +44,8 @@ export default function AlertMatchesScreen() {
   let content;
   if (query.isPending) {
     content = <StateView kind="loading" title={t('common.loading')} />;
+  } else if (query.isError && matches.length === 0 && isAccessDenied(query.error)) {
+    content = <StateView kind="empty" icon="lock-closed-outline" title={t('matches.restricted')} />;
   } else if (query.isError && matches.length === 0) {
     content = (
       <StateView
@@ -66,7 +69,7 @@ export default function AlertMatchesScreen() {
                 params: { id: item.foundReportId, fromMatch: '1' },
               })
             }
-            onLongPress={() => setSelected(item)}
+            onDismiss={() => setSelected(item)}
           />
         )}
         ListHeaderComponent={notice ? <Notice kind={notice.kind} text={notice.text} /> : null}

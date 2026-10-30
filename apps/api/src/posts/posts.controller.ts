@@ -24,7 +24,7 @@ import {
 } from '../common/auth/index.js';
 import { CreatePostDto, PostDto, UpdatePostDto } from './dto/post.dto.js';
 import { PostsService } from './posts.service.js';
-import { PostsThrottle } from './throttle.js';
+import { PostsThrottle } from '../common/throttle.js';
 
 @ApiTags('posts')
 @ApiBearerAuth()

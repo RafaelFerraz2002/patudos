@@ -2,7 +2,8 @@ import { type Match } from '@patudos/shared';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
 import { i18n, initI18n } from '@/i18n';
-import { MatchCard } from './MatchCard';
+import { palettes } from '@/theme';
+import { isWeakReason, MatchCard } from './MatchCard';
 
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
@@ -39,7 +40,7 @@ describe('MatchCard', () => {
     const onPress = jest.fn();
     await render(
       <I18nextProvider i18n={i18n}>
-        <MatchCard match={match} onPress={onPress} onLongPress={jest.fn()} />
+        <MatchCard match={match} onPress={onPress} onDismiss={jest.fn()} />
       </I18nextProvider>,
     );
 
@@ -49,7 +50,7 @@ describe('MatchCard', () => {
     expect(screen.getByText('2 dias depois')).toBeTruthy();
     expect(screen.getByText(/Está comigo/)).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button'));
+    await fireEvent.press(screen.getByTestId('match-card-open'));
     expect(onPress).toHaveBeenCalled();
     expect(screen.queryByText(/responder no chat/)).toBeNull();
   });
@@ -61,7 +62,7 @@ describe('MatchCard', () => {
     } as unknown as Match;
     await render(
       <I18nextProvider i18n={i18n}>
-        <MatchCard match={approximate} onPress={jest.fn()} onLongPress={jest.fn()} />
+        <MatchCard match={approximate} onPress={jest.fn()} onDismiss={jest.fn()} />
       </I18nextProvider>,
     );
     expect(
@@ -83,12 +84,70 @@ describe('MatchCard (alert variant)', () => {
     } as unknown as Match;
     await render(
       <I18nextProvider i18n={i18n}>
-        <MatchCard match={alertMatch} variant="alert" onPress={jest.fn()} onLongPress={jest.fn()} />
+        <MatchCard match={alertMatch} variant="alert" onPress={jest.fn()} onDismiss={jest.fn()} />
       </I18nextProvider>,
     );
 
     expect(screen.getByText('Bolinhas')).toBeTruthy();
     expect(screen.getByText(/Gato/)).toBeTruthy();
     expect(screen.getByText('82% de correspondência')).toBeTruthy();
+  });
+});
+
+describe('MatchCard actions and emphasis (DES-09)', () => {
+  const renderCard = (m: Match, onPress = jest.fn(), onDismiss = jest.fn()) =>
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MatchCard match={m} onPress={onPress} onDismiss={onDismiss} />
+      </I18nextProvider>,
+    );
+
+  it('explicit "Ver" and "Não é este" buttons; long-press stays a dismiss shortcut', async () => {
+    const onPress = jest.fn();
+    const onDismiss = jest.fn();
+    await renderCard(match, onPress, onDismiss);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Não é este' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    await fireEvent(screen.getByTestId('match-card-open'), 'longPress');
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [99, palettes.light.success],
+    [85, palettes.light.success],
+    [64, palettes.light.primary],
+    [45, palettes.light.muted],
+  ])('score %i%% gets its own badge colour', async (score, color) => {
+    await renderCard({ ...match, score } as Match);
+    expect(screen.getByTestId('match-score')).toHaveStyle({ backgroundColor: color });
+  });
+
+  it('far and late reasons are muted, the others keep the text colour', async () => {
+    await renderCard({
+      ...match,
+      reasons: [
+        { code: 'SAME_SPECIES' },
+        { code: 'DISTANCE', params: { km: 12.4 } },
+        { code: 'TIME', params: { days: 30 } },
+      ],
+    } as unknown as Match);
+    expect(screen.getByText('mesma espécie')).toHaveStyle({ color: palettes.light.text });
+    expect(screen.getByText('a 12,4 km')).toHaveStyle({ color: palettes.light.muted });
+    expect(screen.getByText('30 dias depois')).toHaveStyle({ color: palettes.light.muted });
+  });
+});
+
+describe('isWeakReason', () => {
+  it.each([
+    [{ code: 'DISTANCE', params: { km: 2 } }, false],
+    [{ code: 'DISTANCE', params: { km: 5.1 } }, true],
+    [{ code: 'TIME', params: { days: 7 } }, false],
+    [{ code: 'TIME', params: { days: 8 } }, true],
+    [{ code: 'COLORS_MATCH' }, false],
+  ] as const)('%j → %s', (reason, weak) => {
+    expect(isWeakReason(reason as Match['reasons'][number])).toBe(weak);
   });
 });

@@ -436,5 +436,71 @@ describe('notifications (e2e)', () => {
         await prisma.notification.count({ where: { userId: ok.user.id } }),
       ).toBe(1);
     });
+
+    it('stops writing to an inbox that already got PROXIMITY_INBOX_DAILY_MAX proximity notifications in 24 h', async () => {
+      const spot = remoteSpot();
+      const author = await registerUser(app);
+      const flooded = await registerUser(app, { displayName: 'Inundado' });
+      const fresh = await registerUser(app, { displayName: 'Fresco' });
+      await putZone(flooded, spot, 5000).expect(200);
+      await putZone(fresh, spot, 5000).expect(200);
+
+      const max = Number(E2E_ENV.PROXIMITY_INBOX_DAILY_MAX);
+      const now = Date.now();
+      // At the cap within the last 24 h; one older row and a non-proximity row do not count.
+      await prisma.notification.createMany({
+        data: [
+          ...Array.from({ length: max }, (_, i) => ({
+            userId: flooded.user.id,
+            type: i % 2 ? ('ALERT_NEARBY' as const) : ('FOUND_NEARBY' as const),
+            payload: {},
+            createdAt: new Date(now - (i + 1) * 60_000),
+          })),
+          {
+            userId: fresh.user.id,
+            type: 'ALERT_NEARBY' as const,
+            payload: {},
+            createdAt: new Date(now - 25 * 3_600_000),
+          },
+          {
+            userId: fresh.user.id,
+            type: 'MATCH' as const,
+            payload: {},
+          },
+        ],
+      });
+
+      const { notified } = await notifications.notifyNearby({
+        type: 'ALERT_NEARBY',
+        point: spot,
+        excludeUserId: author.user.id,
+        payload: (distanceKm) => ({ distanceKm }),
+      });
+      // `notified` (the owner's "reached N people") only counts inboxes actually written.
+      expect(notified).toBe(1);
+      expect(
+        await prisma.notification.count({ where: { userId: flooded.user.id } }),
+      ).toBe(max);
+      expect(
+        await prisma.notification.count({
+          where: { userId: fresh.user.id, type: 'ALERT_NEARBY' },
+        }),
+      ).toBe(2);
+
+      // Once the oldest row of the window is over 24 h old, the inbox takes one more.
+      await prisma.notification.updateMany({
+        where: { userId: flooded.user.id },
+        data: { createdAt: new Date(now - 25 * 3_600_000) },
+      });
+      await notifications.notifyNearby({
+        type: 'FOUND_NEARBY',
+        point: spot,
+        excludeUserId: author.user.id,
+        payload: (distanceKm) => ({ distanceKm }),
+      });
+      expect(
+        await prisma.notification.count({ where: { userId: flooded.user.id } }),
+      ).toBe(max + 1);
+    });
   });
 });

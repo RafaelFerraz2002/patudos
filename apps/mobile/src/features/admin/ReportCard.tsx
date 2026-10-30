@@ -177,7 +177,7 @@ export function ReportCard({ report, expanded, onToggle, onResolve, resolving, e
                   styles.textarea,
                   {
                     backgroundColor: colors.background,
-                    borderColor: colors.border,
+                    borderColor: colors.borderStrong,
                     color: colors.text,
                   },
                 ]}

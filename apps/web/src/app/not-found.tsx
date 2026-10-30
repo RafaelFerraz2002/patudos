@@ -1,16 +1,14 @@
 import Link from 'next/link';
+import { copy } from '@/lib/copy';
 
 /** Shared by every public page: unknown or cancelled alerts, regenerated collar QR codes, … */
 export default function NotFound() {
   return (
     <main>
-      <h1>Página não encontrada</h1>
-      <p>
-        A ligação pode estar errada ou já não ser válida: o alerta pode ter sido removido, ou o
-        código QR da coleira pode ter sido substituído por um novo.
-      </p>
+      <h1>{copy.notFound.title}</h1>
+      <p>{copy.notFound.body}</p>
       <Link className="button" href="/">
-        Ir para o início
+        {copy.notFound.home}
       </Link>
     </main>
   );

@@ -20,9 +20,7 @@ import { LocationCard } from '@/features/feed/LocationCard';
 import { PostList } from '@/features/feed/PostList';
 import { useFollowingFeed, useNearbyFeed } from '@/features/feed/queries';
 import { useApproxLocation } from '@/features/feed/use-location';
-import { spacing, useTheme } from '@/theme';
-
-const FAB_SIZE = 56;
+import { MIN_TOUCH, spacing, useTheme } from '@/theme';
 
 export default function FeedScreen() {
   const { t } = useTranslation();
@@ -39,16 +37,20 @@ export default function FeedScreen() {
 
   return (
     <Screen>
+      {/* "Nova publicação" sits beside the tabs, not floating over the cards, so it never covers
+          a card's "Ver publicação" or "…" menu (DES-12). */}
       <View style={styles.segmentWrap}>
-        <SegmentedControl
-          segments={segments}
-          value={tab}
-          onChange={setTab}
-          accessibilityLabel={t('social.feed.tabsLabel')}
-        />
+        <View style={styles.segments}>
+          <SegmentedControl
+            segments={segments}
+            value={tab}
+            onChange={setTab}
+            accessibilityLabel={t('social.feed.tabsLabel')}
+          />
+        </View>
+        {status === 'signedIn' ? <NewPostButton /> : null}
       </View>
       {tab === 'following' ? <FollowingFeed /> : <NearbyFeed />}
-      {status === 'signedIn' ? <NewPostFab /> : null}
     </Screen>
   );
 }
@@ -155,28 +157,37 @@ function NearbyFeed() {
   );
 }
 
-function NewPostFab() {
+function NewPostButton() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   return (
     <Pressable
+      testID="feed-new-post"
       accessibilityRole="button"
       accessibilityLabel={t('social.feed.newPost')}
       onPress={() => router.push('/posts/new')}
+      hitSlop={4}
       style={({ pressed }) => [
-        styles.fab,
+        styles.newPost,
         { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
       ]}
     >
-      <Ionicons name="add" size={30} color={colors.onPrimary} accessibilityElementsHidden />
+      <Ionicons name="add" size={28} color={colors.onPrimary} accessibilityElementsHidden />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  segmentWrap: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  segmentWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  segments: { flex: 1 },
   ctaGroup: { padding: spacing.md, paddingBottom: spacing.xl },
   radiusRow: {
     flexDirection: 'row',
@@ -184,19 +195,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
   },
-  fab: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: spacing.md,
-    width: FAB_SIZE,
-    height: FAB_SIZE,
-    borderRadius: FAB_SIZE / 2,
+  newPost: {
+    width: MIN_TOUCH + 4,
+    height: MIN_TOUCH + 4,
+    borderRadius: (MIN_TOUCH + 4) / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
   },
 });

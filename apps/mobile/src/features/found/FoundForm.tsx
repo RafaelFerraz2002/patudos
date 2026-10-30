@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Chip } from '@/components/ui/Chip';
 import { FormScreen } from '@/components/ui/FormScreen';
 import { Notice } from '@/components/ui/Notice';
@@ -39,8 +40,8 @@ import {
 import { useCreateFoundReport } from './queries';
 
 /**
- * "Encontrei um animal": species, size, colours, sex, where the animal is now, photos, where and
- * when. Defaults (now, current position, with me) keep the common case to a few taps.
+ * "Encontrei um animal": a photo first, then species, size, colours, where, sex, where the animal
+ * is now and when. Defaults (now, current position, with me) keep the common case to a few taps.
  */
 export function FoundForm() {
   const { t } = useTranslation();
@@ -114,6 +115,63 @@ export function FoundForm() {
 
   return (
     <FormScreen>
+      {/* The photo first: it is what the owner recognises (PROD-19). */}
+      <Section
+        title={t('found.form.photos')}
+        hint={t('found.form.photosHint', { max: FOUND_MAX_PHOTOS })}
+        error={message(errors.photoIds)}
+      >
+        {uploads.permissionPrompt ? (
+          <View
+            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            accessibilityRole="alert"
+          >
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              {t('animals.photos.permissionTitle')}
+            </Text>
+            <Text style={[styles.cardBody, { color: colors.muted }]}>
+              {uploads.permissionPrompt === 'blocked'
+                ? t('animals.photos.permissionBlockedBody')
+                : t('animals.photos.permissionBody')}
+            </Text>
+            <ButtonRow>
+              <Button
+                label={t('common.cancel')}
+                variant="secondary"
+                onPress={uploads.dismissPermission}
+              />
+              <Button
+                label={
+                  uploads.permissionPrompt === 'blocked'
+                    ? t('animals.photos.permissionOpenSettings')
+                    : t('animals.photos.permissionContinue')
+                }
+                onPress={() => void uploads.confirmPermission()}
+              />
+            </ButtonRow>
+          </View>
+        ) : null}
+        <PhotoGrid
+          tiles={uploads.tiles}
+          max={FOUND_MAX_PHOTOS}
+          onAdd={() => {
+            clearError('photoIds');
+            void uploads.add();
+          }}
+          onRemove={uploads.remove}
+          onRetry={uploads.retry}
+          disabled={locked}
+          labels={{
+            add: t('animals.photos.add'),
+            remove: t('animals.photos.remove'),
+            retry: t('animals.photos.retry'),
+            uploading: t('animals.photos.uploading'),
+            failed: t('animals.photos.failed'),
+            tile: (index, total) => t('animals.photos.gallery', { index, total }),
+          }}
+        />
+      </Section>
+
       <Section title={t('found.form.species')} error={message(errors.species)}>
         <View style={styles.chips}>
           {SPECIES.map((species) => (
@@ -159,6 +217,33 @@ export function FoundForm() {
         </View>
       </Section>
 
+      <Section title={t('found.form.where')}>
+        {pin.showLocationCard ? (
+          <LocationCard
+            location={pin.location}
+            idleBody={t('alerts.form.locationBody')}
+            onDismiss={pin.dismissAsk}
+          />
+        ) : null}
+        <LocationPicker
+          value={pin.pin}
+          onChange={(value) => {
+            clearError('location');
+            pin.onChange(value);
+          }}
+          hint={t('alerts.form.pinHint')}
+          warning={t('found.form.locationNote')}
+          error={message(errors.location)}
+          useMyLocationLabel={t('common.useMyLocation')}
+          onUseMyLocation={() => {
+            clearError('location');
+            pin.locateMe();
+          }}
+          locating={pin.locating}
+          disabled={locked}
+        />
+      </Section>
+
       <Section title={t('found.form.sex')} error={message(errors.sex)}>
         <View style={styles.chips}>
           {SEX.map((sex) => (
@@ -186,90 +271,6 @@ export function FoundForm() {
           }}
           accessibilityLabel={t('found.form.custody')}
           testID="found-custody"
-        />
-      </Section>
-
-      <Section
-        title={t('found.form.photos')}
-        hint={t('found.form.photosHint', { max: FOUND_MAX_PHOTOS })}
-        error={message(errors.photoIds)}
-      >
-        {uploads.permissionPrompt ? (
-          <View
-            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            accessibilityRole="alert"
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              {t('animals.photos.permissionTitle')}
-            </Text>
-            <Text style={[styles.cardBody, { color: colors.muted }]}>
-              {uploads.permissionPrompt === 'blocked'
-                ? t('animals.photos.permissionBlockedBody')
-                : t('animals.photos.permissionBody')}
-            </Text>
-            <View style={styles.row}>
-              <Button
-                label={t('common.cancel')}
-                variant="secondary"
-                onPress={uploads.dismissPermission}
-                style={styles.flex}
-              />
-              <Button
-                label={
-                  uploads.permissionPrompt === 'blocked'
-                    ? t('animals.photos.permissionOpenSettings')
-                    : t('animals.photos.permissionContinue')
-                }
-                onPress={() => void uploads.confirmPermission()}
-                style={styles.flex}
-              />
-            </View>
-          </View>
-        ) : null}
-        <PhotoGrid
-          tiles={uploads.tiles}
-          max={FOUND_MAX_PHOTOS}
-          onAdd={() => {
-            clearError('photoIds');
-            void uploads.add();
-          }}
-          onRemove={uploads.remove}
-          onRetry={uploads.retry}
-          disabled={locked}
-          labels={{
-            add: t('animals.photos.add'),
-            remove: t('animals.photos.remove'),
-            retry: t('animals.photos.retry'),
-            uploading: t('animals.photos.uploading'),
-            failed: t('animals.photos.failed'),
-            tile: (index, total) => t('animals.photos.gallery', { index, total }),
-          }}
-        />
-      </Section>
-
-      <Section title={t('found.form.where')}>
-        {pin.showLocationCard ? (
-          <LocationCard
-            location={pin.location}
-            idleBody={t('alerts.form.locationBody')}
-            onDismiss={pin.dismissAsk}
-          />
-        ) : null}
-        <LocationPicker
-          value={pin.pin}
-          onChange={(value) => {
-            clearError('location');
-            pin.onChange(value);
-          }}
-          hint={t('alerts.form.pinHint')}
-          warning={t('found.form.locationNote')}
-          error={message(errors.location)}
-          useMyLocationLabel={t('common.useMyLocation')}
-          onUseMyLocation={() => {
-            clearError('location');
-            pin.locateMe();
-          }}
-          locating={pin.locating}
           disabled={locked}
         />
       </Section>
@@ -320,6 +321,4 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardBody: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
 });

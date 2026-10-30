@@ -34,6 +34,14 @@ describe('validateEnv', () => {
     ).toThrow(/REFRESH_REUSE_GRACE_SECONDS/);
   });
 
+  it('applies the social and media defaults', () => {
+    const env = validateEnv(valid);
+    expect(env.THROTTLE_POSTS_LIMIT).toBe(20);
+    expect(env.THROTTLE_COMMENTS_LIMIT).toBe(30);
+    expect(env.THROTTLE_REPORT_LIMIT).toBe(10);
+    expect(env.THROTTLE_UPLOADS_LIMIT).toBe(30);
+  });
+
   it('applies the lost & found defaults', () => {
     const env = validateEnv(valid);
     expect(env.THROTTLE_ALERTS_LIMIT).toBe(10);
@@ -43,6 +51,7 @@ describe('validateEnv', () => {
     expect(env.THROTTLE_PUBLIC_LIMIT).toBe(5);
     expect(env.THROTTLE_DEVICES_LIMIT).toBe(10);
     expect(env.PROXIMITY_PUSH_DAILY_MAX).toBe(5);
+    expect(env.PROXIMITY_INBOX_DAILY_MAX).toBe(30);
     expect(env.PUSH_ENABLED).toBe(true);
     expect(env.PROXY_SHARED_SECRET).toBeUndefined();
     expect(env.EXPO_ACCESS_TOKEN).toBeUndefined();

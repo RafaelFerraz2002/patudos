@@ -46,9 +46,22 @@ interface PushPromptState {
   dismissedBanners: string[];
   /** The explanation sheet to show now (PushPromptHost); not persisted. */
   pending: PushPromptMoment | null;
+  /** The alert the sheet was asked for (right after publishing it). */
+  pendingAlertId: string | null;
+  /**
+   * That alert's banner waits while the system prompt is open and, after a "no", for the rest of
+   * this visit to the alert (one ask per moment, never sheet then banner); not persisted, so the
+   * warning is back on the next visit while push is off (PROD-01). Cleared when the banner unmounts.
+   */
+  bannerHeldFor: string | null;
   decline: (moment: PushPromptMoment) => void;
   dismissBanner: (alertId: string) => void;
-  setPending: (moment: PushPromptMoment | null) => void;
+  holdBanner: (alertId: string | null) => void;
+  setPending: (moment: PushPromptMoment | null, context?: PushPromptContext) => void;
+}
+
+export interface PushPromptContext {
+  alertId?: string;
 }
 
 /** Push-prompt preferences of this phone (persisted in AsyncStorage; kept across sign-outs). */
@@ -58,6 +71,8 @@ export const usePushPromptStore = create<PushPromptState>()(
       declined: [],
       dismissedBanners: [],
       pending: null,
+      pendingAlertId: null,
+      bannerHeldFor: null,
       decline: (moment) =>
         set((s) => (s.declined.includes(moment) ? s : { declined: [...s.declined, moment] })),
       dismissBanner: (alertId) =>
@@ -66,7 +81,9 @@ export const usePushPromptStore = create<PushPromptState>()(
             -DISMISSED_BANNERS_MAX,
           ),
         })),
-      setPending: (pending) => set({ pending }),
+      holdBanner: (bannerHeldFor) => set({ bannerHeldFor }),
+      setPending: (pending, context) =>
+        set({ pending, pendingAlertId: pending ? (context?.alertId ?? null) : null }),
     }),
     {
       name: 'patudos.push-prompt',
@@ -81,10 +98,13 @@ export const usePushPromptStore = create<PushPromptState>()(
  * permission can still be asked for and the user did not refuse at this moment before. Never
  * shows the system prompt by itself and never throws.
  */
-export async function askForPushAt(moment: PushPromptMoment): Promise<void> {
+export async function askForPushAt(
+  moment: PushPromptMoment,
+  context?: PushPromptContext,
+): Promise<void> {
   if (!pushSupported()) return;
   const state = await readPushState();
   const store = usePushPromptStore.getState();
   if (store.pending || !shouldPromptForPush(state, moment, store.declined)) return;
-  store.setPending(moment);
+  store.setPending(moment, context);
 }

@@ -36,7 +36,7 @@ export function Chip({
         styles.chip,
         {
           backgroundColor: selected ? colors.primary : colors.surface,
-          borderColor: selected ? colors.primary : colors.border,
+          borderColor: selected ? colors.primary : colors.borderStrong,
           opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         },
       ]}

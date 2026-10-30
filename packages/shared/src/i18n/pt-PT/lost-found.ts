@@ -25,7 +25,6 @@ const map = {
   emptyTitle: 'Nada por aqui',
   emptyBody: 'Aproxima ou afasta o mapa para veres alertas, animais encontrados e avistamentos.',
   locating: 'A obter a tua localização…',
-  legend: 'Legenda',
   locate: 'Centrar na minha localização',
   locationTitle: 'O que há perto de ti',
   locationBody:
@@ -44,11 +43,18 @@ const map = {
 };
 
 const alerts = {
-  status: { ACTIVE: 'Desaparecido', FOUND: 'Encontrado', CANCELLED: 'Cancelado' },
+  status: {
+    ACTIVE: 'Desaparecido',
+    ACTIVE_female: 'Desaparecida',
+    FOUND: 'Encontrado',
+    FOUND_female: 'Encontrada',
+    CANCELLED: 'Cancelado',
+  },
   form: {
     title: 'Alerta de desaparecimento',
     animal: 'Animal',
     pickAnimal: 'Escolhe o animal que desapareceu',
+    alreadyActive: 'Já tem alerta ativo · Abrir',
     lastSeenAt: 'Quando foi visto pela última vez',
     lastSeenWhere: 'Onde foi visto pela última vez',
     pinHint: 'Arrasta o marcador ou toca no mapa para o pores no sítio certo.',
@@ -91,7 +97,9 @@ const alerts = {
     sightings: 'Avistamentos',
     sightingsTitle: 'Avistamentos ({{count}})',
     noSightings: 'Ainda ninguém o viu. Partilha o alerta para chegar a mais pessoas.',
+    noSightings_female: 'Ainda ninguém a viu. Partilha o alerta para chegar a mais pessoas.',
     markFound: 'Já o encontrei',
+    markFound_female: 'Já a encontrei',
     cancel: 'Cancelar alerta',
     share: 'Partilhar',
     poster: 'Cartaz para imprimir',
@@ -195,7 +203,7 @@ const sightings = {
     approximate: 'Local aproximado',
     noLocation: 'Local não indicado',
     call: 'Ligar',
-    callNumber: 'Ligar · {{phone}}',
+    callNumber: 'Ligar para {{phone}}',
     sendMessage: 'Enviar mensagem',
   },
 };
@@ -213,8 +221,8 @@ const found = {
     where: 'Onde o encontraste',
     foundAt: 'Quando o encontraste',
     note: 'Nota',
-    photos: 'Fotos',
-    photosHint: 'Até {{max}} fotos. Ajudam o dono a reconhecê-lo.',
+    photos: 'Foto do animal',
+    photosHint: 'É pela foto que o dono o reconhece. Até {{max}} fotos.',
     notePlaceholder: 'Coleira, feitio, se está ferido, zona onde o encontraste…',
     notePublicHint:
       'A nota é pública: não escrevas moradas nem números de telefone. O contacto com o dono é feito pelo chat.',
@@ -279,6 +287,7 @@ const matches = {
   title: 'Possíveis correspondências',
   empty: 'Ainda não há correspondências.',
   score: '{{score}}% de correspondência',
+  view: 'Ver',
   dismiss: 'Não é este',
   dismissed: 'Correspondência descartada.',
   open: 'Ver detalhes',
@@ -287,9 +296,10 @@ const matches = {
   immediateHint: 'Toca num alerta para ver se é o mesmo animal e falar com o dono.',
   immediateNone: 'Ainda não há alertas parecidos. Avisamos-te se aparecer algum.',
   loadError: 'Não foi possível carregar as correspondências.',
+  restricted: 'Só quem registou o animal vê as correspondências.',
   dismissError: 'Não foi possível descartar a correspondência.',
-  actionsHint: 'Toca para ver o registo; mantém premido para mais opções.',
-  actionsHintAlert: 'Toca para ver o alerta; mantém premido para mais opções.',
+  actionsHint: 'Toca para ver o registo; mantém premido para o descartar.',
+  actionsHintAlert: 'Toca para ver o alerta; mantém premido para o descartar.',
   reasons: {
     SAME_SPECIES: 'mesma espécie',
     DISTANCE: 'a {{km}} km',

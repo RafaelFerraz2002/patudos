@@ -38,6 +38,8 @@ const baseSchema = z.object({
   /** Rate limits for creating posts / comments (requests per minute per user). */
   THROTTLE_POSTS_LIMIT: z.coerce.number().int().positive().default(20),
   THROTTLE_COMMENTS_LIMIT: z.coerce.number().int().positive().default(30),
+  /** POST /uploads, a presigned URL per photo (requests per minute per user). */
+  THROTTLE_UPLOADS_LIMIT: z.coerce.number().int().positive().default(30),
   /** Lost & found creation limits (requests per hour per user). */
   THROTTLE_ALERTS_LIMIT: z.coerce.number().int().positive().default(10),
   THROTTLE_FOUND_LIMIT: z.coerce.number().int().positive().default(10),
@@ -107,6 +109,11 @@ const baseSchema = z.object({
   EXPO_ACCESS_TOKEN: z.string().optional(),
   /** Max proximity pushes (ALERT_NEARBY / FOUND_NEARBY) per user per day. */
   PROXIMITY_PUSH_DAILY_MAX: z.coerce.number().int().positive().default(5),
+  /**
+   * Max proximity notifications stored in a user's inbox per day; past it the fan-out skips
+   * them (and they do not count in the owner's "reached N people").
+   */
+  PROXIMITY_INBOX_DAILY_MAX: z.coerce.number().int().positive().default(30),
 
   // --- Error reporting (optional; read by src/instrument.ts before Nest boots) ---
   /** Sentry DSN; unset = error reporting off. */

@@ -101,7 +101,8 @@ test.describe('collar QR page', () => {
     await expect(page.getByText('Dono/a: Ana Silva')).toBeVisible();
 
     await expect(page.locator('.banner')).toHaveText('DESAPARECIDO');
-    await expect(page.getByText(`${ANIMAL_NAME} está dado/a como desaparecido/a`)).toBeVisible();
+    // Bolinhas is male in the seed: the banner uses the gendered copy.
+    await expect(page.getByText(`O ${ANIMAL_NAME} está dado como desaparecido`)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver o alerta' })).toHaveAttribute(
       'href',
       /^\/a\/[^/#]+$/,

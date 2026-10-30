@@ -18,6 +18,7 @@ import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Notice } from '@/components/ui/Notice';
 import { PostGrid } from '@/components/ui/PostGrid';
 import { Screen } from '@/components/ui/Screen';
@@ -27,6 +28,7 @@ import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
 import { describeFollowError, useToggleFollow } from '@/features/animals/follow';
 import { breedName } from '@/features/animals/labels';
 import { MissingBanner } from '@/features/animals/MissingBanner';
+import { sexContext } from '@/i18n/sex-context';
 import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
@@ -103,7 +105,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       ? [{ label: t('animals.detail.marks'), value: animal.distinctiveMarks }]
       : []),
     {
-      label: t('animals.detail.neutered'),
+      label: t('animals.detail.neutered', { context: sexContext(animal.sex) }),
       value:
         animal.neutered === null
           ? t('animals.neutered.unknown')
@@ -140,7 +142,12 @@ function AnimalDetail({ animal }: { animal: Animal }) {
         </View>
         {animal.activeAlert ? (
           // Lost right now: impossible to miss, for everyone, right under the name.
-          <MissingBanner alert={animal.activeAlert} animalName={animal.name} isOwner={isOwner} />
+          <MissingBanner
+            alert={animal.activeAlert}
+            animalName={animal.name}
+            sex={animal.sex}
+            isOwner={isOwner}
+          />
         ) : null}
         {!isOwner ? (
           <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />
@@ -480,34 +487,31 @@ function OwnerPanel({ animal, onEdit }: { animal: Animal; onEdit: () => void }) 
                 : t('animals.detail.deleteError')}
             </Text>
           ) : null}
-          <View style={styles.confirmActions}>
+          <ButtonRow>
             <Button
               label={t('common.cancel')}
               variant="secondary"
               onPress={() => setConfirming(false)}
               disabled={remove.isPending}
-              style={styles.action}
             />
             <Button
               label={t('animals.detail.deleteConfirm')}
               onPress={confirmDelete}
               loading={remove.isPending}
-              style={{
-                ...styles.action,
-                backgroundColor: colors.danger,
-                borderColor: colors.danger,
-              }}
+              style={{ backgroundColor: colors.danger, borderColor: colors.danger }}
             />
-          </View>
+          </ButtonRow>
         </View>
       ) : (
-        <View style={styles.actions}>
-          <Button label={t('animals.detail.edit')} onPress={onEdit} style={styles.action} />
+        // Deleting is never next to editing: its own red button, apart, at the end.
+        <View style={styles.ownerActions}>
+          <Button label={t('animals.detail.edit')} onPress={onEdit} />
           <Button
+            testID="animal-delete"
             label={t('animals.detail.delete')}
-            variant="secondary"
+            variant="danger"
             onPress={() => setConfirming(true)}
-            style={styles.action}
+            style={styles.deleteAction}
           />
         </View>
       )}
@@ -570,9 +574,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 13, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md },
-  confirmActions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
+  ownerActions: { gap: spacing.sm, paddingHorizontal: spacing.md },
+  deleteAction: { marginTop: spacing.lg },
   confirm: { paddingVertical: spacing.md, gap: spacing.sm },
   confirmTitle: { fontSize: 17, fontWeight: '700' },
   confirmBody: { fontSize: 14, lineHeight: 20 },

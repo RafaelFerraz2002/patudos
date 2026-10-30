@@ -1,21 +1,13 @@
 import { Stack } from 'expo-router';
-import { useTheme } from '@/theme';
+import { useStackScreenOptions } from '@/navigation/stack-options';
 
 /** Alert screens (new, detail, sighting, matches); also the target of alert notifications. */
 export default function AlertsLayout() {
-  const { colors } = useTheme();
+  const screenOptions = useStackScreenOptions();
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '700' },
-          headerBackButtonDisplayMode: 'minimal',
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      />
+      <Stack screenOptions={screenOptions} />
     </>
   );
 }

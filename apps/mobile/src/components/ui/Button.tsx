@@ -4,7 +4,8 @@ import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 interface Props {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary';
+  /** `danger`: destructive actions (danger text and border on the surface). */
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
@@ -26,6 +27,16 @@ export function Button({
   const { colors } = useTheme();
   const isPrimary = variant === 'primary';
   const inactive = disabled || loading;
+  const borderColor = isPrimary
+    ? colors.primary
+    : variant === 'danger'
+      ? colors.danger
+      : colors.borderStrong;
+  const textColor = isPrimary
+    ? colors.onPrimary
+    : variant === 'danger'
+      ? colors.danger
+      : colors.text;
   return (
     <Pressable
       testID={testID}
@@ -39,18 +50,16 @@ export function Button({
         styles.base,
         {
           backgroundColor: isPrimary ? colors.primary : colors.surface,
-          borderColor: isPrimary ? colors.primary : colors.border,
+          borderColor,
           opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? colors.onPrimary : colors.text} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.label, { color: isPrimary ? colors.onPrimary : colors.text }]}>
-          {label}
-        </Text>
+        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
       )}
     </Pressable>
   );

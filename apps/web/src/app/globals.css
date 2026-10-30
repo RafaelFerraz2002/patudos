@@ -6,6 +6,9 @@
   --primary: #c2410c;
   --primary-text: #ffffff;
   --border: #eadfd5;
+  /* Control outlines (secondary buttons): 3:1 or more on --bg and --surface (WCAG 1.4.11),
+     the app's borderStrong. --border is only for dividers and card edges. */
+  --border-strong: #968476;
   --radius: 14px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -19,6 +22,7 @@
     --primary: #fb923c;
     --primary-text: #1a1411;
     --border: #3a2f28;
+    --border-strong: #8a7769;
   }
 }
 
@@ -76,7 +80,7 @@ main {
 .button--secondary {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
 }
 
 .button:focus-visible,
@@ -164,11 +168,12 @@ fieldset:focus-visible {
   flex-basis: 100%;
 }
 
+/* One shape for every photo (portrait and landscape alike), cropped to fill it. */
 .photos img {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 420px;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: var(--radius);
   background: var(--border);
@@ -245,7 +250,7 @@ fieldset:focus-visible {
 
 .legend__circle {
   border: 2px solid #c2410c;
-  background: rgba(194, 65, 12, 0.2);
+  background: rgba(194, 65, 12, 0.12);
 }
 
 .found-line {
@@ -287,14 +292,66 @@ fieldset:focus-visible {
 .disclosure summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 44px;
   font-weight: 700;
   font-size: 1.1rem;
   cursor: pointer;
+  list-style: none;
+}
+
+/* `display: flex` drops the native marker: a chevron that turns when the form opens. */
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure summary::after {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.disclosure[open] summary::after {
+  transform: translateY(3px) rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure summary::after {
+    transition: none;
+  }
 }
 
 .disclosure[open] summary {
   margin-bottom: 8px;
+}
+
+/* The page's main action ("Tenho este animal"): the closed summary reads as a filled button. */
+.disclosure--primary {
+  border-color: var(--primary);
+}
+
+.disclosure--primary summary {
+  min-height: 48px;
+  margin: -4px;
+  padding: 0 16px;
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--primary);
+  color: var(--primary-text);
+}
+
+/* Open, it goes back to a heading: the submit button is then the one filled action. */
+.disclosure--primary[open] summary {
+  margin: 0 0 8px;
+  padding: 0;
+  background: none;
+  color: var(--text);
 }
 
 .field {
@@ -398,7 +455,22 @@ fieldset:focus-visible {
     font-size: 2.75rem;
   }
 
-  .photos li {
-    flex-basis: 60%;
+  /* Wide screens: a grid aligned with the text column instead of a bleeding strip. */
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .photos li:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 720px) {
+  .photos:has(li:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

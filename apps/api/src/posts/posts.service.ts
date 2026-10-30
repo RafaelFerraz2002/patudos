@@ -28,7 +28,7 @@ import {
   type PostVisibility,
   type UpdatePostDto,
 } from './dto/post.dto.js';
-import { fuzzPostLocation, type LatLng } from './geo.js';
+import { fuzzPostLocation, type LatLng } from '../common/geo.js';
 import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
 import { visibleWhere } from './post-visibility.js';
 

@@ -6,6 +6,7 @@ import { AlertsService } from '../alerts/alerts.service.js';
 import { SightingsService } from '../alerts/sightings.service.js';
 import { hashIp } from '../common/client-ip.js';
 import { AppError } from '../common/errors/app-error.js';
+import { isBot } from '../common/honeypot.js';
 import { type Env } from '../config/env.js';
 import {
   contactRequired,
@@ -18,9 +19,6 @@ import {
 
 /** Sightings shown on the public page. */
 export const PUBLIC_SIGHTINGS_MAX = 20;
-
-/** A filled honeypot means a bot: the request is dropped silently. */
-const isBot = (website: string | undefined) => !!website?.trim();
 
 /**
  * The anonymous web side of an alert (`/a/:slug`). Reads are always anonymous (no viewer),

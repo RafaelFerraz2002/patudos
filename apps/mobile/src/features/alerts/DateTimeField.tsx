@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Chip } from '@/components/ui/Chip';
 import { spacing, useTheme } from '@/theme';
 import { presetToIso, TIME_PRESETS, type TimePreset } from './form-mapping';
@@ -137,22 +138,16 @@ export function DateTimeField({
             onChange={(_event, date) => date && setDraft(date)}
             textColor={colors.text}
           />
-          <View style={styles.row}>
-            <Button
-              label={t('common.cancel')}
-              variant="secondary"
-              onPress={() => setStep(null)}
-              style={styles.flex}
-            />
+          <ButtonRow>
+            <Button label={t('common.cancel')} variant="secondary" onPress={() => setStep(null)} />
             <Button
               label={t('common.confirm')}
               onPress={() => {
                 setStep(null);
                 commit(draft);
               }}
-              style={styles.flex}
             />
-          </View>
+          </ButtonRow>
         </View>
       ) : null}
 
@@ -175,6 +170,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   hint: { fontSize: 13, lineHeight: 18 },
   ios: { gap: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
 });

@@ -12,6 +12,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -83,7 +84,7 @@ export class ReportsService {
         select: { id: true, status: true },
       });
     } catch (err) {
-      if (isUniqueViolation(err)) {
+      if (uniqueViolation(err) !== null) {
         throw new AppError(
           MODERATION_ERROR_CODES.ALREADY_REPORTED,
           HttpStatus.CONFLICT,
@@ -544,12 +545,6 @@ export class ReportsService {
       createdAt: row.createdAt.toISOString(),
     };
   }
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
-  );
 }
 
 function reportNotFound() {

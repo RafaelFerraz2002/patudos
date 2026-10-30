@@ -1,10 +1,11 @@
 import { type Alert, type PrivateUser, type Sighting } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
+import { palettes } from '@/theme';
 import AlertDetailScreen from '../../../app/alerts/[id]/index';
 import { useHandledHaveIts } from './handled-have-it-store';
 
@@ -128,6 +129,51 @@ describe('AlertDetailScreen', () => {
     expect(screen.queryByText('Encontrado!')).toBeNull();
   });
 
+  it('shows breed, sex and distinctive marks like the web page (DES-03)', async () => {
+    api.get.mockResolvedValue({
+      ...baseAlert,
+      animal: {
+        ...baseAlert.animal,
+        breed: { id: 2, species: 'DOG', namePt: 'Cão de Água Português', nameEn: 'Water Dog' },
+        colors: ['BLACK', 'WHITE'],
+        distinctiveMarks: 'Mancha branca no peito em forma de coração',
+      },
+    });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(
+      await screen.findByText('Cão · Cão de Água Português · Pequeno · Preto, Branco · Macho'),
+    ).toBeTruthy();
+    expect(screen.getByText('Sinais distintivos')).toBeTruthy();
+    expect(screen.getByText('Mancha branca no peito em forma de coração')).toBeTruthy();
+  });
+
+  it('an unknown sex and no breed are left out of the attributes line', async () => {
+    api.get.mockResolvedValue({ ...baseAlert, animal: { ...baseAlert.animal, sex: 'UNKNOWN' } });
+    await render(<AlertDetailScreen />, { wrapper });
+    expect(await screen.findByText('Cão · Pequeno · Preto')).toBeTruthy();
+    expect(screen.queryByText('Sinais distintivos')).toBeNull();
+  });
+
+  it("copy in the animal's gender and the last-seen date once (DES-16)", async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get.mockResolvedValue({
+      ...baseAlert,
+      isMine: true,
+      notifiedCount: 3,
+      animal: { ...baseAlert.animal, name: 'Mia', sex: 'FEMALE' },
+    });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(await screen.findByText('Desaparecida')).toBeTruthy();
+    expect(screen.getByText('Já a encontrei')).toBeTruthy();
+    expect(
+      screen.getByText('Ainda ninguém a viu. Partilha o alerta para chegar a mais pessoas.'),
+    ).toBeTruthy();
+    // "há N … · dd/mm, hh:mm": relative and exact, never the day twice.
+    expect(screen.getByText(/^(agora|há .+) · \d{2}\/\d{2}, \d{2}:\d{2}$/)).toBeTruthy();
+  });
+
   it('owner: tells how many people nearby were notified', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
     api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
@@ -155,6 +201,54 @@ describe('AlertDetailScreen', () => {
     expect(scroll.props.refreshControl.props.refreshing).toBe(false);
   }, 10_000);
 
+  it('owner, while the count is pending: keeps polling every 3 s until it arrives', async () => {
+    jest.useFakeTimers();
+    try {
+      useSession.setState({ user: { id: OWNER } as PrivateUser });
+      const pending = { ...baseAlert, isMine: true, notifiedCount: null };
+      api.get
+        .mockResolvedValueOnce({ ...pending, createdAt: new Date().toISOString() })
+        .mockResolvedValueOnce({ ...pending, createdAt: new Date().toISOString() })
+        .mockResolvedValue({ ...pending, notifiedCount: 4, createdAt: new Date().toISOString() });
+      await render(<AlertDetailScreen />, { wrapper });
+      await screen.findByTestId('alert-share-primary');
+
+      for (let i = 0; i < 4; i++) {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(3_000);
+        });
+      }
+      expect(await screen.findByText('O alerta chegou à app de 4 pessoas perto')).toBeTruthy();
+      // Stopped once the count arrived.
+      expect(api.get).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('owner, count still missing 2 min after creation: no polling and no error', async () => {
+    jest.useFakeTimers();
+    try {
+      useSession.setState({ user: { id: OWNER } as PrivateUser });
+      api.get.mockResolvedValue({
+        ...baseAlert,
+        isMine: true,
+        notifiedCount: null,
+        createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+      });
+      await render(<AlertDetailScreen />, { wrapper });
+      await screen.findByTestId('alert-share-primary');
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('alert-notified')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('owner, ACTIVE: "Partilhar" is the main action, "Já o encontrei" a secondary one', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
     api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
@@ -163,6 +257,8 @@ describe('AlertDetailScreen', () => {
     expect(await screen.findByTestId('alert-share-primary')).toBeTruthy();
     expect(screen.getAllByText('Partilhar')).toHaveLength(1);
     expect(screen.getByTestId('alert-mark-found')).toBeTruthy();
+    // DES-06: "Cancelar alerta" is destructive — red outline and text, never neutral.
+    expect(screen.getByTestId('alert-cancel')).toHaveStyle({ borderColor: palettes.light.danger });
     // No HAVE_IT yet: no pinned card.
     expect(screen.queryByTestId('alert-have-it-card')).toBeNull();
   });
@@ -230,7 +326,7 @@ describe('AlertDetailScreen', () => {
       const card = await screen.findByTestId('alert-have-it-card');
       expect(within(card).getByText('Alguém diz ter Bolinhas')).toBeTruthy();
       expect(within(card).getByText('Está comigo em casa')).toBeTruthy();
-      expect(within(card).getByText('Ligar · +351913000111')).toBeTruthy();
+      expect(within(card).getByText('Ligar para +351 913 000 111')).toBeTruthy();
       expect(within(card).getByText('Enviar mensagem')).toBeTruthy();
       expect(within(card).getByText('Ver os 2 avisos na lista')).toBeTruthy();
     });

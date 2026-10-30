@@ -24,6 +24,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { isBot } from '../common/honeypot.js';
 import { type Env } from '../config/env.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -66,9 +67,6 @@ function visibleScans(hidden: string[]): Prisma.QrScanWhereInput {
     ? { OR: [{ scannerId: null }, { scannerId: { notIn: hidden } }] }
     : {};
 }
-
-/** A filled honeypot means a bot: the request is dropped silently. */
-const isBot = (website: string | undefined) => !!website?.trim();
 
 /**
  * The collar QR: the owner's tag (PNG/PDF, token regeneration, scans inbox) and the public

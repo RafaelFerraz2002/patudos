@@ -16,6 +16,7 @@ import { feedKeys } from '@/features/feed/keys';
 import { uuid } from '@/lib/uuid';
 import { submitOrQueue, type SubmitOrQueueResult } from '@/offline/submit-or-queue';
 import { alertKeys } from './keys';
+import { notifiedPollInterval } from './notified-poll';
 
 type AlertPage = Awaited<ReturnType<typeof alertsApi.nearby>>;
 const nextCursor = (last: AlertPage) => last.nextCursor ?? undefined;
@@ -50,11 +51,16 @@ export function useNearbyAlerts(params: NearbyAlertsParams | null) {
   });
 }
 
+/**
+ * One alert. Right after I create one it is re-read in the background until the "reached N
+ * people" count arrives (`notifiedPollInterval`); the screen's pull spinner ignores those reads.
+ */
 export function useAlert(id: string | undefined) {
   return useQuery({
     queryKey: alertKeys.detail(id ?? ''),
     queryFn: () => alertsApi.get(id as string),
     enabled: !!id,
+    refetchInterval: (query) => notifiedPollInterval(query.state.data),
   });
 }
 

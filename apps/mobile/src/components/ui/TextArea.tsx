@@ -48,7 +48,7 @@ export function TextArea({
           {
             minHeight: Math.max(MIN_TOUCH + 4, minLines * 22 + spacing.md * 2),
             backgroundColor: colors.surface,
-            borderColor: hasError ? colors.danger : colors.border,
+            borderColor: hasError ? colors.danger : colors.borderStrong,
             color: colors.text,
             opacity: editable ? 1 : 0.6,
           },

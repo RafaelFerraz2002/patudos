@@ -1,6 +1,6 @@
 import { type Alert } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Linking,
@@ -8,15 +8,16 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { ApiClientError } from '@/api/client';
 import { useSession } from '@/auth/session-store';
+import { Toggle } from '@/components/ui/Toggle';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
@@ -24,10 +25,11 @@ import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
 import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
-import { formatDateTime } from '@/features/alerts/DateTimeField';
+import { alertAnimalAttributes } from '@/features/alerts/attributes';
 import { formatEuros } from '@/features/alerts/form-mapping';
 import { useHandledHaveIts } from '@/features/alerts/handled-have-it-store';
 import { HaveItCard, latestHaveIt } from '@/features/alerts/HaveItCard';
+import { formatLastSeen } from '@/features/alerts/last-seen';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
 import { TrailMap, trailSteps } from '@/features/alerts/TrailMap';
@@ -36,7 +38,7 @@ import { getErrorCode } from '@/features/auth/error-message';
 import { useOpenConversation } from '@/features/chat/use-open-conversation';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
-import { formatRelativeTime } from '@/features/posts/time';
+import { sexContext } from '@/i18n/sex-context';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function AlertDetailScreen() {
@@ -47,7 +49,6 @@ export default function AlertDetailScreen() {
   // The pull-to-refresh spinner follows the user's pulls only, never the background polling.
   const [pulled, setPulled] = useState(false);
   const { refetch } = alert;
-  const poll = useCallback(() => void refetch(), [refetch]);
   const pull = useCallback(() => {
     setPulled(true);
     void refetch().finally(() => setPulled(false));
@@ -83,7 +84,6 @@ export default function AlertDetailScreen() {
             focus={typeof focus === 'string' && focus ? focus : null}
             refreshing={pulled}
             onRefresh={pull}
-            onPoll={poll}
           />
         )}
       </Screen>
@@ -105,14 +105,11 @@ function AlertDetail({
   focus,
   refreshing,
   onRefresh,
-  onPoll,
 }: {
   alert: Alert;
   focus: string | null;
   refreshing: boolean;
   onRefresh: () => void;
-  /** Background re-read (no spinner). */
-  onPoll: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -143,19 +140,13 @@ function AlertDetail({
   // without the last-seen point, the reward, the trail or any action.
   const readOnly = !isOwner && !active;
   const lastSeenPoint = alert.lastSeenLocation;
-  // How many people nearby the alert reached (owner only; counted just after creation).
+  // How many people nearby the alert reached (owner only; counted just after creation, while
+  // useAlert polls in the background — notified-poll.ts).
   const notified = isOwner && active ? alert.notifiedCount : null;
   const nobodyNotified = notified === 0;
-  const counting = isOwner && active && alert.notifiedCount === null;
-  useEffect(() => {
-    // Only right after creation: older alerts (before the count existed) stay without one.
-    if (!counting || Date.now() - new Date(alert.createdAt).getTime() > NOTIFIED_WAIT_MS) return;
-    const timer = setTimeout(onPoll, NOTIFIED_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [counting, alert.createdAt, onPoll]);
   const now = new Date();
-  const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
-  const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
+  const lastSeen = formatLastSeen(alert.lastSeenAt, now, i18n.language, t);
+  const sexCtx = sexContext(alert.animal.sex);
   const trail = sightings.data ?? [];
   // Trail numbers (oldest = 1), the same as the markers on the map ("Está comigo" has none).
   const steps = trailSteps(trail);
@@ -248,14 +239,10 @@ function AlertDetail({
             <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
               {alert.animal.name}
             </Text>
-            <AlertStatusBadge status={alert.status} />
+            <AlertStatusBadge status={alert.status} sex={alert.animal.sex} />
           </View>
           <Text style={[styles.muted, { color: colors.muted }]}>
-            {[
-              t(`animals.species.${alert.animal.species}`),
-              t(`animals.size.${alert.animal.size}`),
-              alert.animal.colors.map((c) => t(`animals.colors.${c}`)).join(', '),
-            ].join(' · ')}
+            {alertAnimalAttributes(alert.animal, t, i18n.language)}
           </Text>
           <Text style={[styles.muted, { color: colors.muted }]}>
             {t('animals.detail.ownerLine', { name: alert.owner.displayName })}
@@ -283,21 +270,19 @@ function AlertDetail({
                   </Text>
                 </View>
               ) : null}
-              <View style={styles.row}>
+              <ButtonRow>
                 <Button
                   testID="alert-share-primary"
                   label={t('alerts.detail.share')}
                   onPress={() => void actions.share()}
-                  style={styles.flex}
                 />
                 <Button
                   label={t('alerts.detail.poster')}
                   variant="secondary"
                   onPress={actions.downloadPoster}
                   loading={actions.posterPending}
-                  style={styles.flex}
                 />
-              </View>
+              </ButtonRow>
             </>
           ) : null}
         </View>
@@ -324,12 +309,7 @@ function AlertDetail({
             <Text style={[styles.label, { color: colors.muted }]}>
               {t('alerts.detail.lastSeen')}
             </Text>
-            <Text style={[styles.value, { color: colors.text }]}>
-              {lastSeenRelative}
-              {lastSeenAbsolute && lastSeenAbsolute !== lastSeenRelative
-                ? ` · ${lastSeenAbsolute}`
-                : ''}
-            </Text>
+            <Text style={[styles.value, { color: colors.text }]}>{lastSeen}</Text>
           </View>
           {lastSeenPoint ? (
             <TextLink
@@ -346,6 +326,16 @@ function AlertDetail({
                 {t('alerts.detail.rewardValue', {
                   amount: formatEuros(alert.rewardCents, i18n.language),
                 })}
+              </Text>
+            </View>
+          ) : null}
+          {alert.animal.distinctiveMarks ? (
+            <View accessible>
+              <Text style={[styles.label, { color: colors.muted }]}>
+                {t('animals.detail.marks')}
+              </Text>
+              <Text style={[styles.value, { color: colors.text }]}>
+                {alert.animal.distinctiveMarks}
               </Text>
             </View>
           ) : null}
@@ -387,15 +377,17 @@ function AlertDetail({
                 {/* Closing the alert happens once, at the end: secondary (a sheet confirms it). */}
                 <Button
                   testID="alert-mark-found"
-                  label={t('alerts.detail.markFound')}
+                  label={t('alerts.detail.markFound', { context: sexCtx })}
                   variant="secondary"
                   onPress={() => setSheet('found')}
                 />
+                {/* Destructive: red and set apart from the neutral actions above. */}
                 <Button
                   testID="alert-cancel"
                   label={t('alerts.detail.cancel')}
-                  variant="secondary"
+                  variant="danger"
                   onPress={() => setSheet('cancel')}
+                  style={styles.dangerAction}
                 />
               </>
             ) : null
@@ -444,7 +436,11 @@ function AlertDetail({
                 onAction={() => void sightings.refetch()}
               />
             ) : trail.length === 0 ? (
-              <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
+              <StateView
+                kind="empty"
+                icon="eye-outline"
+                title={t('alerts.detail.noSightings', { context: sexCtx })}
+              />
             ) : (
               // Newest first; the number matches the marker on the trail map (oldest = 1).
               trail
@@ -492,12 +488,10 @@ function AlertDetail({
           <Text style={[styles.flex, styles.value, { color: colors.text }]}>
             {t('alerts.detail.foundShare')}
           </Text>
-          <Switch
+          <Toggle
             value={publishReunion}
             onValueChange={setPublishReunion}
             accessibilityLabel={t('alerts.detail.foundShare')}
-            trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor={colors.surface}
           />
         </View>
       </ActionSheet>
@@ -532,8 +526,6 @@ function AlertDetail({
 }
 
 /** After creating an alert, re-read it every few seconds until the fan-out stored its count. */
-const NOTIFIED_POLL_MS = 3_000;
-const NOTIFIED_WAIT_MS = 2 * 60_000;
 
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xl * 2, gap: spacing.md },
@@ -551,9 +543,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 13 },
   value: { fontSize: 16, lineHeight: 22 },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: spacing.sm },
   notified: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   flex: { flex: 1 },
+  dangerAction: { marginTop: spacing.lg },
   haveIt: { paddingTop: spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
 });

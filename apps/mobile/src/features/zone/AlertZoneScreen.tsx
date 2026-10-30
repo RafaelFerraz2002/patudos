@@ -2,8 +2,9 @@ import { ALERT_ZONE_RADIUS_M, type LatLng } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
+import { Toggle } from '@/components/ui/Toggle';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { Section } from '@/components/ui/Section';
@@ -161,7 +162,7 @@ function ZoneForm() {
         <Text style={[styles.strong, styles.flex, { color: colors.text }]} nativeID="zone-enabled">
           {t('zone.enable')}
         </Text>
-        <Switch
+        <Toggle
           value={enabled}
           onValueChange={(value) => {
             setEnabled(value);
@@ -169,7 +170,6 @@ function ZoneForm() {
           }}
           accessibilityLabel={t('zone.enable')}
           accessibilityLabelledBy="zone-enabled"
-          trackColor={{ true: colors.primary, false: colors.border }}
         />
       </View>
 

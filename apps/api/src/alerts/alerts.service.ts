@@ -18,6 +18,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { FUTURE_TOLERANCE_MS } from '../common/clock.js';
 import { type Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MATCHING_HOOK, type MatchingHook } from '../matching/matching-hook.js';
@@ -51,8 +52,6 @@ import {
   type UpdateAlertDto,
 } from './dto/alert.dto.js';
 
-/** A lastSeenAt this far ahead of the server clock is still accepted (phone clock skew). */
-const FUTURE_TOLERANCE_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
 /** Unique-constraint retries when a generated slug collides. */
 const SLUG_ATTEMPTS = 2;
@@ -441,7 +440,8 @@ export class AlertsService {
         await this.geo.setLastSeen(tx, id, dto.lastSeenLocation);
     });
     // Where/when the animal was last seen drives the matching: look again (after the
-    // response, like on creation). Existing matches keep their dismissals.
+    // response, like on creation). Existing matches keep their dismissals. Moving the point
+    // does not notify the new neighbourhood nor recompute `notifiedCount` (decision 57).
     if (dto.lastSeenLocation || lastSeenAt) {
       afterResponse('alert-updated', () => this.matching.runForAlert(id));
     }

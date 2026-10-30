@@ -166,6 +166,8 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
         label={t('auth.profile.signOut')}
         onPress={() => outboxGuard.guard(() => void endSession())}
       />
+      {/* Set apart from "Terminar sessão": deleting the account is irreversible. */}
+      <View style={styles.danger} />
       <ActionRow
         icon="trash-outline"
         tone="danger"
@@ -192,4 +194,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '700' },
   email: { fontSize: 14 },
   actions: { gap: spacing.sm },
+  danger: { height: spacing.md },
 });

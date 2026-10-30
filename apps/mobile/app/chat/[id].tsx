@@ -278,7 +278,11 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
               maxLength={MESSAGE_MAX}
               style={[
                 styles.input,
-                { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
+                {
+                  color: colors.text,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
+                },
               ]}
             />
             <IconButton

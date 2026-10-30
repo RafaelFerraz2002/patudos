@@ -11,6 +11,7 @@ import MapView, {
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { radius, spacing, useTheme } from '@/theme';
+import { useMapStyle } from '@/features/map/map-style';
 
 export const MAP_HEIGHT = 220;
 /** Where the map opens when nothing better is known. */
@@ -54,6 +55,7 @@ export function LocationPicker({
 }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const mapStyle = useMapStyle();
   const mapRef = useRef<MapView>(null);
   // Changes made on the map itself must not re-centre it; external ones (GPS) must.
   const internal = useRef<LatLng | null>(null);
@@ -99,6 +101,7 @@ export function LocationPicker({
           ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          customMapStyle={mapStyle}
           initialRegion={{ ...toMap(start), latitudeDelta: delta, longitudeDelta: delta }}
           onPress={(e: MapPressEvent) => set(e.nativeEvent.coordinate)}
           accessibilityLabel={t('alerts.form.mapLabel')}

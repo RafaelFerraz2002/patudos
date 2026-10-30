@@ -9,8 +9,9 @@ export default defineConfig([
   prettier,
   // Absolute, so the pages-dir check also works when ESLint runs from the repo root (lint-staged).
   { settings: { next: { rootDir: import.meta.dirname } } },
-  // OG images are rendered by ImageResponse, not a page. no-img-element only skips them when
-  // ESLint runs from apps/web (it checks a cwd-relative path), so turn it off here for both.
+  // OG images render <img> through ImageResponse, not in a page. The rule exempts them itself,
+  // but only when ESLint runs from apps/web (its path check is relative to the cwd), so
+  // lint-staged from the repo root flagged them while `pnpm lint` called the directive unused.
   { files: ['src/app/**/opengraph-image.tsx'], rules: { '@next/next/no-img-element': 'off' } },
   globalIgnores([
     '.next/**',

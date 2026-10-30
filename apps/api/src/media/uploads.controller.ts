@@ -13,8 +13,8 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { type AuthUser, CurrentUser } from '../common/auth/index.js';
+import { UploadsThrottle } from '../common/throttle.js';
 import { CreateUploadDto, CreateUploadResponseDto } from './dto/upload.dto.js';
 import { MediaService, photoNotFound } from './media.service.js';
 import { PhotoDto } from './photo.mapper.js';
@@ -26,7 +26,7 @@ export class UploadsController {
   constructor(private readonly media: MediaService) {}
 
   @Post()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @UploadsThrottle()
   @ApiCreatedResponse({
     type: CreateUploadResponseDto,
     description:

@@ -1,6 +1,6 @@
 import { type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { type Animal, animalsApi } from '@/api/animals';
 import { meApi } from '@/api/auth';
@@ -114,6 +114,20 @@ describe('animal profile of a lost animal', () => {
       pathname: '/alerts/[id]',
       params: { id: ALERT_ID },
     });
+  });
+
+  it('a female: "Desaparecida", "Se a vires", announced once with "Desde …" (DES-16)', async () => {
+    api.get.mockResolvedValue({ ...animal, name: 'Mia', sex: 'FEMALE', activeAlert });
+    await render(<AnimalDetailScreen />, { wrapper });
+
+    const banner = await screen.findByTestId('animal-missing-banner');
+    expect(within(banner).getByText('Desaparecida')).toBeTruthy();
+    expect(within(banner).getByText('Se a vires, avisa o dono pelo alerta.')).toBeTruthy();
+    expect(
+      within(banner).getByLabelText(
+        `Desaparecida, Desde ${formatMissingSince(activeAlert.lastSeenAt, 'pt-PT')}`,
+      ),
+    ).toBeTruthy();
   });
 
   it('not lost: no banner', async () => {

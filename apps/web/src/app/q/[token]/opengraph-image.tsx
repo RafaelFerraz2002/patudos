@@ -4,7 +4,7 @@ import { copy } from '@/lib/copy';
 import { getPublicQr } from '@/lib/qr';
 import { t } from '@/lib/i18n';
 
-export const alt = 'Coleira Patudos: encontraste este animal?';
+export const alt = copy.og.qrAlt;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 // Like the page: a regenerated token must stop resolving at once.
@@ -91,7 +91,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ tok
           {t(`animals.species.${animal.species}`)}
         </div>
         <div style={{ display: 'flex', fontSize: 32, fontWeight: 600 }}>{copy.qr.ogBody}</div>
-        <div style={{ display: 'flex', fontSize: 28, color: ORANGE, fontWeight: 700 }}>Patudos</div>
+        <div style={{ display: 'flex', fontSize: 28, color: ORANGE, fontWeight: 700 }}>
+          {copy.brand}
+        </div>
       </div>
     </div>,
     size,

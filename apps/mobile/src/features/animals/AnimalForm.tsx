@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Chip } from '@/components/ui/Chip';
 import { PhotoGrid } from '@/components/ui/PhotoGrid';
 import { Select, type SelectOption } from '@/components/ui/Select';
@@ -120,7 +121,7 @@ export function AnimalForm({
 
   const inputStyle = [
     styles.input,
-    { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
+    { backgroundColor: colors.surface, borderColor: colors.borderStrong, color: colors.text },
   ];
   const errorBorder = (field: FormField) => (errors[field] ? { borderColor: colors.danger } : null);
 
@@ -153,12 +154,11 @@ export function AnimalForm({
                   ? t('animals.photos.permissionBlockedBody')
                   : t('animals.photos.permissionBody')}
               </Text>
-              <View style={styles.row}>
+              <ButtonRow>
                 <Button
                   label={t('common.cancel')}
                   variant="secondary"
                   onPress={uploads.dismissPermission}
-                  style={styles.flex}
                 />
                 <Button
                   label={
@@ -167,9 +167,8 @@ export function AnimalForm({
                       : t('animals.photos.permissionContinue')
                   }
                   onPress={() => void uploads.confirmPermission()}
-                  style={styles.flex}
                 />
-              </View>
+              </ButtonRow>
             </View>
           ) : null}
           <PhotoGrid

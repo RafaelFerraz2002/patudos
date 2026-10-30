@@ -3,6 +3,7 @@ import { type QrScan } from '@patudos/shared';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { ContactActions } from '@/features/contact/ContactActions';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -59,21 +60,13 @@ export function ScanRow({ scan, onOpenAlert, onMessage, messagePending, animalNa
       {scan.message ? (
         <Text style={[styles.message, { color: colors.text }]}>{scan.message}</Text>
       ) : null}
-      {scan.scanner && onMessage ? (
-        <Button
-          testID="qr-scan-message"
-          label={t('qr.sendMessage')}
-          onPress={onMessage}
-          loading={messagePending}
-        />
-      ) : null}
-      {phone ? (
-        <Button
-          label={t('qr.call', { phone })}
-          variant="secondary"
-          onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`)}
-        />
-      ) : null}
+      <ContactActions
+        phone={phone}
+        onMessage={scan.scanner ? onMessage : undefined}
+        messagePending={messagePending}
+        emphasis="strong"
+        testIDPrefix="qr-scan"
+      />
       {scan.location ? (
         <Button
           label={t('common.openInMaps')}

@@ -13,6 +13,7 @@ import { AlertCard } from '@/features/alerts/AlertCard';
 import { breedName } from '@/features/animals/labels';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { usePublicQr } from '@/features/qr/queries';
+import { sexContext } from '@/i18n/sex-context';
 import { QrFoundForm } from '@/features/qr/QrFoundForm';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -54,7 +55,7 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const me = useSession((s) => s.user);
   const { animal, activeAlert } = page;
   const isOwner = me?.id === animal.owner.id;
@@ -78,11 +79,40 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
       : []),
   ];
 
+  const details = (
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {rows.map((row, index) => (
+        <View
+          key={row.label}
+          style={[
+            styles.row,
+            index > 0 && {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: colors.border,
+            },
+          ]}
+          accessible
+          accessibilityLabel={`${row.label}: ${row.value}`}
+        >
+          <Text style={[styles.rowLabel, { color: colors.muted }]}>{row.label}</Text>
+          <Text style={[styles.rowValue, { color: colors.text }]}>{row.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+
+  // Whoever reads the collar has the animal in front of them: a short photo, the name, and the
+  // "Encontrei este animal" form straight away; the details come after it (DES-04).
   return (
     <FormScreen>
       {animal.photos.length > 0 ? (
         <View style={styles.photos}>
-          <PhotoCarousel photos={animal.photos} width={width} hiRes />
+          <PhotoCarousel
+            photos={animal.photos}
+            width={width}
+            maxHeight={Math.round(height * PHOTO_SHARE)}
+            hiRes
+          />
         </View>
       ) : null}
 
@@ -96,36 +126,14 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
       </View>
 
       {activeAlert ? (
-        <View style={styles.alert}>
-          <Notice kind="info" text={t('qr.found.activeAlertBanner', { name: animal.name })} />
-          <AlertCard
-            alert={activeAlert}
-            onPress={() =>
-              router.push({ pathname: '/alerts/[id]', params: { id: activeAlert.id } })
-            }
-          />
-        </View>
+        <Notice
+          kind="info"
+          text={t('qr.found.activeAlertBanner', {
+            name: animal.name,
+            context: sexContext(animal.sex),
+          })}
+        />
       ) : null}
-
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {rows.map((row, index) => (
-          <View
-            key={row.label}
-            style={[
-              styles.row,
-              index > 0 && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.border,
-              },
-            ]}
-            accessible
-            accessibilityLabel={`${row.label}: ${row.value}`}
-          >
-            <Text style={[styles.rowLabel, { color: colors.muted }]}>{row.label}</Text>
-            <Text style={[styles.rowValue, { color: colors.text }]}>{row.value}</Text>
-          </View>
-        ))}
-      </View>
 
       {isOwner ? (
         <Button
@@ -136,9 +144,21 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
       ) : (
         <QrFoundForm token={token} animalName={animal.name} />
       )}
+
+      {activeAlert ? (
+        <AlertCard
+          alert={activeAlert}
+          onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: activeAlert.id } })}
+        />
+      ) : null}
+
+      {details}
     </FormScreen>
   );
 }
+
+/** The photo takes at most this share of the window height. */
+const PHOTO_SHARE = 0.4;
 
 const styles = StyleSheet.create({
   // FormScreen pads its content; the carousel is full-bleed.
@@ -146,7 +166,6 @@ const styles = StyleSheet.create({
   headerBlock: { gap: spacing.xs },
   name: { fontSize: 26, fontWeight: '800' },
   owner: { fontSize: 15 },
-  alert: { gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md },
   row: { paddingVertical: spacing.sm + 2, gap: 2 },
   rowLabel: { fontSize: 13 },

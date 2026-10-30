@@ -30,6 +30,13 @@ export const RefreshThrottle = () => perMinute('THROTTLE_REFRESH_LIMIT', 60);
 export const AccountDeleteThrottle = () =>
   perHour('THROTTLE_ACCOUNT_DELETE_LIMIT', 5);
 
+// --- Social & media (per user) ---
+export const PostsThrottle = () => perMinute('THROTTLE_POSTS_LIMIT', 20);
+export const CommentsThrottle = () => perMinute('THROTTLE_COMMENTS_LIMIT', 30);
+export const ReportsThrottle = () => perMinute('THROTTLE_REPORT_LIMIT', 10);
+/** POST /uploads (presigned URL for one photo). */
+export const UploadsThrottle = () => perMinute('THROTTLE_UPLOADS_LIMIT', 30);
+
 // --- Lost & found ---
 export const AlertsThrottle = () => perHour('THROTTLE_ALERTS_LIMIT', 10);
 export const FoundThrottle = () => perHour('THROTTLE_FOUND_LIMIT', 10);

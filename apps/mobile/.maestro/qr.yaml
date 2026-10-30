@@ -36,8 +36,6 @@ env:
     timeout: 15000
 - assertVisible:
     id: qr-url
-- assertVisible:
-    id: qr-regenerate
 - tapOn:
     id: qr-share-pdf
 # The OS share sheet (with the PDF tag attached) opens outside the app, covering the button; back
@@ -58,3 +56,10 @@ env:
     optional: true
 - assertVisible:
     id: qr-image
+# DES-06: "Regenerar código" (red, invalidates printed tags) sits apart, after the scans list.
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: qr-regenerate
+- assertVisible:
+    id: qr-regenerate

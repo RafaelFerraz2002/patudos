@@ -126,9 +126,9 @@ describe('ConversationScreen', () => {
     await render(<ConversationScreen />, { wrapper });
 
     expect(await screen.findByText('Rui partilhou contactos contigo')).toBeTruthy();
-    expect(screen.getByText('Telefone: 912345678')).toBeTruthy();
+    expect(screen.getByText('Telefone: 912 345 678')).toBeTruthy();
     expect(screen.getByText('Email: rui@example.com')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Ligar para 912345678'));
+    await fireEvent.press(screen.getByLabelText('Ligar para 912 345 678'));
     expect(openURL).toHaveBeenCalledWith('tel:912345678');
     await fireEvent.press(screen.getByLabelText('Enviar email para rui@example.com'));
     expect(openURL).toHaveBeenCalledWith('mailto:rui@example.com');
@@ -142,7 +142,7 @@ describe('ConversationScreen', () => {
     await render(<ConversationScreen />, { wrapper });
 
     expect(await screen.findByTestId('chat-shared-contacts')).toBeTruthy();
-    expect(screen.getByLabelText('Ligar para 912345678')).toBeTruthy();
+    expect(screen.getByLabelText('Ligar para 912 345 678')).toBeTruthy();
     expect(screen.queryByText(/^Email:/)).toBeNull();
   });
 

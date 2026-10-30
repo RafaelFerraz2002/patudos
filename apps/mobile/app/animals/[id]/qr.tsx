@@ -123,17 +123,8 @@ function QrContent({
         onPress={actions.shareTag}
         loading={actions.shareTagPending}
       />
-      <Button
-        testID="qr-regenerate"
-        label={t('qr.regenerate')}
-        variant="secondary"
-        onPress={() => setConfirming(true)}
-        disabled={actions.regeneratePending}
-      />
       <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-        {info.scansCount > 0
-          ? `${t('qr.scans')} · ${t('qr.scansCount', { count: info.scansCount })}`
-          : t('qr.scans')}
+        {info.scansCount > 0 ? t('qr.scansTitle', { count: info.scansCount }) : t('qr.scans')}
       </Text>
     </View>
   );
@@ -176,14 +167,29 @@ function QrContent({
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={
-          scans.hasNextPage ? (
-            <Button
-              label={t('animals.profile.loadMore')}
-              variant="secondary"
-              onPress={() => void scans.fetchNextPage()}
-              loading={scans.isFetchingNextPage}
-            />
-          ) : null
+          <View style={styles.footer}>
+            {scans.hasNextPage ? (
+              <Button
+                label={t('animals.profile.loadMore')}
+                variant="secondary"
+                onPress={() => void scans.fetchNextPage()}
+                loading={scans.isFetchingNextPage}
+              />
+            ) : null}
+            {/* Invalidates every printed tag (decision 37): kept apart, at the end, in red. */}
+            <View style={[styles.danger, { borderTopColor: colors.border }]}>
+              <Text style={[styles.explain, { color: colors.muted }]}>
+                {t('qr.regenerateHint')}
+              </Text>
+              <Button
+                testID="qr-regenerate"
+                label={t('qr.regenerate')}
+                variant="danger"
+                onPress={() => setConfirming(true)}
+                disabled={actions.regeneratePending}
+              />
+            </View>
+          </View>
         }
         contentContainerStyle={styles.content}
         refreshControl={
@@ -224,4 +230,11 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 20, fontWeight: '700' },
   explain: { fontSize: 15, lineHeight: 21 },
   sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: spacing.sm },
+  footer: { gap: spacing.md },
+  danger: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm,
+  },
 });

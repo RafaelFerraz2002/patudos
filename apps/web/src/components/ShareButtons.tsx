@@ -27,7 +27,7 @@ export function ShareButtons({ shareUrl, text, posterHref }: Props) {
   return (
     <div className="share">
       <a
-        className="button"
+        className="button button--secondary"
         href={`https://wa.me/?text=${encodeURIComponent(text)}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -36,7 +36,7 @@ export function ShareButtons({ shareUrl, text, posterHref }: Props) {
         <span className="visually-hidden"> {copy.share.newWindow}</span>
       </a>
       <a
-        className="button"
+        className="button button--secondary"
         href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
         target="_blank"
         rel="noopener noreferrer"
