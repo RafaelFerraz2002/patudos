@@ -8,7 +8,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 - Monorepo pnpm 10 workspaces (`node-linker=hoisted`, por causa do Metro) + Turborepo
 - `apps/api` NestJS 12 (ESM) + Prisma 7 (`@prisma/adapter-pg`) + PostgreSQL 16 (PostGIS + pgvector), class-validator, Swagger em `/docs`
 - `apps/mobile` Expo SDK 57 (dev build com FCM, não Expo Go) + Expo Router, TanStack Query, Zustand, react-native-maps
-- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]`, `/p/[slug]`, `/q/[token]`
+- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]` e `/q/[token]` (`/p/[slug]`, perfil público: planeado, não implementado)
 - `packages/shared` schemas zod, enums, i18n (pt-PT/en), lógica pura de correspondência — compilado para `dist/` (turbo trata da ordem)
 - `packages/config` eslint flat config (ESLint 9), tsconfig base
 - TypeScript 6.0 em todo o repositório

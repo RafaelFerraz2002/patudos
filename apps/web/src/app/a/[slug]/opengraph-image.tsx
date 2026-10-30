@@ -1,10 +1,11 @@
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 import { getPublicAlert } from '@/lib/alerts';
+import { copy } from '@/lib/copy';
 import { formatDateTime } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
-export const alt = 'Alerta de animal desaparecido no Patudos';
+export const alt = copy.og.alertAlt;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 export const revalidate = 60;
@@ -96,7 +97,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
           <span style={{ fontWeight: 600 }}>{formatDateTime(alert.lastSeenAt)}</span>
         </div>
         <div style={{ display: 'flex', fontSize: 28, color: '#c2410c', fontWeight: 700 }}>
-          Patudos
+          {copy.brand}
         </div>
       </div>
     </div>,

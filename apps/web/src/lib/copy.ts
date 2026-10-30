@@ -4,7 +4,24 @@
  * with `interpolate()`.
  */
 export const copy = {
+  brand: 'Patudos',
+  home: {
+    intro:
+      'A rede social dos animais de estimação em Portugal. Quando um animal desaparece, a comunidade local já está por perto para ajudar.',
+    scope:
+      'Esta página web serve apenas para partilhar alertas de desaparecidos e páginas de coleiras com QR. Tudo o resto acontece na app.',
+  },
+  notFound: {
+    title: 'Página não encontrada',
+    body: 'A ligação pode estar errada ou já não ser válida: o alerta pode ter sido removido, ou o código QR da coleira pode ter sido substituído por um novo.',
+    home: 'Ir para o início',
+  },
+  og: {
+    alertAlt: 'Alerta de animal desaparecido no Patudos',
+    qrAlt: 'Coleira Patudos: encontraste este animal?',
+  },
   meta: {
+    siteDescription: 'A rede social dos animais de estimação, com Perdidos & Achados.',
     titleActive: '{{name}} desapareceu — Patudos',
     titleFound: '{{name}} foi encontrado — Patudos',
     descriptionActive:

@@ -162,7 +162,7 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/qr/:token` · `POST /public/qr/:token/found`
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
-Web: `/a/[slug]` (alerta), `/p/[slug]` (perfil público), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`.
+Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
 PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless.
 
 ## 7. Fases (fatias verticais: API + mobile + web + testes)
