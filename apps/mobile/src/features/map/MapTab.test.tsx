@@ -1,6 +1,6 @@
 import { type MapItem, type PrivateUser } from '@patudos/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { mapApi } from '@/api/map';
 import { i18n, initI18n } from '@/i18n';
@@ -8,7 +8,22 @@ import { notificationsApi } from '@/api/notifications';
 import { useSession } from '@/auth/session-store';
 import { palettes } from '@/theme';
 import { useMapPrefs } from './map-prefs';
-import { MapTab } from './MapTab';
+import { MapTab, PORTUGAL_REGION, ZONE_WAIT_MS } from './MapTab';
+
+const mockAnimateToRegion = jest.fn();
+jest.mock('react-native-maps', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock factories can't use imports */
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  // The default mock (jest.setup.js) has no ref API: this one records animateToRegion.
+  const MapView = React.forwardRef(function MapView(props: object, ref) {
+    React.useImperativeHandle(ref, () => ({ animateToRegion: mockAnimateToRegion }));
+    return React.createElement(View, props);
+  });
+  const Marker = (props: object) => React.createElement(View, props);
+  return { __esModule: true, default: MapView, Marker, PROVIDER_GOOGLE: 'google' };
+});
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -40,6 +55,8 @@ jest.mock('@/i18n/locale-storage', () => ({
 const api = mapApi as jest.Mocked<typeof mapApi>;
 const location = jest.requireMock('expo-location') as {
   requestForegroundPermissionsAsync: jest.Mock;
+  getForegroundPermissionsAsync: jest.Mock;
+  getLastKnownPositionAsync: jest.Mock;
 };
 
 const alert: MapItem = {
@@ -68,7 +85,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({ status: 'signedOut', user: null, tokens: null });
-  useMapPrefs.setState({ lastRegion: null });
+  useMapPrefs.setState({ lastRegion: null, hydrated: true });
 });
 
 afterEach(() => {
@@ -167,5 +184,85 @@ describe('MapTab', () => {
     // Types and species share one horizontal list.
     expect(screen.getByLabelText(i18n.t('map.filters'))).toBeTruthy();
     expect(screen.getByRole('button', { name: i18n.t('animals.species.CAT') })).toBeTruthy();
+  });
+  describe('when the alert zone is slow', () => {
+    const zone = {
+      location: { lat: 41.1579, lng: -8.6291 },
+      radiusM: 5000,
+      enabled: true,
+      updatedAt: '2026-10-01T00:00:00.000Z',
+    };
+    let resolveZone: (value: { zone: typeof zone }) => void;
+
+    beforeEach(() => {
+      useSession.setState({ status: 'signedIn', user: { id: 'me' } as PrivateUser });
+      (notificationsApi.getZone as jest.Mock).mockImplementation(
+        () => new Promise((resolve) => (resolveZone = resolve)),
+      );
+      api.items.mockResolvedValue({ items: [], truncated: false });
+    });
+
+    it('opens on a GPS fix that arrives before the zone (decision 65)', async () => {
+      location.getForegroundPermissionsAsync.mockResolvedValueOnce({
+        granted: true,
+        status: 'granted',
+        canAskAgain: true,
+      });
+      location.getLastKnownPositionAsync.mockResolvedValueOnce({
+        coords: { latitude: 41.16, longitude: -8.62 },
+      });
+      await render(<MapTab />, { wrapper });
+
+      const map = await screen.findByLabelText(i18n.t('map.mapLabel'));
+      expect(map.props.initialRegion).toMatchObject({ latitude: 41.16, longitude: -8.62 });
+      expect(mockAnimateToRegion).toHaveBeenCalledWith(
+        expect.objectContaining({ latitude: 41.16, longitude: -8.62 }),
+        400,
+      );
+
+      // The zone arriving later does not pull the map away from the user.
+      mockAnimateToRegion.mockClear();
+      await act(async () => {
+        resolveZone({ zone });
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(50);
+      });
+      expect(client.getQueryData(['zone'])).toEqual({ zone });
+      expect(mockAnimateToRegion).not.toHaveBeenCalled();
+    });
+
+    it('does not hold the map back for long: opens, then moves to the zone when it arrives', async () => {
+      await render(<MapTab />, { wrapper });
+      expect(screen.queryByLabelText(i18n.t('map.mapLabel'))).toBeNull();
+
+      await act(async () => {
+        jest.advanceTimersByTime(ZONE_WAIT_MS);
+      });
+      const map = screen.getByLabelText(i18n.t('map.mapLabel'));
+      expect(map.props.initialRegion).toEqual(PORTUGAL_REGION);
+
+      await act(async () => {
+        resolveZone({ zone });
+      });
+      await waitFor(() =>
+        expect(mockAnimateToRegion).toHaveBeenCalledWith(
+          expect.objectContaining({ latitude: 41.1579, longitude: -8.6291 }),
+          400,
+        ),
+      );
+    });
+
+    it('opens at once while the zone query is paused offline', async () => {
+      onlineManager.setOnline(false);
+      try {
+        await render(<MapTab />, { wrapper });
+        expect(screen.getByLabelText(i18n.t('map.mapLabel')).props.initialRegion).toEqual(
+          PORTUGAL_REGION,
+        );
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
   });
 });
