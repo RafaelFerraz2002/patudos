@@ -23,7 +23,7 @@ O que tem de existir antes de abrir a Play Console:
       `S3_PUBLIC_ENDPOINT` de produção também em `https://`.
 - [ ] **Build `production` (AAB)** do EAS (`apps/mobile/eas.json`, perfil `production`, `buildType: app-bundle`)
       com, no ambiente EAS `production`:
-  - `EXPO_PUBLIC_API_URL` (`https://…`);
+  - `EXPO_PUBLIC_API_URL` (`https://…`; o `app.config.ts` falha o build `production` com `http://` — decisão 231);
   - `EXPO_PUBLIC_WEB_URL` (`https://<WEB_HOST>`; sem ela as ligações legais da app escondem-se — a
     fatia C faz o `app.config.ts` falhar o build `production` sem ela, decisão 187);
   - `EXPO_PUBLIC_SENTRY_DSN` (opcional; ver §8, ponto 13);
@@ -322,8 +322,8 @@ Checklist:
 - [ ] No AAB/APK: `targetSdkVersion` 36 e as permissões (`aapt2 dump permissions` ou `bundletool dump manifest`):
       **sem** `ACCESS_BACKGROUND_LOCATION`; `READ_MEDIA_IMAGES`/`READ_MEDIA_VIDEO` só se a decisão 203 não as
       conseguir tirar — nesse caso, preencher a declaração "Photo and video permissions" da Play.
-      O dev build já não as traz (decisão 221), mas traz `CAMERA` e `RECORD_AUDIO`, que a app não usa: bloqueá-las
-      antes do AAB (proposta na decisão 221) e testar a escolha de fotos.
+      O dev build já não as traz (decisão 221); `CAMERA` e `RECORD_AUDIO` estão bloqueadas no `app.config.ts`
+      (decisão 230) — confirmar que também não aparecem no AAB.
 - [ ] Ficha (§2), classificação (§3), público-alvo e conteúdo da app (§4), Data safety (§5) e acesso à app (§4)
       preenchidos; política de privacidade publicada e sem rascunho.
 - [ ] Enviar o link de inscrição do teste aos testadores, com um guião: os fluxos de

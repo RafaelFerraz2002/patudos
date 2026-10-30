@@ -28,14 +28,24 @@ const qrAppLinks = webHost
 // privacy policy and terms there (src/lib/legal-links.ts; hidden when unset). Read at runtime by
 // Metro, but a store build without it would ship without a privacy policy link (decision 187).
 const webUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+const isProductionBuild = process.env.EAS_BUILD_PROFILE === 'production';
 if (!webUrl || !/^https?:\/\/[^/\s]/i.test(webUrl)) {
-  if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (isProductionBuild) {
     throw new Error(
       'EXPO_PUBLIC_WEB_URL must be set to the public web origin (e.g. https://patudos.pt) for a ' +
         'production build: the app links to the privacy policy and terms there.',
     );
   }
   console.warn('EXPO_PUBLIC_WEB_URL not set — the privacy policy and terms links are hidden');
+}
+// A store build talks to the API and opens the legal pages over HTTPS only: the Data safety form
+// and the privacy policy say everything is encrypted in transit (decision 231).
+if (isProductionBuild) {
+  for (const name of ['EXPO_PUBLIC_WEB_URL', 'EXPO_PUBLIC_API_URL'] as const) {
+    if (!/^https:\/\/[^/\s]/i.test(process.env[name]?.trim() ?? '')) {
+      throw new Error(`${name} must be an https:// URL for a production build.`);
+    }
+  }
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -73,6 +83,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-secure-store',
     ['expo-notifications', { icon: './assets/images/icon.png', color: '#C2410C' }],
     '@react-native-community/datetimepicker',
+    // Photos come only from the system picker: no camera, no microphone (decision 230). `false`
+    // puts CAMERA and RECORD_AUDIO in blockedPermissions, so no library can add them back.
+    ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
     [
       'expo-location',
       {
