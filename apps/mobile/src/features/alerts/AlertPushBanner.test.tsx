@@ -32,6 +32,7 @@ beforeEach(() => {
     dismissedBanners: [],
     pending: null,
     pendingAlertId: null,
+    bannerHeldFor: null,
   });
 });
 
@@ -91,6 +92,21 @@ describe('AlertPushBanner', () => {
     expect(screen.queryByTestId('alert-push-banner')).toBeNull();
 
     await act(async () => usePushPromptStore.setState({ pending: null }));
+    expect(await screen.findByTestId('alert-push-banner')).toBeTruthy();
+  });
+
+  it('held after a "no" on the post-publish sheet: hidden for this visit, back on the next', async () => {
+    getPermissions.mockResolvedValue(permission('denied'));
+    usePushPromptStore.setState({ bannerHeldFor: ALERT_ID });
+    const first = await render(<AlertPushBanner alertId={ALERT_ID} animalName="Bolinhas" />);
+    await waitFor(() => expect(getPermissions).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByTestId('alert-push-banner')).toBeNull();
+
+    // Leaving the alert ends the visit.
+    await first.unmount();
+    expect(usePushPromptStore.getState().bannerHeldFor).toBeNull();
+    await render(<AlertPushBanner alertId={ALERT_ID} animalName="Bolinhas" />);
     expect(await screen.findByTestId('alert-push-banner')).toBeTruthy();
   });
 });

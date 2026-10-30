@@ -26,6 +26,7 @@ beforeEach(() => {
     dismissedBanners: [],
     pending: null,
     pendingAlertId: null,
+    bannerHeldFor: null,
   });
   getPermissions.mockResolvedValue(UNDETERMINED);
 });
@@ -75,27 +76,37 @@ describe('PushPromptHost', () => {
     });
   });
 
-  it('"Agora não" after publishing an alert also closes that alert\'s banner (one ask per moment)', async () => {
+  it('"Agora não" after publishing an alert holds that alert\'s banner for this visit only', async () => {
     await render(<PushPromptHost />);
     await act(async () =>
       usePushPromptStore.getState().setPending('alertCreated', { alertId: 'alert-1' }),
     );
     await fireEvent.press(screen.getAllByText('Agora não')[0]!);
 
+    // Not dismissed for good: the persistent warning comes back on the next visit (PROD-01).
     expect(usePushPromptStore.getState()).toMatchObject({
       pending: null,
       pendingAlertId: null,
-      dismissedBanners: ['alert-1'],
+      bannerHeldFor: 'alert-1',
+      dismissedBanners: [],
     });
   });
 
-  it('refusing in the system prompt after publishing an alert closes its banner too', async () => {
-    requestPermissions.mockResolvedValue({ granted: false, status: 'denied', canAskAgain: true });
+  it('the banner stays held while the system prompt is open and after a refusal there', async () => {
+    let answer!: (value: object) => void;
+    requestPermissions.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     await render(<PushPromptHost />);
     await act(async () =>
       usePushPromptStore.getState().setPending('alertCreated', { alertId: 'alert-1' }),
     );
     await fireEvent.press(screen.getByTestId('push-prompt-allow'));
-    expect(usePushPromptStore.getState().dismissedBanners).toEqual(['alert-1']);
+    // System dialog up: no banner flashing under it.
+    expect(usePushPromptStore.getState().bannerHeldFor).toBe('alert-1');
+
+    await act(async () => answer({ granted: false, status: 'denied', canAskAgain: true }));
+    expect(usePushPromptStore.getState()).toMatchObject({
+      bannerHeldFor: 'alert-1',
+      dismissedBanners: [],
+    });
   });
 });

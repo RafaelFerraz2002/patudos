@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
@@ -14,7 +15,7 @@ interface Props {
 
 /**
  * Owner, ACTIVE alert, push off: "Ativa as notificações para saberes logo quando alguém vir o
- * Bolinhas" until it is turned on or the banner is closed (remembered per alert). The text is the
+ * Bolinhas" until it is turned on or the banner itself is closed (remembered per alert). The text is the
  * explanation, so the button goes straight to the system prompt — or to the settings app once
  * the system no longer asks.
  */
@@ -25,10 +26,20 @@ export function AlertPushBanner({ alertId, animalName }: Props) {
   const dismissed = usePushPromptStore((s) => s.dismissedBanners.includes(alertId));
   const dismiss = usePushPromptStore((s) => s.dismissBanner);
   // The "why notifications" sheet (e.g. right after publishing) is the ask of this moment: the
-  // banner waits until it is answered.
+  // banner waits until it is answered and, after a "no" there, for the rest of this visit.
   const sheetOpen = usePushPromptStore((s) => s.pending !== null);
+  const held = usePushPromptStore((s) => s.bannerHeldFor === alertId);
+  // Leaving the alert ends the visit: the warning is back next time while push is off.
+  useEffect(
+    () => () => {
+      if (usePushPromptStore.getState().bannerHeldFor === alertId) {
+        usePushPromptStore.getState().holdBanner(null);
+      }
+    },
+    [alertId],
+  );
 
-  if (sheetOpen || !shouldShowPushBanner(state, dismissed)) return null;
+  if (sheetOpen || held || !shouldShowPushBanner(state, dismissed)) return null;
   const blocked = state === 'blocked';
 
   return (
