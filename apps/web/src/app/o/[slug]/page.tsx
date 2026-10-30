@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AlertMap } from '@/components/AlertMap';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { copy } from '@/lib/copy';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { interpolate, t } from '@/lib/i18n';
 import {
   directionsUrl,
@@ -69,6 +69,9 @@ export default async function OrganizationPage({ params }: Props) {
           <p className="org-kind">
             <VerifiedBadge />
             <span>{t(`org.kind.${org.kind}`)}</span>
+          </p>
+          <p className="org-verified-since">
+            {interpolate(copy.orgPage.verifiedSince, { date: formatDate(org.verifiedAt) })}
           </p>
         </div>
       </header>

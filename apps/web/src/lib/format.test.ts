@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatEuros } from './format';
+import { formatDate, formatDateTime, formatEuros } from './format';
 
 /** Intl uses non-breaking spaces as group separators; compare with plain spaces. */
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
+
+describe('formatDate', () => {
+  it('is the Lisbon calendar day', () => {
+    expect(formatDate('2026-08-31T23:30:00.000Z')).toBe('1 de setembro de 2026');
+  });
+});
 
 describe('formatDateTime', () => {
   it('formats in Lisbon summer time (UTC+1)', () => {

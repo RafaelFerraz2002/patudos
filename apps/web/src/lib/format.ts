@@ -7,6 +7,13 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
   timeZone: TIME_ZONE,
 });
 
+const date = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long', timeZone: TIME_ZONE });
+
+/** "1 de julho de 2026" — the Lisbon calendar day. */
+export function formatDate(iso: string): string {
+  return date.format(new Date(iso));
+}
+
 /** "1 de julho de 2026 às 13:00" — always in Lisbon time, whatever the server's zone. */
 export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso));

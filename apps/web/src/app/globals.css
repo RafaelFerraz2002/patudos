@@ -321,6 +321,12 @@ fieldset:focus-visible {
   font-weight: 800;
 }
 
+.org-verified-since {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 .org-kind {
   display: flex;
   flex-wrap: wrap;

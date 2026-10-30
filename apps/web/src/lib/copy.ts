@@ -105,6 +105,7 @@ export const copy = {
     appTitle: 'Tens a app Patudos?',
     openInApp: 'Abrir na app',
     ogAlt: 'Organização verificada no Patudos',
+    verifiedSince: 'Verificada pela equipa Patudos a {{date}}',
   },
   share: {
     whatsapp: 'Partilhar no WhatsApp',

@@ -65,6 +65,7 @@ test.describe('organization page', () => {
     await expect(page).toHaveTitle(`${VERIFIED_NAME} — Patudos`);
     await expect(page.getByRole('heading', { level: 1, name: VERIFIED_NAME })).toBeVisible();
     await expect(page.locator('.org-kind').getByText('Verificado')).toBeVisible();
+    await expect(page.getByText(/Verificada pela equipa Patudos a \d+ de /)).toBeVisible();
     await expect(page.locator('.org-kind').getByText('Associação')).toBeVisible();
 
     await expect(page.getByRole('link', { name: 'Ligar' })).toHaveAttribute(
