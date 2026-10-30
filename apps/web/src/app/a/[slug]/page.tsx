@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { AlertMap } from '@/components/AlertMap';
+import { FoundGuidance } from '@/components/FoundGuidance';
 import { HaveItForm } from '@/components/HaveItForm';
 import { PhotoStrip } from '@/components/PhotoStrip';
 import { ShareButtons } from '@/components/ShareButtons';
@@ -7,8 +9,10 @@ import { SightingForm } from '@/components/SightingForm';
 import { StatusBadge } from '@/components/StatusBadge';
 import { alertDescription, alertTitle, animalAttributes, getPublicAlert } from '@/lib/alerts';
 import { copy } from '@/lib/copy';
+import { visitorIp } from '@/lib/api';
 import { formatDateTime, formatEuros } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { getNearbyPlaces } from '@/lib/places';
 
 // Always fresh: status and sightings change, and a stale "DESAPARECIDO" helps nobody.
 export const dynamic = 'force-dynamic';
@@ -36,6 +40,8 @@ export default async function AlertPage({ params }: Props) {
   // no map, only the photos and the happy ending (decision 50).
   const lastSeen = active ? alert.lastSeenLocation : null;
   const lastSeenWhen = formatDateTime(alert.lastSeenAt);
+  // The nearest vets around the alert's public (already fuzzed) point; null never breaks the page.
+  const places = lastSeen ? await getNearbyPlaces(lastSeen, visitorIp(await headers())) : null;
 
   return (
     <main className="alert">
@@ -122,6 +128,13 @@ export default async function AlertPage({ params }: Props) {
           </h2>
         )}
       </section>
+
+      {lastSeen ? (
+        <section aria-labelledby="guidance-title">
+          <h2 id="guidance-title">{copy.alert.guidanceTitle}</h2>
+          <FoundGuidance initial={places} point={lastSeen} showLocateButton />
+        </section>
+      ) : null}
 
       {active ? (
         <section aria-labelledby="share-title">

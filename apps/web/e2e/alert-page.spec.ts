@@ -7,6 +7,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const API_URL = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:3000';
 const PORTO = { lat: 41.1579, lng: -8.6291 };
 const THANKS = 'Obrigado! Enviámos o teu aviso ao dono.';
+const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip (SIAC)';
+const SEEDED_ORG = { name: 'Associação Patas de Exemplo', href: '/o/associacao-patas-de-exemplo' };
+// Joana's Nina (Lisboa) is the seed's FOUND alert.
+const FOUND_OWNER = { email: 'joana.pereira@patudos.dev', password: 'patudos123' };
 
 interface PublicAlert {
   publicSlug: string;
@@ -28,6 +32,46 @@ async function seededAlert(): Promise<PublicAlert> {
   const alert = page.items.find((a) => a.status === 'ACTIVE');
   if (!alert) throw new Error('No active alert near Porto: run `pnpm seed` first');
   return alert;
+}
+
+/** The seed's FOUND alert, read through its owner's "my alerts". */
+async function seededFoundAlertSlug(): Promise<string> {
+  const login = await fetch(`${API_URL}/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(FOUND_OWNER),
+  });
+  if (!login.ok) throw new Error(`login → ${login.status}`);
+  const { tokens } = (await login.json()) as { tokens: { accessToken: string } };
+  const res = await fetch(`${API_URL}/v1/me/alerts`, {
+    headers: { accept: 'application/json', authorization: `Bearer ${tokens.accessToken}` },
+  });
+  const { items } = (await res.json()) as { items: { status: string; publicSlug: string }[] };
+  const found = items.find((a) => a.status === 'FOUND');
+  if (!found) throw new Error('No FOUND alert for Joana: run `pnpm seed` first');
+  return found.publicSlug;
+}
+
+/** The "Se o encontraste…" section with the nearest vets and verified organizations. */
+function guidance(page: Page): Locator {
+  return page.getByRole('region', { name: 'Se o encontraste…' });
+}
+
+/** The seeded verified association is the nearest place to the Porto alert, with its badge. */
+async function expectSeededPlaces(section: Locator) {
+  await expect(section.getByRole('listitem').first()).toBeVisible();
+  const org = section.getByRole('link', { name: SEEDED_ORG.name, exact: true });
+  await expect(org).toHaveAttribute('href', SEEDED_ORG.href);
+  await expect(
+    section
+      .getByRole('listitem')
+      // `has` is matched inside each item, so the inner locator starts from the page.
+      .filter({ has: section.page().getByRole('link', { name: SEEDED_ORG.name, exact: true }) })
+      .getByText('Verificado'),
+  ).toBeVisible();
+  await expect(
+    section.getByRole('link', { name: /© contribuidores do OpenStreetMap/ }),
+  ).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
 }
 
 const publicAlert = (slug: string) =>
@@ -177,6 +221,45 @@ test.describe('public alert page', () => {
     expect(await submitSighting(page, form)).toBe(204);
     await expect(form.getByText(THANKS)).toBeVisible();
     expect((await publicAlert(alert.publicSlug)).sightingsCount).toBe(before);
+  });
+
+  test('"Se o encontraste…" lists the nearest vets and verified organizations', async ({
+    page,
+  }) => {
+    await gotoAlert(page, alert.publicSlug);
+    const section = guidance(page);
+    await expect(section.getByRole('heading', { name: GUIDANCE_TITLE })).toBeVisible();
+    await expect(section.getByText(/microchip obrigatório em Portugal/)).toBeVisible();
+    // Rendered on the server around the alert's public point: no request from the browser.
+    await expectSeededPlaces(section);
+    await expect(section.getByRole('link', { name: /^Direções para / }).first()).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+  });
+
+  test('"Usar a minha localização" redoes the list around the visitor', async ({ page }) => {
+    await gotoAlert(page, alert.publicSlug);
+    await waitForHydration(page);
+    const section = guidance(page);
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/api/places/nearby') && r.request().method() === 'POST',
+    );
+    await section.getByRole('button', { name: 'Usar a minha localização' }).click();
+    const res = await response;
+    expect(res.status()).toBe(200);
+    // The coordinates travel in the body only, already cut to ~110 m.
+    expect(res.request().postDataJSON()).toEqual({ lat: 41.158, lng: -8.629 });
+    await expectSeededPlaces(section);
+  });
+
+  test('a FOUND alert has no guidance section', async ({ page }) => {
+    const slug = await seededFoundAlertSlug();
+    const res = await page.goto(`/a/${slug}`, { waitUntil: 'domcontentloaded' });
+    expect(res?.status()).toBe(200);
+    await expect(page.locator('.banner')).toBeVisible();
+    await expect(page.getByText('Se o encontraste…')).toHaveCount(0);
+    await expect(page.getByText(GUIDANCE_TITLE)).toHaveCount(0);
   });
 
   test('an unknown slug answers 404', async ({ page }) => {
