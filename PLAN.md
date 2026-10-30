@@ -35,7 +35,9 @@ patudos/
      `public`, e apaga o original. Só variantes processadas são alguma vez públicas.
 - **Auth**: argon2id; access JWT 15 min; refresh token opaco (32 bytes, guardado com hash) rotativo com
   `familyId` → reutilização de um refresh já usado revoga a família toda. Mobile guarda em `expo-secure-store`.
-  Google/Apple: tabela `AuthIdentity(provider, subject)` já criada, endpoints não implementados.
+  Google (Fase 5, decisões 233–254): `POST /auth/google` verifica o ID token do Google (`google-auth-library`,
+  audiência `GOOGLE_OAUTH_CLIENT_IDS`; sem a variável fica desligado) e liga por `AuthIdentity(GOOGLE, sub)`;
+  contas só-Google sem `passwordHash`. Apple: só o valor do enum, sem endpoint.
 - **Rate limiting**: `@nestjs/throttler` (memória, chega para 1 instância) com perfis por rota
   (`common/throttle.ts`, limites em `THROTTLE_*_LIMIT`). Cada balde é **por utilizador (autenticado) ou por IP
   (anónimo)** — `AppThrottlerGuard`, registado depois do `JwtAuthGuard`. Perfis: auth (login, registo, recuperação: 10/min/IP), refresh/logout (`RefreshThrottle`, 60/min/IP), apagar conta (`AccountDeleteThrottle`, 5/h/utilizador), posts (20/min),
@@ -68,6 +70,7 @@ patudos/
 | Telefone/email            | `User`                                                                                                       | só no chat e só se o próprio ativar a partilha nessa conversa                                                                                                                                                       |
 | Boletim de saúde          | por animal, datas de calendário                                                                              | nunca (só o dono, export incluído; apagado com o animal e a conta)                                                                                                                                                  |
 | Aceitação dos termos      | `User.termsAcceptedAt` + `User.termsVersion` (no registo)                                                    | nunca (só export)                                                                                                                                                                                                   |
+| Conta Google              | `AuthIdentity(GOOGLE, sub)`; sem tokens do Google (decisão 245)                                              | nunca (só export)                                                                                                                                                                                                   |
 | Estatísticas de admin     | não guardadas: contagens calculadas a pedido do estado atual da BD                                           | só admins; nunca linhas por utilizador nem ids                                                                                                                                                                      |
 
 Serialização por DTO de saída explícito (nunca devolver entidades Prisma diretamente) + teste e2e que
@@ -76,7 +79,8 @@ procura `microchip`, `email`, `phone` nas respostas públicas.
 O inventário completo dos dados pessoais (tabelas, finalidades, fundamentos, conservação, subcontratantes) está em
 `docs/superpowers/plans/2026-10-30-launch-pack.md` §2 — fonte da política de privacidade e do Data safety.
 
-**Apagar conta**: `DELETE /v1/me` (com password) → transação que apaga utilizador e tudo em cascata
+**Apagar conta**: `DELETE /v1/me` (com password **ou** confirmação Google — `googleIdToken` da conta Google ligada,
+decisão 243) → transação que apaga utilizador e tudo em cascata
 (animais, posts, alertas, mensagens, dispositivos, tokens) + remove objetos S3 do utilizador. Mensagens
 que enviou em conversas de outros são apagadas (a conversa fica com “utilizador eliminado”).
 Avistamentos (incluindo “Tenho este animal”) e “encontrei” da coleira QR que deixou nos registos de outros ficam,
@@ -88,9 +92,9 @@ exato o ponto público (aproximado) e a leitura do QR fica sem localização (de
 
 **Contas**
 
-- `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), accountType(PERSONAL|ORGANIZATION — `ORGANIZATION` enquanto existir a linha `Organization`, decisão 67), healthReminders (bool, por omissão `true`, decisão 148), termsAcceptedAt?, termsVersion? (aceitação dos termos no registo; `null` = conta anterior, decisão 186), createdAt
+- `User` id(uuid), email (citext, unique), passwordHash? (`null` = conta só-Google, decisão 242), displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), accountType(PERSONAL|ORGANIZATION — `ORGANIZATION` enquanto existir a linha `Organization`, decisão 67), healthReminders (bool, por omissão `true`, decisão 148), termsAcceptedAt?, termsVersion? (aceitação dos termos no registo; `null` = conta anterior, decisão 186), createdAt
 - `Organization` id, userId (unique, cascade), kind(SHELTER|ASSOCIATION|VET|MUNICIPAL_KENNEL), name, publicSlug (unique, fixo), description?, addressText, location geography (exato e público, GiST `Organization_location_gist`), phone, website? (http(s)), contactEmail?, openingHours?, logoPhotoId? (SetNull), nif? (privado: a própria, admins, export), verificationStatus(PENDING|VERIFIED|REJECTED), rejectionReason?, submittedAt, verifiedAt?, verifiedById? (SetNull), createdAt, updatedAt — pública só `VERIFIED` com o utilizador `ACTIVE` (`organizations/org-visibility.ts`)
-- `AuthIdentity` userId, provider(GOOGLE|APPLE), subject — preparado, não usado
+- `AuthIdentity` userId, provider(GOOGLE|APPLE), subject, createdAt — Google sign-in (decisões 233–254); `@@unique([provider, subject])` e `([userId, provider])`; `subject` só no export
 - `RefreshToken` id, userId, familyId, tokenHash, expiresAt, revokedAt?, replacedById?
 - `PasswordResetCode` userId, codeHash, expiresAt, attempts, usedAt?
 - `Device` userId, expoPushToken(unique), platform, lastSeenAt
@@ -170,8 +174,8 @@ marcos — 7 dias antes e no dia — lembrados no próprio dia ou no seguinte (r
 
 ## 6. Endpoints (prefixo `/v1`, cursor = `?cursor=&limit=`)
 
-- **Auth**: `POST /auth/register` (exige `termsVersion` ∈ `LEGAL_VERSIONS`, decisão 186) · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset`
-- **Me**: `GET|PATCH|DELETE /me` · `GET /me/export` · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `GET /me/notifications/unread-count` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts?status=` · `GET /me/found-reports?status=` · `GET /me/blocks` · `PATCH /me` aceita `healthReminders`
+- **Auth**: `POST /auth/register` (exige `termsVersion` ∈ `LEGAL_VERSIONS`, decisão 186) · `/auth/login` · `/auth/refresh` · `/auth/logout` · `/auth/password/forgot` · `/auth/password/reset` · _(Fase 5)_ `POST /auth/google { idToken, termsVersion?, locale? }` (resposta do login; 404 `GOOGLE_SIGN_IN_DISABLED` sem `GOOGLE_OAUTH_CLIENT_IDS`) · `GET /auth/providers` → `{ google }` (`Cache-Control: public, max-age=300`)
+- **Me**: `GET|PATCH|DELETE /me` (`GET /me` com `authMethods`; `DELETE /me` com `{ password }` **ou** `{ googleIdToken }`, decisão 243) · `GET /me/export` (`linkedAccounts` com o `sub`) · `GET|PUT /me/alert-zone` · `POST /me/devices` · `DELETE /me/devices/:token` · `GET /me/notifications` · `GET /me/notifications/unread-count` · `POST /me/notifications/read` · `GET /me/animals` · `GET /me/alerts?status=` · `GET /me/found-reports?status=` · `GET /me/blocks` · `PATCH /me` aceita `healthReminders`
 - **Media**: `POST /uploads` · `POST /uploads/:id/complete`
 - **Animais**: `GET /breeds?species=` · `POST /animals` · `GET|PATCH|DELETE /animals/:id` · `PUT /animals/:id/photos` · `GET /animals/:id/posts` · `POST|DELETE /animals/:id/follow` · `GET /animals/:id/followers` · _(Fase 4)_ `GET /animals/:id/qr` · `GET /animals/:id/qr.png|qr.pdf` · `POST /animals/:id/qr/regenerate` · `GET /animals/:id/qr/scans`
 - **Social**: `POST /posts` · `GET|DELETE /posts/:id` · `GET /feed/following` · `GET /feed/nearby?lat&lng&radiusKm` · `POST|DELETE /posts/:id/like` · `GET|POST /posts/:id/comments` · `DELETE /comments/:id`
@@ -267,9 +271,15 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Fatia C — Mobile: `EXPO_PUBLIC_WEB_URL` + `lib/legal-links.ts` + `LegalLinks` (registo: `auth.register.termsNote` em vez de "ficam na UE"; Perfil: linhas `profile-privacy`/`profile-terms` com sessão, ligações sem sessão; tudo escondido sem a variável; build `production` falha sem ela), `app/admin/stats.tsx` (entrada "Estatísticas" antes de "Moderação", 7/30/90 dias, quatro cartões, `stats-format.ts`), `sentry-scrub.ts` no `beforeBreadcrumb`; Jest (`legal-links`, `RegisterScreen`, `ProfileLegal`, `AdminStats`, `stats-format`, `sentry-scrub`) e Maestro `admin-stats.yaml`; permissões do dev build verificadas (decisão 221) (30-10-2026)
 - [x] Fatia D — `docs/lancamento.md` (ficha pt-PT/en com contagens, classificação, público-alvo, Data safety pergunta a pergunta com evidência, capturas, teste fechado com a regra atual citada, TODOs do responsável), ponteiros em `docs/operacoes.md` (topo e §8 Sentry/G11) (30-10-2026)
 
+### Fase 5 — Entrar com o Google (especificação: `docs/superpowers/plans/2026-10-30-google-sign-in.md`)
+
+- [x] Fatia A — API + shared: `google-auth-library`, verificador injetável `GOOGLE_ID_TOKEN_VERIFIER` (`auth/google/`; `null` sem `GOOGLE_OAUTH_CLIENT_IDS`, validado no `env.ts`), decisão pura `decideGoogleSignIn`, `POST /auth/google` (entrar, ligar por email só com `isGoogleEmailAuthoritative`, criar com os termos, suspensas nunca ganham identidade, uma nova resolução num `P2002`), `GET /auth/providers`, `User.passwordHash` anulável + `@@unique([userId, provider])` (migração), login com hash nulo igual a email desconhecido, `PrivateUser.authMethods`, `DELETE /me` com `{ password }` ou `{ googleIdToken }`, export com o `sub`; shared (códigos, schemas, `google.ts`, i18n `auth.google.*`/`auth.errors.*`/`auth.deleteAccount.*`); unitários (verificador real com chaves geradas no teste e sem rede, fábrica, decisão, serviço, `env.ts`) e e2e `auth-google` (17 casos com `FakeGoogleVerifier`), `auth`, `me`, `privacy`, contrato, limites; política (`privacy.ts`), inventário, Data safety e `docs/operacoes.md` (30-10-2026)
+- [ ] Fatia B — Mobile: `@react-native-google-signin/google-signin`, `features/auth/google.ts`, `GoogleSignInButton`, login/registo com o cartão dos termos, apagar conta só-Google, `signOut`/`revokeAccess`, recompilar o dev build, Maestro
+- [ ] Fatia C — restante documentação (`docs/testar-no-telemovel.md`, `MORNING.md`, `CLAUDE.md` mobile, risco do SDK legado em §9)
+
 ### Fora do MVP (espaço reservado)
 
-Correspondência por imagem v2 (`PhotoEmbedding` + pgvector + nova `MatchStrategy`), Google/Apple Sign-In
+Correspondência por imagem v2 (`PhotoEmbedding` + pgvector + nova `MatchStrategy`), Apple Sign-In
 (`AuthIdentity`; a criação de conta por aí tem de receber `termsVersion` e gravar `termsAcceptedAt`, com um e2e —
 decisão 186), adoções/associações, stories, vídeo, marketplace, integração SIAC, fila de jobs (pg-boss),
 WebSockets para chat, cache/CDN de imagens.
@@ -523,6 +533,34 @@ WebSockets para chat, cache/CDN de imagens.
 230.  **Sem `CAMERA` nem `RECORD_AUDIO` no manifesto** (revisão, CODE-7; aplica a proposta da decisão 221) — `['expo-image-picker', { cameraPermission: false, microphonePermission: false }]` nos `plugins` põe as duas em `blockedPermissions` (`tools:node="remove"`): as fotos vêm só do seletor do sistema e a app nunca usa a câmara (nenhum `launchCameraAsync`). Verificado com `expo prebuild` + `assembleDebug` + `aapt2 dump permissions` e a escolha de fotos no emulador.
 231.  **Build `production` só com `https://`** (revisão, CODE-9) — o `app.config.ts` exige `https://` em `EXPO_PUBLIC_WEB_URL` e `EXPO_PUBLIC_API_URL` quando `EAS_BUILD_PROFILE=production` (a política e o Data safety dizem que tudo vai cifrado); nos outros perfis continua a aceitar `http://` (emulador, rede local). Completa a decisão 220.
 232.  **Pequenos acertos das estatísticas e dos termos** (revisão, LOGIC-6/LOGIC-11/LOGIC-9) — "Zonas de alerta ativas" usa o mesmo predicado do envio de push (`User.status <> 'SUSPENDED'`), para uma zona religada de uma conta suspensa não contar; só `from` = amanhã dá um dia (como `to` = amanhã) em vez de `order`; um parâmetro repetido (`?from=a&from=b`) dá o código `format` em vez da mensagem do `class-validator`. O comentário de `User.termsAcceptedAt` deixa de dizer que `null` é só "antes da decisão 186" (o seed também cria contas sem termos) e o Google Sign-In fica obrigado a gravar a versão.
+233.  **Verificador do Google como fornecedor anulável** (Google, R1) — token `GOOGLE_ID_TOKEN_VERIFIER` (`auth/google/google-id-token.verifier.ts`) com o tipo `GoogleIdTokenVerifier | null`; a fábrica lê `GOOGLE_OAUTH_CLIENT_IDS`: lista vazia → `null` e o `OAuth2Client` nunca é construído; senão `GoogleAuthLibraryVerifier`. `GoogleClaims` = `sub`, email normalizado, `emailVerified`, `hostedDomain`, `name` (sem `picture`).
+234.  **Desligado = 404 `GOOGLE_SIGN_IN_DISABLED`; capacidade em `GET /auth/providers`** (R2) — 404 e não 503 (configuração, não falha passageira; a app trata 5xx como transitório e o filtro manda 5xx ao Sentry). `GET /auth/providers` → `{ google }`, `Cache-Control: public, max-age=300`, `RefreshThrottle`; a app só mostra o botão com a variável **e** `google === true`.
+235.  **Audiência = ID(s) de cliente Web** (R3) — o token pedido com `webClientId` tem `aud` = cliente Web; os clientes Android só existem no mesmo projeto. `GOOGLE_OAUTH_CLIENT_IDS` aceita vários; o `env.ts` valida cada um com `/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/` (um segredo colado por engano para o arranque).
+236.  **Erros do token sem eco** (R4) — qualquer exceção do `verifyIdToken` → `INVALID_GOOGLE_TOKEN` 401 com a mesma mensagem (algumas mensagens da biblioteca trazem o próprio token); nos logs só `err.name` em `debug`. Sem `sub`/`email` → o mesmo 401. Verificação local com os certificados públicos do Google.
+237.  **Ligar a conta existente só quando o Google é autoritativo para o email** (R5) — `isGoogleEmailAuthoritative` (shared): `emailVerified && (gmail.com/googlemail.com || hd)`. Caso contrário 409 `GOOGLE_LINK_REQUIRES_PASSWORD`; quem tem conta com um email de outro domínio continua a entrar com a palavra-passe.
+238.  **Conta nova exige email verificado; o email da conta não segue o Google** (R6) — `emailVerified` falso → 403 `GOOGLE_EMAIL_UNVERIFIED`; depois de criada, a chave é `AuthIdentity.subject` e `User.email` não muda.
+239.  **Uma identidade Google por utilizador, sem substituição automática** (R7) — `@@unique([userId, provider])`; a conta do email já ligada a outro `sub` → 409 `GOOGLE_ACCOUNT_CONFLICT` (verificado antes de R5).
+240.  **Ordem das verificações; corridas** (R8) — desligado → token → identidade → email (R7, R5, ligar) → conta nova (R6, `TERMS_REQUIRED` 422, criar). `SUSPENDED` → 403 antes de emitir tokens e antes de escrever a ligação. `termsVersion` numa conta existente é ignorado; fora de `LEGAL_VERSIONS` → 422 `VALIDATION_ERROR`. Sucesso sempre 200. Um `P2002` faz uma nova resolução desde a identidade.
+241.  **Nome a partir do Google** (R9) — `displayNameFromGoogle` (shared): nome com espaços colapsados, 60 pontos de código sem partir emojis; < 2 → parte local do email antes de `+`; < 2 → "Patudo".
+242.  **`passwordHash` anulável; o login com palavra-passe falha igual** (R10) — sem hash → `INVALID_CREDENTIALS` com o corpo de um email desconhecido (sem calcular hash, como um email desconhecido). A recuperação por código define uma palavra-passe numa conta só-Google.
+243.  **`DELETE /me` com `{ password }` ou `{ googleIdToken }`** (R11) — exatamente um (nenhum ou os dois → 422 `VALIDATION_ERROR`); `password` sem hash → `WRONG_PASSWORD`; Google desligado → 404; token inválido → 401 `INVALID_GOOGLE_TOKEN`; `sub` diferente da identidade ligada → 401 `GOOGLE_ACCOUNT_MISMATCH`. Mantém o `AccountDeleteThrottle`.
+244.  **`PrivateUser.authMethods`** (R12) — `('PASSWORD' | 'GOOGLE')[]` no `GET /me` e nas respostas de auth; na app o perfil guardado sem o campo lê-se com `['PASSWORD']`.
+245.  **Export com o `sub`, sem tokens** (R13) — `linkedAccounts: [{ provider, subject, createdAt }]`; não guardamos tokens do Google; o `sub` não aparece em nenhuma outra resposta.
+246.  **App: módulo gratuito "Original", carregado só quando é preciso** (R14) — tudo por `features/auth/google.ts`, import dinâmico só com `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; sem `offlineAccess` nem âmbitos extra.
+247.  **Plugin condicional; o Android não precisa dele** (R15) — `['@react-native-google-signin/google-signin', { iosUrlScheme }]` só com `GOOGLE_IOS_URL_SCHEME`.
+248.  **Botão próprio conforme as regras de marca** (R16) — `GoogleSignInButton` com o "G" oficial, cores do Google por tema, 48 de altura.
+249.  **Conta nova sem sair do ecrã; o token nunca vai para a navegação** (R17) — `TERMS_REQUIRED` abre um cartão no login; no registo o Google envia logo `termsVersion`.
+250.  **Terminar sessão e apagar a conta também no Google** (R18) — `signOutOfGoogle()` em melhor esforço; `revokeGoogleAccess()` depois de apagar.
+251.  **Mapeamento de erros na app** (R19) — códigos novos em `auth.errors.*`; `TERMS_REQUIRED` não é erro; `GOOGLE_SIGN_IN_DISABLED` esconde o botão; erros nativos → `auth.google.playServices`/`failed`.
+252.  **Privacidade: nenhum tipo de dado novo, um método de conta novo** (R20) — guardamos `AuthIdentity` (`provider`, `subject`, `createdAt`); o Google é responsável independente pela autenticação; Data safety ganha o método "OAuth".
+253.  **Sem aviso de ligação nem "desligar" neste item** (R21) — propostas para o responsável.
+254.  **Testes sem Google** (R22) — `test/fake-google.ts` (`fake.<base64url(JSON)>`), `createTestApp(override)` com `withFakeGoogle`; a verificação real é testada em unitários com a `google-auth-library` e chaves geradas no teste.
+255.  **Só os emissores do Google** (Google, fatia A) — o `OAuth2Client` aceita por omissão também o seu `universeDomain` (`googleapis.com`) como `iss`; o verificador passa `issuers: ['accounts.google.com', 'https://accounts.google.com']` (unitário com `iss: 'googleapis.com'` → 401).
+256.  **"Exatamente um" do `DELETE /me` no serviço** (fatia A) — o `DeleteMeDto` só valida os tipos (`password` ≥ 1, `googleIdToken` 20–4096, ambos opcionais); `AuthService.confirmIdentity` responde 422 `VALIDATION_ERROR` com `details: [{ field: 'password', constraints: ['exactlyOne'] }]` quando vêm os dois ou nenhum. O `MeController` injeta o `AuthService` (exportado pelo `AuthModule` global) e fica fino.
+257.  **Ligar e criar sem transação interativa** (fatia A) — ligar é um `user.update` com a `AuthIdentity` aninhada (devolve já a linha privada com `authMethods`) e criar um `user.create` com a identidade aninhada: cada um é uma escrita atómica, e os índices únicos (`provider+subject`, `userId+provider`, `email`) apanham as corridas (R8). O estado `SUSPENDED` vem da linha lida imediatamente antes (uma suspensão no mesmo milissegundo é aceite).
+258.  **`/auth/google` tem o limite do `AuthThrottle`, num balde próprio** (fatia A) — o `@nestjs/throttler` conta por rota, por isso o "balde do `AuthThrottle`" da especificação é o mesmo limite (10/min/IP), não um contador partilhado com o login; o e2e de limites verifica o 429 ao fim de `THROTTLE_AUTH_LIMIT` pedidos.
+259.  **`docker-compose.prod.yml` sem mudanças** (fatia A) — a API de produção lê tudo do `.env.prod` (`env_file`); `GOOGLE_OAUTH_CLIENT_IDS` entra em `.env.prod.example` (vazio, comentado) e só o compose de desenvolvimento o passa explicitamente (`${GOOGLE_OAUTH_CLIENT_IDS:-}`).
+260.  **`authMethods` já na app durante a fatia A** (fatia A) — acrescentar o campo obrigatório a `privateUserSchema` partia o `typecheck` e os perfis guardados da app; o `storedUserSchema` (`src/auth/user-storage.ts`) ganha já o `['PASSWORD']` por omissão (R12) e os testes da app o campo nas fixtures. O resto da app fica para a fatia B.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 

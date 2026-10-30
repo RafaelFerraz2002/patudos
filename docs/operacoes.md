@@ -74,6 +74,14 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
   extensões `postgis` e `vector`; basta apontar `DATABASE_URL` e tirar `local-db` de `COMPOSE_PROFILES`).
 - Armazenamento: perfil `local-s3` (MinIO atrás do Caddy em `S3_HOST`) ou um fornecedor S3 externo.
 - A API aplica as migrações ao arrancar (`prisma migrate deploy`).
+- **Entrar com o Google** (opcional; decisões 233–254): `GOOGLE_OAUTH_CLIENT_IDS` no `.env.prod` com o ID do
+  cliente OAuth **Web** (vírgulas para vários; o mesmo valor de `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no build da app).
+  Vazio = desligado (`POST /v1/auth/google` → 404 `GOOGLE_SIGN_IN_DISABLED`, `GET /v1/auth/providers` →
+  `{"google":false}` e a app esconde o botão). Os IDs de cliente não são segredos (vão dentro da app), mas o
+  arranque falha com um valor que não tenha a forma `<dígitos>-<id>.apps.googleusercontent.com` (p. ex. o segredo
+  do cliente colado por engano — esse nunca é usado). Mudar a variável exige reiniciar a API. Com o Google ligado,
+  a API precisa de **saída HTTPS para `www.googleapis.com`** (os certificados públicos com que verifica os ID
+  tokens, guardados em cache pela biblioteca); nenhum dado pessoal é enviado ao Google.
 
 ### Preparar o servidor (uma vez)
 

@@ -70,7 +70,7 @@ export const privacyPolicy: LegalDocument = {
         p(
           [
             { strong: 'Na app Patudos:' },
-            ' Perfil → Apagar conta. Confirmas com a tua palavra-passe e a conta é apagada de imediato e de forma definitiva. Se quiseres guardar uma cópia, usa antes Perfil → Exportar os meus dados.',
+            ' Perfil → Apagar conta. Confirmas com a tua palavra-passe ou, se entraste com o Google, com a tua conta Google, e a conta é apagada de imediato e de forma definitiva. Se quiseres guardar uma cópia, usa antes Perfil → Exportar os meus dados.',
           ],
           'callout',
         ),
@@ -85,7 +85,7 @@ export const privacyPolicy: LegalDocument = {
         ),
         p('O que é apagado:'),
         list([
-          'a conta: email, nome, palavra-passe, telefone, idioma e preferências;',
+          'a conta: email, nome, palavra-passe, telefone, idioma e preferências, e a ligação à tua conta Google, se entraste com o Google;',
           'os teus animais, com as fichas, o microchip, o boletim de saúde, o código QR da coleira e as leituras da coleira feitas por outras pessoas;',
           'as tuas fotografias (também os ficheiros guardados), publicações, comentários, gostos, quem segues, bloqueios e as denúncias que fizeste;',
           'os teus alertas de desaparecimento, com os avistamentos que outras pessoas lá deixaram, e os teus registos de animais encontrados;',
@@ -93,6 +93,9 @@ export const privacyPolicy: LegalDocument = {
           'a página e o pedido da tua organização, se tiveres um;',
           'as mensagens que enviaste, em todas as conversas, e as notificações de mensagem com o teu nome que outras pessoas receberam. As conversas que começaram num alerta, num registo de animal encontrado ou numa coleira teus são apagadas por inteiro, também para a outra pessoa.',
         ]),
+        p(
+          'Apagar a conta Patudos não apaga a tua conta Google; podes retirar o acesso do Patudos em myaccount.google.com → Segurança.',
+        ),
         p('O que fica, sem te identificar:'),
         list([
           'Os avistamentos e os "Tenho este animal" que deixaste nos alertas de outras pessoas, e o que registaste na página da coleira de um animal de outra pessoa, ficam para o dono desse animal saber que alguém o viu ou o teve — mas anonimizados: sem ligação à tua conta, sem nota, mensagem, telefone nem hash do endereço IP, e com o local trocado pelo ponto aproximado (na coleira, sem local nenhum).',
@@ -137,7 +140,13 @@ export const privacyPolicy: LegalDocument = {
           ],
           [
             'Palavra-passe',
-            'Autenticação. Guardamos só um hash (argon2id), nunca a palavra-passe.',
+            'Autenticação. Guardamos só um hash (argon2id), nunca a palavra-passe. Se entraste só com o Google, não há palavra-passe.',
+            CONTRACT,
+            WHILE_ACCOUNT,
+          ],
+          [
+            "Conta Google ligada (se usares 'Continuar com o Google')",
+            'Identificador da tua conta Google, para te reconhecer quando entras. Recebemos também o email, se está confirmado e o nome; não recebemos a fotografia nem acesso a mais nada da tua conta Google.',
             CONTRACT,
             WHILE_ACCOUNT,
           ],
@@ -457,6 +466,18 @@ export const privacyPolicy: LegalDocument = {
               'Subcontratante',
             ],
             [
+              'Google — Iniciar sessão com o Google (Google Sign-In na app)',
+              "O que fazes no ecrã de contas do Google, a identificação do Patudos e os dados do telemóvel que os serviços do Google Play usam. Só quando tocas em 'Continuar com o Google' ou confirmas o apagamento da conta com o Google. O nosso servidor não envia dados teus à Google.",
+              'Quando entras ou confirmas o apagamento com o Google',
+              [
+                'Responsável independente pela autenticação, segundo a ',
+                {
+                  href: 'https://policies.google.com/privacy',
+                  text: 'Política de Privacidade da Google',
+                },
+              ],
+            ],
+            [
               'Google — Google Maps SDK para Android (mapas da app)',
               'Segundo a Google: o endereço IP do telemóvel, metadados dos pedidos, um identificador pseudónimo do SDK, falhas do SDK e a forma como mexes no mapa.',
               'Nos ecrãs com mapa',
@@ -495,7 +516,7 @@ export const privacyPolicy: LegalDocument = {
       heading: 'Transferências para fora da União Europeia',
       blocks: [
         list([
-          'Expo e Google (notificações push e mapas da app) podem tratar dados nos Estados Unidos. Mecanismo: [MECANISMO DE TRANSFERÊNCIA].',
+          'Expo e Google (notificações push, mapas da app e início de sessão com o Google) podem tratar dados nos Estados Unidos. Mecanismo: [MECANISMO DE TRANSFERÊNCIA].',
           'O servidor de mapas da OpenStreetMap Foundation fica no Reino Unido, país com decisão de adequação da Comissão Europeia.',
           'Relatórios de erro (Sentry): [REGIÃO DO SENTRY].',
         ]),
