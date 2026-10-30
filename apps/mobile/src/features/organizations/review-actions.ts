@@ -23,12 +23,19 @@ export function reviewActions(org: AdminOrganization, meId: string): ReviewActio
   }
 }
 
-/** Body for the API, or null when a reject/revoke has no valid reason (10–500 characters). */
+/**
+ * Body for the API, or null when a reject/revoke has no valid reason (10–500 characters).
+ * Approving names the version on screen (`updatedAt`): if the owner edited the request since,
+ * the API answers 409 ORG_CHANGED and the screen reloads it.
+ */
 export function reviewBody(
   action: ReviewAction,
   reason: string,
+  org: Pick<AdminOrganization, 'updatedAt'>,
 ): AdminOrganizationActionBody | null {
   const body: AdminOrganizationActionBody =
-    action === 'approve' ? { action: 'APPROVE' } : { action: 'REJECT', reason: reason.trim() };
+    action === 'approve'
+      ? { action: 'APPROVE', expectedUpdatedAt: org.updatedAt }
+      : { action: 'REJECT', reason: reason.trim() };
   return adminOrganizationActionSchema.safeParse(body).success ? body : null;
 }

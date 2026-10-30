@@ -217,7 +217,7 @@ describe('organizations (e2e)', () => {
     const self = await http()
       .patch(`/v1/admin/organizations/${own.id}`)
       .set(otherAdmin.auth)
-      .send({ action: 'APPROVE' })
+      .send({ action: 'APPROVE', expectedUpdatedAt: new Date().toISOString() })
       .expect(403);
     expect(self.body.code).toBe('FORBIDDEN');
     expect(
@@ -324,6 +324,65 @@ describe('organizations (e2e)', () => {
     ).toBe(false);
   });
 
+  it('approve is bound to the version the admin saw: an owner edit in between → 409 ORG_CHANGED', async () => {
+    const a = await registerUser(app);
+    const org = await createTestOrganization(app, a.auth, {
+      name: 'Abrigo Lido Pelo Admin',
+    });
+    const seen = await http()
+      .get(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .expect(200);
+    expect(adminOrganizationSchema.parse(seen.body).updatedAt).toBeTruthy();
+
+    // Approving without naming a version is refused.
+    const noVersion = await http()
+      .patch(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .send({ action: 'APPROVE' })
+      .expect(422);
+    expect(noVersion.body.code).toBe('VALIDATION_ERROR');
+
+    await http()
+      .patch('/v1/me/organization')
+      .set(a.auth)
+      .send({ name: 'Canil Municipal Trocado' })
+      .expect(200);
+    const stale = await http()
+      .patch(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .send({ action: 'APPROVE', expectedUpdatedAt: seen.body.updatedAt })
+      .expect(409);
+    expect(stale.body.code).toBe('ORG_CHANGED');
+    const row = await prisma.organization.findUniqueOrThrow({
+      where: { id: org.id },
+    });
+    expect(row.verificationStatus).toBe('PENDING');
+
+    // A location-only edit changes the version too.
+    const seen2 = await http()
+      .get(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .expect(200);
+    await http()
+      .patch('/v1/me/organization')
+      .set(a.auth)
+      .send({ location: offsetSpot(org.location, 500) })
+      .expect(200);
+    await http()
+      .patch(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .send({ action: 'APPROVE', expectedUpdatedAt: seen2.body.updatedAt })
+      .expect(409);
+
+    // Rejecting is never blocked by an edit (it only removes trust).
+    await http()
+      .patch(`/v1/admin/organizations/${org.id}`)
+      .set(admin.auth)
+      .send({ action: 'REJECT', reason: 'Mudou o nome durante a análise.' })
+      .expect(200);
+  });
+
   it('reject needs a reason; rejected → edit resubmits; approve twice 409; revoke hides it', async () => {
     const a = await registerUser(app);
     const org = await createTestOrganization(app, a.auth);
@@ -374,11 +433,15 @@ describe('organizations (e2e)', () => {
       new Date(resubmitted.body.submittedAt).getTime(),
     ).toBeGreaterThanOrEqual(before.submittedAt.getTime());
 
-    await approve(org.id);
+    const approved = await approve(org.id);
     const twice = await http()
       .patch(`/v1/admin/organizations/${org.id}`)
       .set(admin.auth)
-      .send({ action: 'APPROVE' })
+      .send({
+        action: 'APPROVE',
+        expectedUpdatedAt: (approved as unknown as { updatedAt: string })
+          .updatedAt,
+      })
       .expect(409);
     expect(twice.body.code).toBe('ORG_INVALID_TRANSITION');
 

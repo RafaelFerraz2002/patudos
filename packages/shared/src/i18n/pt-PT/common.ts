@@ -70,6 +70,7 @@ export const common = {
     ORG_NOT_FOUND: 'Esta organização não existe ou já não está disponível.',
     ORG_ALREADY_EXISTS: 'Esta conta já tem um pedido de organização.',
     ORG_INVALID_TRANSITION: 'Este pedido já foi analisado. Atualiza a página.',
+    ORG_CHANGED: 'O pedido mudou desde que o abriste. Revê os dados atualizados antes de decidir.',
     notFoundScreen: 'Este ecrã não existe.',
     goHome: 'Ir para o início',
   },

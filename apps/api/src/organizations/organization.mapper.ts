@@ -88,5 +88,6 @@ export function toAdminOrgDto(
       status: row.user.status,
       createdAt: row.user.createdAt.toISOString(),
     },
+    updatedAt: row.updatedAt.toISOString(),
   };
 }

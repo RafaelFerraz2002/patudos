@@ -76,7 +76,6 @@ describe('organizationInputSchema', () => {
 
 describe('adminOrganizationActionSchema', () => {
   it('requires a 10–500 character reason to reject', () => {
-    expect(adminOrganizationActionSchema.safeParse({ action: 'APPROVE' }).success).toBe(true);
     expect(adminOrganizationActionSchema.safeParse({ action: 'REJECT' }).success).toBe(false);
     expect(
       adminOrganizationActionSchema.safeParse({ action: 'REJECT', reason: 'curto' }).success,
@@ -85,6 +84,16 @@ describe('adminOrganizationActionSchema', () => {
       adminOrganizationActionSchema.safeParse({
         action: 'REJECT',
         reason: 'Falta a morada completa.',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('approving names the version the admin reviewed', () => {
+    expect(adminOrganizationActionSchema.safeParse({ action: 'APPROVE' }).success).toBe(false);
+    expect(
+      adminOrganizationActionSchema.safeParse({
+        action: 'APPROVE',
+        expectedUpdatedAt: '2026-10-30T10:00:00.000Z',
       }).success,
     ).toBe(true);
   });

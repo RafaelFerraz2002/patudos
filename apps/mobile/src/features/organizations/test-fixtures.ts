@@ -50,6 +50,7 @@ export function adminOrg(overrides: Partial<AdminOrganization> = {}): AdminOrgan
       status: 'ACTIVE',
       createdAt: '2026-09-01T10:00:00.000Z',
     },
+    updatedAt: '2026-10-29T09:30:00.000Z',
     ...overrides,
   };
 }

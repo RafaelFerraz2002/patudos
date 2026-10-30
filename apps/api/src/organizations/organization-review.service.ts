@@ -100,10 +100,21 @@ export class OrganizationReviewService {
     const status = reviewTransition(org.verificationStatus, dto.action);
     if (!status) throw invalidTransition(org.verificationStatus, dto.action);
 
+    // Approving is bound to the version the admin reviewed: an owner edit in between (any
+    // field, location included) bumps updatedAt and must be reviewed first (decision 96).
+    // Rejecting only removes trust, so an edit never blocks it.
+    const bound = status === 'VERIFIED';
+    if (bound && !sameInstant(org.updatedAt, dto.expectedUpdatedAt)) {
+      throw changedSinceReview();
+    }
     const reason = status === 'REJECTED' ? (dto.reason ?? null) : null;
     const now = new Date();
     const { count } = await this.prisma.organization.updateMany({
-      where: { id, verificationStatus: org.verificationStatus },
+      where: {
+        id,
+        verificationStatus: org.verificationStatus,
+        ...(bound ? { updatedAt: org.updatedAt } : {}),
+      },
       data:
         status === 'VERIFIED'
           ? {
@@ -119,8 +130,12 @@ export class OrganizationReviewService {
               rejectionReason: reason,
             },
     });
-    if (count === 0)
-      throw invalidTransition(org.verificationStatus, dto.action);
+    if (count === 0) {
+      const latest = await this.findOrThrow(id);
+      throw latest.verificationStatus === org.verificationStatus
+        ? changedSinceReview()
+        : invalidTransition(org.verificationStatus, dto.action);
+    }
 
     afterResponse('org-verification', () =>
       this.notifications.notifyUser(org.userId, 'ORG_VERIFICATION', {
@@ -151,6 +166,18 @@ export class OrganizationReviewService {
         : [];
     });
   }
+}
+
+function sameInstant(a: Date, iso: string | undefined): boolean {
+  return iso !== undefined && new Date(iso).getTime() === a.getTime();
+}
+
+function changedSinceReview(): AppError {
+  return new AppError(
+    ORGANIZATION_ERROR_CODES.ORG_CHANGED,
+    HttpStatus.CONFLICT,
+    'The request changed since it was loaded; review it again',
+  );
 }
 
 function invalidTransition(from: string, action: string): AppError {

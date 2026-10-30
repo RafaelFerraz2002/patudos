@@ -463,10 +463,19 @@ export async function reviewTestOrganization(
     action: 'APPROVE',
   },
 ): Promise<OwnOrganization> {
+  // Like the admin screen: approve the version just read.
+  const seen = await request(app.getHttpServer())
+    .get(`/v1/admin/organizations/${organizationId}`)
+    .set(adminAuth)
+    .expect(200);
   const res = await request(app.getHttpServer())
     .patch(`/v1/admin/organizations/${organizationId}`)
     .set(adminAuth)
-    .send(body)
+    .send(
+      body.action === 'APPROVE'
+        ? { ...body, expectedUpdatedAt: seen.body.updatedAt as string }
+        : body,
+    )
     .expect(200);
   return res.body as OwnOrganization;
 }

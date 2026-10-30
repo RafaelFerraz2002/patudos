@@ -65,6 +65,8 @@ export const common: DeepStringify<typeof ptCommon> = {
     ORG_NOT_FOUND: 'This organization does not exist or is no longer available.',
     ORG_ALREADY_EXISTS: 'This account already has an organization request.',
     ORG_INVALID_TRANSITION: 'This request has already been reviewed. Refresh the page.',
+    ORG_CHANGED:
+      'The request changed since you opened it. Check the updated details before deciding.',
     notFoundScreen: "This screen doesn't exist.",
     goHome: 'Go home',
   },

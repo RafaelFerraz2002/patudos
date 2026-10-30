@@ -39,6 +39,7 @@ import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
+  IsISO8601,
   IsObject,
   IsOptional,
   IsString,
@@ -334,6 +335,18 @@ export class AdminOrganizationActionDto {
   @IsString()
   @Length(ORG_REASON_MIN, ORG_REASON_MAX)
   reason?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Required to APPROVE: the `updatedAt` the admin reviewed. 409 ORG_CHANGED when the owner edited the request since',
+  })
+  @ValidateIf(
+    (o: AdminOrganizationActionDto) =>
+      o.action === 'APPROVE' || o.expectedUpdatedAt !== undefined,
+  )
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string;
 }
 
 // ---------- output ----------
@@ -411,6 +424,10 @@ export class AdminOrganizationDto
 {
   @ApiProperty({ type: OrganizationRequesterDto })
   requester!: OrganizationRequesterDto;
+  @ApiProperty({
+    description: 'Version of the row; APPROVE sends it as expectedUpdatedAt',
+  })
+  updatedAt!: string;
 }
 
 export class AdminOrganizationPageDto extends CursorPageDto<AdminOrganizationDto> {

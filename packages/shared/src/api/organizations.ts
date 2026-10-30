@@ -131,6 +131,8 @@ export const adminOrganizationSchema = ownOrganizationSchema.extend({
     status: z.enum(['ACTIVE', 'SUSPENDED']),
     createdAt: z.iso.datetime(),
   }),
+  /** Version of the row: an APPROVE sends it back as `expectedUpdatedAt`. */
+  updatedAt: z.iso.datetime(),
 });
 export type AdminOrganization = z.infer<typeof adminOrganizationSchema>;
 export const adminOrganizationPageSchema = cursorPageSchema(adminOrganizationSchema);
@@ -143,15 +145,24 @@ export type AdminOrganizationsQuery = z.input<typeof adminOrganizationsQuerySche
 export const ADMIN_ORGANIZATION_ACTIONS = ['APPROVE', 'REJECT'] as const;
 export type AdminOrganizationAction = (typeof ADMIN_ORGANIZATION_ACTIONS)[number];
 
-/** `PATCH /admin/organizations/:id`. `reason` is required to reject (or revoke). */
+/**
+ * `PATCH /admin/organizations/:id`. `reason` is required to reject (or revoke).
+ * `expectedUpdatedAt` (the `updatedAt` the admin reviewed) is required to approve: an edit by
+ * the owner in between gives 409 ORG_CHANGED, so the badge never lands on unseen data.
+ */
 export const adminOrganizationActionSchema = z
   .object({
     action: z.enum(ADMIN_ORGANIZATION_ACTIONS),
     reason: z.string().trim().min(ORG_REASON_MIN).max(ORG_REASON_MAX).optional(),
+    expectedUpdatedAt: z.iso.datetime().optional(),
   })
   .refine((v) => v.action !== 'REJECT' || v.reason !== undefined, {
     message: 'reason',
     path: ['reason'],
+  })
+  .refine((v) => v.action !== 'APPROVE' || v.expectedUpdatedAt !== undefined, {
+    message: 'expectedUpdatedAt',
+    path: ['expectedUpdatedAt'],
   });
 export type AdminOrganizationActionBody = z.input<typeof adminOrganizationActionSchema>;
 
@@ -183,4 +194,5 @@ export const ORGANIZATION_ERROR_CODES = {
   ORG_NOT_FOUND: 'ORG_NOT_FOUND',
   ORG_ALREADY_EXISTS: 'ORG_ALREADY_EXISTS',
   ORG_INVALID_TRANSITION: 'ORG_INVALID_TRANSITION',
+  ORG_CHANGED: 'ORG_CHANGED',
 } as const;

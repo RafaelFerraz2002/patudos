@@ -126,7 +126,10 @@ describe('admin organization detail', () => {
     expect(screen.getByText('Aprovar Associação Patas de Exemplo?')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('org-approve-confirm'));
     await waitFor(() =>
-      expect(api.reviewOrganization).toHaveBeenCalledWith(ORG_ID, { action: 'APPROVE' }),
+      expect(api.reviewOrganization).toHaveBeenCalledWith(ORG_ID, {
+        action: 'APPROVE',
+        expectedUpdatedAt: adminOrg().updatedAt,
+      }),
     );
     expect(await screen.findByText('Organização aprovada.')).toBeTruthy();
   });

@@ -17,14 +17,17 @@ describe('reviewActions', () => {
 });
 
 describe('reviewBody', () => {
-  it('approve needs no reason', () => {
-    expect(reviewBody('approve', '')).toEqual({ action: 'APPROVE' });
+  it('approve needs no reason and names the version on screen', () => {
+    expect(reviewBody('approve', '', adminOrg())).toEqual({
+      action: 'APPROVE',
+      expectedUpdatedAt: adminOrg().updatedAt,
+    });
   });
 
   it('reject and revoke need 10 to 500 characters', () => {
-    expect(reviewBody('reject', '  curto  ')).toBeNull();
-    expect(reviewBody('revoke', 'x'.repeat(501))).toBeNull();
-    expect(reviewBody('reject', '  Falta a morada completa. ')).toEqual({
+    expect(reviewBody('reject', '  curto  ', adminOrg())).toBeNull();
+    expect(reviewBody('revoke', 'x'.repeat(501), adminOrg())).toBeNull();
+    expect(reviewBody('reject', '  Falta a morada completa. ', adminOrg())).toEqual({
       action: 'REJECT',
       reason: 'Falta a morada completa.',
     });

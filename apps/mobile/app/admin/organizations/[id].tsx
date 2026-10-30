@@ -89,7 +89,7 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
 
   const confirm = () => {
     if (!pending) return;
-    const body = reviewBody(pending, reason);
+    const body = reviewBody(pending, reason, org);
     if (!body) {
       setReasonError(t('org.admin.reasonRequired'));
       return;
