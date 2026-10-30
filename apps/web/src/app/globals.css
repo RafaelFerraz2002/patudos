@@ -6,6 +6,9 @@
   --primary: #c2410c;
   --primary-text: #ffffff;
   --border: #eadfd5;
+  /* Control outlines (secondary buttons): 3:1 or more on --bg and --surface (WCAG 1.4.11),
+     the app's borderStrong. --border is only for dividers and card edges. */
+  --border-strong: #968476;
   --radius: 14px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -19,6 +22,7 @@
     --primary: #fb923c;
     --primary-text: #1a1411;
     --border: #3a2f28;
+    --border-strong: #8a7769;
   }
 }
 
@@ -76,7 +80,7 @@ main {
 .button--secondary {
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
 }
 
 .button:focus-visible,
