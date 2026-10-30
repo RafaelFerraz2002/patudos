@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ACCOUNT_TYPES, LOCALES } from '../enums.js';
 import { photoSchema } from './media.js';
 import { orgRefSchema } from './org-ref.js';
-import { displayNameSchema, phoneSchema } from './auth.js';
+import { AUTH_METHODS, displayNameSchema, phoneSchema } from './auth.js';
 
 /** What other users can see. */
 export const publicUserSchema = z.object({
@@ -28,6 +28,8 @@ export const privateUserSchema = publicUserSchema.extend({
   accountType: z.enum(ACCOUNT_TYPES),
   /** Health booklet reminders (push + inbox); on by default. */
   healthReminders: z.boolean(),
+  /** How this account signs in (decision 244): PASSWORD when it has one, GOOGLE when linked. */
+  authMethods: z.array(z.enum(AUTH_METHODS)),
 });
 export type PrivateUser = z.infer<typeof privateUserSchema>;
 
@@ -39,5 +41,3 @@ export const updateMeBodySchema = z.object({
   healthReminders: z.boolean().optional(),
 });
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
-
-export const deleteMeBodySchema = z.object({ password: z.string().min(1) });

@@ -49,6 +49,7 @@ const user: PrivateUser = {
   role: 'USER',
   accountType: 'PERSONAL',
   healthReminders: true,
+  authMethods: ['PASSWORD'],
   org: null,
 };
 

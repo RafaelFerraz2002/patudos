@@ -22,5 +22,6 @@ export * from './api/place-format.js';
 export * from './api/health-booklet.js';
 export * from './api/health-booklet-rules.js';
 export * from './api/admin-stats.js';
+export * from './google.js';
 export * from './legal.js';
 export * from './location-privacy.js';

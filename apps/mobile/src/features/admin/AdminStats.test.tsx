@@ -36,6 +36,7 @@ const user = (role: PrivateUser['role']): PrivateUser => ({
   role,
   accountType: 'PERSONAL',
   healthReminders: true,
+  authMethods: ['PASSWORD'],
   org: null,
 });
 
