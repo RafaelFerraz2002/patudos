@@ -3,7 +3,14 @@ import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 type PassThrough = Pick<
   TextInputProps,
-  'value' | 'onChangeText' | 'onBlur' | 'placeholder' | 'maxLength' | 'editable' | 'testID'
+  | 'value'
+  | 'onChangeText'
+  | 'onBlur'
+  | 'onFocus'
+  | 'placeholder'
+  | 'maxLength'
+  | 'editable'
+  | 'testID'
 >;
 
 interface Props extends PassThrough {

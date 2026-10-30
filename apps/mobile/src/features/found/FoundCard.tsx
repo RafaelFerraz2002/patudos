@@ -16,10 +16,12 @@ interface Props {
   onPress: () => void;
   /** Shows `distanceKm` (nearby lists). */
   showDistance?: boolean;
+  /** "Está em <organização>" (off in the organization's own list, where it is a given). */
+  showHeldAt?: boolean;
 }
 
 /** Row used by every found-report list: photo, species, status, when/custody and distance. */
-export function FoundCard({ report, onPress, showDistance }: Props) {
+export function FoundCard({ report, onPress, showDistance, showHeldAt = true }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const photo = report.photos[0];
@@ -27,7 +29,11 @@ export function FoundCard({ report, onPress, showDistance }: Props) {
   const when = formatRelativeTime(report.foundAt, new Date(), i18n.language, t);
   const custody = t(`found.form.custody${report.custody}`);
   const colours = report.colors.map((c) => t(`animals.colors.${c}`)).join(', ');
-  const heldAt = report.heldAt ? t('org.heldAt', { name: report.heldAt.name }) : null;
+  // Never on my own reports: an organization does not need to be told the animal is with it.
+  const heldAt =
+    showHeldAt && report.heldAt && !report.isMine
+      ? t('org.heldAt', { name: report.heldAt.name })
+      : null;
   const distance =
     showDistance && report.distanceKm !== undefined
       ? t('alerts.detail.distance', { km: formatKm(report.distanceKm, i18n.language) })

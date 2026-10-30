@@ -37,6 +37,13 @@ describe('"Está em <organização>"', () => {
     expect(screen.queryByText(/Está comigo/)).toBeNull();
   });
 
+  it("FoundCard: not on the organization's own reports or list", async () => {
+    await render(<FoundCard report={foundReport({ isMine: true })} onPress={jest.fn()} />);
+    expect(screen.queryByTestId('found-card-held-at')).toBeNull();
+    await render(<FoundCard report={foundReport()} onPress={jest.fn()} showHeldAt={false} />);
+    expect(screen.queryByTestId('found-card-held-at')).toBeNull();
+  });
+
   it('FoundCard without heldAt keeps the custody line', async () => {
     await render(<FoundCard report={foundReport({ heldAt: null })} onPress={jest.fn()} />);
     expect(screen.queryByTestId('found-card-held-at')).toBeNull();

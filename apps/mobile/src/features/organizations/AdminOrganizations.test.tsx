@@ -124,7 +124,7 @@ describe('admin organization detail', () => {
     api.reviewOrganization.mockResolvedValue(adminOrg({ verificationStatus: 'VERIFIED' }));
     await fireEvent.press(screen.getByTestId('org-approve'));
     expect(screen.getByText('Aprovar Associação Patas de Exemplo?')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('org-review-confirm'));
+    await fireEvent.press(screen.getByTestId('org-approve-confirm'));
     await waitFor(() =>
       expect(api.reviewOrganization).toHaveBeenCalledWith(ORG_ID, { action: 'APPROVE' }),
     );

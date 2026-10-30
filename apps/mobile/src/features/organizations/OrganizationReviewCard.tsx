@@ -44,7 +44,10 @@ export function OrganizationReviewCard({ org, onPress }: Props) {
           {org.addressText}
         </Text>
         <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-          {requestedBy} · {submittedAt}
+          {requestedBy}
+        </Text>
+        <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
+          {submittedAt}
         </Text>
         {org.requester.status === 'SUSPENDED' ? (
           <Text style={[styles.meta, { color: colors.danger }]}>{t('org.admin.suspended')}</Text>

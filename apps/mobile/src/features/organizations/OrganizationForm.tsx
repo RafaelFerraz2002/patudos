@@ -284,7 +284,7 @@ export function OrganizationForm({ org }: Props) {
           onRetry={logo.retry}
           disabled={busy}
           labels={{
-            add: t('org.form.logoChange'),
+            add: t('org.form.logoAdd'),
             remove: t('org.form.logoRemove'),
             retry: t('animals.photos.retry'),
             uploading: t('animals.photos.uploading'),

@@ -50,6 +50,7 @@ export const org: DeepStringify<typeof ptOrg> = {
     openingHours: 'Opening hours',
     openingHoursHint: 'For example: Mon–Fri 10am–6pm',
     logo: 'Logo',
+    logoAdd: 'Add a logo',
     logoChange: 'Change logo',
     logoRemove: 'Remove logo',
     nif: 'Tax number (NIF)',

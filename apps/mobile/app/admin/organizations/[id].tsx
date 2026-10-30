@@ -1,8 +1,8 @@
 import { type AdminOrganization, ORG_REASON_MAX } from '@patudos/shared';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -73,6 +73,14 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
   const own = org.requester.id === meId;
   const date = (iso: string) => formatDateTime(iso, i18n.language);
 
+  const scroll = useRef<ScrollView>(null);
+  const openReason = (action: 'reject' | 'revoke') => {
+    setNotice(null);
+    setPending(action);
+    // The panel replaces the buttons at the bottom: bring it into view.
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+  };
+
   const close = () => {
     if (review.isPending) return;
     setPending(null);
@@ -116,137 +124,169 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
         : t('org.admin.rejectConfirmTitle', { name: org.name });
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.identity}>
-        <Avatar
-          name={org.name}
-          photo={org.logo}
-          size={64}
-          accessibilityLabel={t('org.profile.logoA11y', { name: org.name })}
-        />
-        <View style={styles.identityText}>
-          <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
-            {org.name}
-          </Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>
-            {t(`org.kind.${org.kind}`)} · {t(`org.status.${org.verificationStatus}`)}
-          </Text>
-          {org.verificationStatus === 'VERIFIED' ? <VerifiedBadge variant="full" /> : null}
-        </View>
-      </View>
-
-      {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
-      {own ? <Notice kind="info" text={t('org.admin.ownOrganization')} /> : null}
-      {org.verificationStatus === 'REJECTED' && org.rejectionReason ? (
-        <Notice
-          kind="info"
-          text={t('org.statusScreen.rejectedReason', { reason: org.rejectionReason })}
-        />
-      ) : null}
-
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Field label={t('org.admin.requesterLabel')}>
-          {org.requester.displayName}
-          {org.requester.status === 'SUSPENDED' ? ` · ${t('org.admin.suspended')}` : ''}
-        </Field>
-        <Field label={t('org.admin.accountEmail')}>{org.requester.email}</Field>
-        <Field label={t('org.admin.nif')}>{org.nif ?? t('org.admin.noNif')}</Field>
-        <Field label={t('org.form.phone')}>{formatPhone(org.phone)}</Field>
-        {org.website ? <Field label={t('org.form.website')}>{org.website}</Field> : null}
-        {org.contactEmail ? (
-          <Field label={t('org.form.contactEmail')}>{org.contactEmail}</Field>
-        ) : null}
-        {org.openingHours ? (
-          <Field label={t('org.form.openingHours')}>{org.openingHours}</Field>
-        ) : null}
-        {org.description ? (
-          <Field label={t('org.form.description')}>{org.description}</Field>
-        ) : null}
-        <Field label={t('org.form.address')}>{org.addressText}</Field>
-        <Field label={t('org.admin.submittedLabel')}>{date(org.submittedAt)}</Field>
-      </View>
-
-      <StaticPointMap
-        point={org.location}
-        mapLabel={t('org.profile.mapLabel', { name: org.name })}
-        markerLabel={org.name}
-      />
-
-      {actions.length > 0 ? (
-        <View style={styles.actions}>
-          {actions.includes('approve') ? (
-            <Button
-              testID="org-approve"
-              label={t('org.admin.approve')}
-              onPress={() => setPending('approve')}
-            />
-          ) : null}
-          {actions.includes('reject') ? (
-            <Button
-              testID="org-reject"
-              label={t('org.admin.reject')}
-              variant="danger"
-              onPress={() => setPending('reject')}
-            />
-          ) : null}
-          {actions.includes('revoke') ? (
-            <Button
-              testID="org-revoke"
-              label={t('org.admin.revoke')}
-              variant="danger"
-              onPress={() => setPending('revoke')}
-            />
-          ) : null}
-        </View>
-      ) : null}
-
-      <ActionSheet
-        visible={pending !== null}
-        onClose={close}
-        title={sheetTitle}
-        message={
-          pending === 'approve'
-            ? t('org.admin.approveConfirmBody')
-            : pending === 'revoke'
-              ? t('org.admin.revokeConfirmBody')
-              : undefined
-        }
-        cancelLabel={t('common.cancel')}
-        actions={[
-          {
-            key: 'confirm',
-            testID: 'org-review-confirm',
-            label:
-              pending === 'approve'
-                ? t('org.admin.approve')
-                : pending === 'revoke'
-                  ? t('org.admin.revoke')
-                  : t('org.admin.reject'),
-            icon: pending === 'approve' ? 'checkmark-circle-outline' : 'close-circle-outline',
-            destructive: pending !== 'approve',
-            loading: review.isPending,
-            onPress: confirm,
-          },
-        ]}
+    // Android draws edge to edge here: the window does not shrink for the keyboard, so pad it.
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0}
+    >
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
-        {pending && pending !== 'approve' ? (
-          <TextArea
-            testID="org-review-reason"
-            label={t('org.admin.reason')}
-            value={reason}
-            onChangeText={(text) => {
-              setReason(text);
-              setReasonError(null);
-            }}
-            helper={t('org.admin.reasonHint')}
-            error={reasonError}
-            maxLength={ORG_REASON_MAX}
-            counter={t('social.composer.counter', { count: reason.length, max: ORG_REASON_MAX })}
-            minLines={3}
+        <View style={styles.identity}>
+          <Avatar
+            name={org.name}
+            photo={org.logo}
+            size={64}
+            accessibilityLabel={t('org.profile.logoA11y', { name: org.name })}
+          />
+          <View style={styles.identityText}>
+            <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
+              {org.name}
+            </Text>
+            <Text style={[styles.muted, { color: colors.muted }]}>
+              {t(`org.kind.${org.kind}`)} · {t(`org.status.${org.verificationStatus}`)}
+            </Text>
+            {org.verificationStatus === 'VERIFIED' ? <VerifiedBadge variant="full" /> : null}
+          </View>
+        </View>
+
+        {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
+        {own ? <Notice kind="info" text={t('org.admin.ownOrganization')} /> : null}
+        {org.verificationStatus === 'REJECTED' && org.rejectionReason ? (
+          <Notice
+            kind="info"
+            text={t('org.statusScreen.rejectedReason', { reason: org.rejectionReason })}
           />
         ) : null}
-      </ActionSheet>
-    </ScrollView>
+
+        <View
+          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <Field label={t('org.admin.requesterLabel')}>
+            {org.requester.displayName}
+            {org.requester.status === 'SUSPENDED' ? ` · ${t('org.admin.suspended')}` : ''}
+          </Field>
+          <Field label={t('org.admin.accountEmail')}>{org.requester.email}</Field>
+          <Field label={t('org.admin.nif')}>{org.nif ?? t('org.admin.noNif')}</Field>
+          <Field label={t('org.form.phone')}>{formatPhone(org.phone)}</Field>
+          {org.website ? <Field label={t('org.form.website')}>{org.website}</Field> : null}
+          {org.contactEmail ? (
+            <Field label={t('org.form.contactEmail')}>{org.contactEmail}</Field>
+          ) : null}
+          {org.openingHours ? (
+            <Field label={t('org.form.openingHours')}>{org.openingHours}</Field>
+          ) : null}
+          {org.description ? (
+            <Field label={t('org.form.description')}>{org.description}</Field>
+          ) : null}
+          <Field label={t('org.form.address')}>{org.addressText}</Field>
+          <Field label={t('org.admin.submittedLabel')}>{date(org.submittedAt)}</Field>
+        </View>
+
+        <StaticPointMap
+          point={org.location}
+          mapLabel={t('org.profile.mapLabel', { name: org.name })}
+          markerLabel={org.name}
+        />
+
+        {pending === 'reject' || pending === 'revoke' ? (
+          // Inline (not in a sheet): the keyboard must never cover the reason being typed.
+          <View
+            testID="org-review-reason-panel"
+            style={[
+              styles.confirm,
+              { backgroundColor: colors.surface, borderColor: colors.danger },
+            ]}
+          >
+            <Text style={[styles.confirmTitle, { color: colors.text }]} accessibilityRole="header">
+              {sheetTitle}
+            </Text>
+            {pending === 'revoke' ? (
+              <Text style={[styles.value, { color: colors.muted }]}>
+                {t('org.admin.revokeConfirmBody')}
+              </Text>
+            ) : null}
+            <TextArea
+              testID="org-review-reason"
+              label={t('org.admin.reason')}
+              value={reason}
+              onChangeText={(text) => {
+                setReason(text);
+                setReasonError(null);
+              }}
+              helper={t('org.admin.reasonHint')}
+              error={reasonError}
+              maxLength={ORG_REASON_MAX}
+              counter={t('social.composer.counter', { count: reason.length, max: ORG_REASON_MAX })}
+              minLines={3}
+              // Once the keyboard is up, keep the reason and its buttons above it.
+              onFocus={() => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 300)}
+            />
+            <Button
+              testID="org-review-confirm"
+              label={pending === 'revoke' ? t('org.admin.revoke') : t('org.admin.reject')}
+              variant="danger"
+              loading={review.isPending}
+              onPress={confirm}
+            />
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              disabled={review.isPending}
+              onPress={close}
+            />
+          </View>
+        ) : actions.length > 0 ? (
+          <View style={styles.actions}>
+            {actions.includes('approve') ? (
+              <Button
+                testID="org-approve"
+                label={t('org.admin.approve')}
+                onPress={() => setPending('approve')}
+              />
+            ) : null}
+            {actions.includes('reject') ? (
+              <Button
+                testID="org-reject"
+                label={t('org.admin.reject')}
+                variant="danger"
+                onPress={() => openReason('reject')}
+              />
+            ) : null}
+            {actions.includes('revoke') ? (
+              <Button
+                testID="org-revoke"
+                label={t('org.admin.revoke')}
+                variant="danger"
+                onPress={() => openReason('revoke')}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        <ActionSheet
+          visible={pending === 'approve'}
+          onClose={close}
+          title={sheetTitle}
+          message={t('org.admin.approveConfirmBody')}
+          cancelLabel={t('common.cancel')}
+          actions={[
+            {
+              key: 'confirm',
+              testID: 'org-approve-confirm',
+              label: t('org.admin.approve'),
+              icon: 'checkmark-circle-outline',
+              loading: review.isPending,
+              onPress: confirm,
+            },
+          ]}
+        />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -261,6 +301,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   identityText: { flex: 1, gap: spacing.xs, alignItems: 'flex-start' },
@@ -271,4 +312,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, lineHeight: 22 },
   actions: { gap: spacing.sm },
+  confirm: { gap: spacing.sm, padding: spacing.md, borderWidth: 1.5, borderRadius: radius.md },
+  confirmTitle: { fontSize: 17, fontWeight: '800' },
 });

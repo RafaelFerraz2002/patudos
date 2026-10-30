@@ -20,6 +20,7 @@ import {
 } from '@/features/organizations/links';
 import {
   isOrgNotFound,
+  useMyOrganization,
   useOrganization,
   useOrganizationFoundReports,
 } from '@/features/organizations/queries';
@@ -69,7 +70,11 @@ function OrganizationProfile({ org }: { org: PublicOrganization }) {
   const { colors } = useTheme();
   const router = useRouter();
   const signedIn = useSession((s) => s.status === 'signedIn');
-  const mine = useSession((s) => s.user?.org?.publicSlug === org.publicSlug);
+  const sessionUser = useSession((s) => s.user);
+  // My own profile has no "Denunciar" (the session copy of /me may predate the approval).
+  const myOrg = useMyOrganization(sessionUser?.accountType === 'ORGANIZATION');
+  const mine =
+    sessionUser?.org?.publicSlug === org.publicSlug || myOrg.data?.publicSlug === org.publicSlug;
   const found = useOrganizationFoundReports(org.publicSlug);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -182,6 +187,7 @@ function OrganizationProfile({ org }: { org: PublicOrganization }) {
         renderItem={({ item }) => (
           <FoundCard
             report={item}
+            showHeldAt={false}
             onPress={() => router.push({ pathname: '/found/[id]', params: { id: item.id } })}
           />
         )}

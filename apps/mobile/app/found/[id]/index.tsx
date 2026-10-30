@@ -229,7 +229,7 @@ function FoundDetail({
             numberOfLines={2}
             format={(name) => t('found.detail.reporterLine', { name })}
           />
-          {report.heldAt ? <HeldAtCard org={report.heldAt} /> : null}
+          {report.heldAt && !isMine ? <HeldAtCard org={report.heldAt} /> : null}
           {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
         </View>
 

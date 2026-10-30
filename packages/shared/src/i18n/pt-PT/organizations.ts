@@ -48,6 +48,7 @@ export const org = {
     openingHours: 'Horário',
     openingHoursHint: 'Por exemplo: Seg–Sex 10h–18h',
     logo: 'Logótipo',
+    logoAdd: 'Adicionar logótipo',
     logoChange: 'Mudar logótipo',
     logoRemove: 'Remover logótipo',
     nif: 'NIF',
