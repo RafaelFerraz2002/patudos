@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { ApiClientError } from '@/api/client';
 import { moderationApi } from '@/api/moderation';
 import { useSession } from '@/auth/session-store';
+import { placesKeys } from '@/features/places/queries';
 import { animalKeys } from './queries';
 
 export const blockedUsersKey = ['me', 'blocks'] as const;
@@ -44,6 +45,8 @@ export function useBlockUser() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: blockedUsersKey });
       void queryClient.invalidateQueries({ queryKey: animalKeys.all });
+      // The guidance list hides organizations blocked either way.
+      void queryClient.invalidateQueries({ queryKey: placesKeys.all });
     },
   });
 }
@@ -55,6 +58,8 @@ export function useUnblockUser() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: blockedUsersKey });
       void queryClient.invalidateQueries({ queryKey: animalKeys.all });
+      // The guidance list hides organizations blocked either way.
+      void queryClient.invalidateQueries({ queryKey: placesKeys.all });
     },
   });
 }

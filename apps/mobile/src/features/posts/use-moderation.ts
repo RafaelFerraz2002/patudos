@@ -4,6 +4,7 @@ import { moderationApi } from '@/api/moderation';
 import { feedKeys, postKeys } from '@/features/feed/keys';
 import { removeAuthorFromPages } from '@/features/feed/like-cache';
 import { type PostFeedData } from '@/features/feed/queries';
+import { placesKeys } from '@/features/places/queries';
 
 export function useReport() {
   return useMutation({ mutationFn: (body: CreateReportBody) => moderationApi.report(body) });
@@ -20,6 +21,8 @@ export function useBlockUser() {
       );
       void queryClient.invalidateQueries({ queryKey: feedKeys.all });
       void queryClient.invalidateQueries({ queryKey: postKeys.all });
+      // The guidance list hides organizations blocked either way.
+      void queryClient.invalidateQueries({ queryKey: placesKeys.all });
     },
   });
 }

@@ -333,13 +333,16 @@ nearbyPlacePageSchema, { ip })`; devolve `null` em qualquer erro (registado com 
 
 - `src/api/places.ts` (cliente via `apiFetch`) e `src/features/places/queries.ts`: `useNearbyPlaces(point, enabled)`
   — `GET /places/nearby?radiusKm=50&limit=5`, chave `['places','nearby', lat.toFixed(3), lng.toFixed(3)]`,
-  `staleTime` 10 min, `networkMode` por omissão (`online`: sem rede fica em pausa).
+  `staleTime` 10 min; o cartão passa `enabled = useIsOnline()` (NetInfo, `src/offline/use-online.ts` — o
+  `onlineManager` do TanStack não está ligado no React Native, decisão 139).
 - `src/features/places/FoundGuidanceCard.tsx` (`testID="found-guidance"`): título (`accessibilityRole="header"`),
   porquê (variante por `custody`, R14), e o corpo por estado — a carregar (`ActivityIndicator` com
-  `accessibilityLabel`, padrão do `ImmediateMatches`), sem rede (`isPaused`: `places.guidance.offline`), erro
+  `accessibilityLabel`, padrão do `ImmediateMatches`), sem rede e sem dados (`places.guidance.offline`), erro
   (texto + "Tentar outra vez"), vazio (`testID="found-guidance-empty"`, R14), lista (`testID="found-guidance-list"`).
   Linha: nome (`UserName` não serve — não é um `PublicUser`; usar `VerifiedBadge variant="compact"` ao lado do nome
-  em `ORG`), tipo, distância ("1,2 km", `Intl.NumberFormat(i18n.language)`), morada, horário (uma linha); botões
+  em `ORG`), tipo, distância ("1,2 km", `Intl.NumberFormat(i18n.language)`), morada, horário (até 3 linhas, o OSM em
+  palavras do idioma — decisão 135); "Liga antes de ires…" por cima; só os 3 primeiros e "Ver mais locais (N)"
+  (decisão 140); botões
   "Ligar" (`tel:`, só com telefone) e "Direções" (`openDirections` de `features/organizations/links.ts`); em `ORG`
   a linha toda abre `/organizations/[slug]`. Atribuição (R13) como ligação de texto com `MIN_TOUCH` de altura.
   Cores só dos tokens de `src/theme` (`verified` no selo).
@@ -356,7 +359,7 @@ nearbyPlacePageSchema, { ip })`; devolve `null` em qualquer erro (registado com 
 `places.guidance.title` ("Leva-o a um veterinário para ler o microchip" / "Take it to a vet to read the
 microchip") · `places.guidance.{why,whySeenOnStreet,callFirst,listTitle,listTitleLastSeen,listTitleNearYou,
 listTitleSentPoint,showMore,loading,offline,error,retry,empty,findNearMe,locating,locationDenied,call,callA11y,
-directions,directionsA11y,openOrgA11y,openOrgHint,distance}` · `places.hours.{days.{Mo…Su,PH},open24h,allDay,closed}` ·
+directions,directionsA11y,openOrgHint,distance}` · `places.hours.{days.{Mo…Su,PH},open24h,allDay,closed}` ·
 `places.attribution` ("© contribuidores do OpenStreetMap" / "© OpenStreetMap contributors"). Os rótulos de
 acessibilidade levam o nome do local ("Ligar para {{name}}", "Direções para {{name}}"). Web: `copy.ts` →
 `alert.guidanceTitle` e `qr.guidanceTitle` ("Se não conseguires falar com o dono").

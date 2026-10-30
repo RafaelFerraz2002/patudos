@@ -1,8 +1,9 @@
+import { roundPlacePoint } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { placesApi } from '@/api/places';
-import { placesKeys, roundPlacePoint, useNearbyPlaces } from './queries';
+import { placesKeys, useNearbyPlaces } from './queries';
 
 jest.mock('@/api/places', () => ({ placesApi: { guidance: jest.fn() } }));
 jest.mock('@/auth/user-storage', () => ({

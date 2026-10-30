@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   type Custody,
+  hasOsmPlaces,
   type LatLng,
   type NearbyPlace,
   OSM_COPYRIGHT_URL,
+  placeHours,
   PLACES_GUIDANCE_RADIUS_KM,
 } from '@patudos/shared';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -22,9 +25,13 @@ import { ButtonRow } from '@/components/ui/ButtonRow';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { openDirections } from '@/features/organizations/links';
 import { openPhoneCall } from '@/lib/phone';
+import { useIsOnline } from '@/offline/use-online';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
-import { formatKm, hasOsmPlaces, oneLineHours } from './format';
+import { formatKm, hoursLabels } from './format';
 import { useNearbyPlaces } from './queries';
+
+/** Rows shown before "Ver mais locais": the card sits above the report itself (DES-1). */
+export const PLACES_SHOWN_FIRST = 3;
 
 interface Props {
   /** A point the app already has (the report's exact place or the form's pin); never asked for. */
@@ -34,14 +41,16 @@ interface Props {
 }
 
 /**
- * "Leva-o a um veterinário para ler o microchip (SIAC)": why, then the nearest verified
- * organizations and OpenStreetMap vets/shelters (nearest first) with "Ligar" and "Direções".
- * The title and why need no network; offline the list waits paused until it comes back (R10).
+ * "Leva-o a um veterinário para ler o microchip": why, then the nearest verified organizations
+ * and OpenStreetMap vets/shelters (nearest first) with "Ligar" and "Direções" — the first 3,
+ * the rest behind "Ver mais locais". The title and why need no network; offline (NetInfo) the
+ * list waits and loads when the connection comes back (R10).
  */
 export function FoundGuidanceCard({ point, custody }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const query = useNearbyPlaces(point);
+  const online = useIsOnline();
+  const query = useNearbyPlaces(point, online);
 
   return (
     <View
@@ -57,7 +66,7 @@ export function FoundGuidanceCard({ point, custody }: Props) {
         )}
       </Text>
       <View accessibilityLiveRegion="polite" style={styles.state}>
-        {query.isPaused ? (
+        {!online && !query.data ? (
           <Text style={[styles.body, { color: colors.muted }]}>{t('places.guidance.offline')}</Text>
         ) : query.isPending ? (
           <ActivityIndicator
@@ -91,14 +100,27 @@ export function FoundGuidanceCard({ point, custody }: Props) {
 function PlaceList({ places }: { places: NearbyPlace[] }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? places : places.slice(0, PLACES_SHOWN_FIRST);
+  const hidden = places.length - shown.length;
   return (
     <View testID="found-guidance-list" style={styles.list}>
       <Text style={[styles.listTitle, { color: colors.text }]} accessibilityRole="header">
         {t('places.guidance.listTitle')}
       </Text>
-      {places.map((place) => (
+      {/* OSM hours are often out of date, and not every place reads chips. */}
+      <Text style={[styles.detail, { color: colors.muted }]}>{t('places.guidance.callFirst')}</Text>
+      {shown.map((place) => (
         <PlaceRow key={`${place.source}:${place.id}`} place={place} />
       ))}
+      {hidden > 0 ? (
+        <Button
+          testID="found-guidance-more"
+          label={t('places.guidance.showMore', { count: hidden })}
+          variant="secondary"
+          onPress={() => setExpanded(true)}
+        />
+      ) : null}
       {hasOsmPlaces(places) ? (
         <Pressable
           accessibilityRole="link"
@@ -123,7 +145,7 @@ function PlaceRow({ place }: { place: NearbyPlace }) {
   const kind = place.org ? t(`org.kind.${place.org.kind}`) : t(`places.kind.${place.kind}`);
   const distance = t('places.guidance.distance', { km: formatKm(place.distanceKm, i18n.language) });
   const meta = `${kind} · ${distance}`;
-  const hours = oneLineHours(place.openingHours);
+  const hours = placeHours(place, hoursLabels(t));
   const details = [meta, place.addressText, hours].filter(Boolean).join(', ');
   const org = place.org;
 
@@ -150,7 +172,7 @@ function PlaceRow({ place }: { place: NearbyPlace }) {
         <Text style={[styles.detail, { color: colors.text }]}>{place.addressText}</Text>
       ) : null}
       {hours ? (
-        <Text style={[styles.detail, { color: colors.muted }]} numberOfLines={1}>
+        <Text style={[styles.detail, { color: colors.muted }]} numberOfLines={3}>
           {hours}
         </Text>
       ) : null}
@@ -158,12 +180,13 @@ function PlaceRow({ place }: { place: NearbyPlace }) {
   );
 
   return (
-    <View style={[styles.row, { borderColor: org ? colors.verified : colors.border }]}>
+    <View style={[styles.row, { borderColor: colors.border }]}>
       {org ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={t('places.guidance.openOrgA11y', { name: place.name })}
-          accessibilityHint={details}
+          // What the row is in the label (read even with hints off); what the tap does in the hint.
+          accessibilityLabel={`${place.name}, ${t('org.badge.label')}, ${details}`}
+          accessibilityHint={t('places.guidance.openOrgHint')}
           onPress={() =>
             router.push({ pathname: '/organizations/[slug]', params: { slug: org.publicSlug } })
           }

@@ -30,7 +30,6 @@ export const places = {
     callA11y: 'Ligar para {{name}}',
     directions: 'Direções',
     directionsA11y: 'Direções para {{name}}',
-    openOrgA11y: 'Abrir o perfil de {{name}}',
     openOrgHint: 'Abre o perfil da organização',
     distance: '{{km}} km',
   },

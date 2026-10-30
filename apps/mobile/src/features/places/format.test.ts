@@ -1,4 +1,13 @@
-import { formatKm, hasOsmPlaces, oneLineHours } from './format';
+import { placeHours } from '@patudos/shared';
+import { i18n, initI18n } from '@/i18n';
+import { formatKm, hoursLabels } from './format';
+
+jest.mock('@/i18n/locale-storage', () => ({
+  getStoredLocale: () => 'pt-PT',
+  setStoredLocale: jest.fn(),
+}));
+
+beforeAll(() => initI18n());
 
 describe('place formatting', () => {
   it('distance with one decimal in the app language', () => {
@@ -7,18 +16,13 @@ describe('place formatting', () => {
     expect(formatKm(0.4, 'en')).toBe('0.4');
   });
 
-  it('opening hours on one line', () => {
-    expect(oneLineHours('Segunda a sexta: 10h–18h\nSábado: 10h–13h')).toBe(
-      'Segunda a sexta: 10h–18h · Sábado: 10h–13h',
+  it('OSM opening hours in the app language through the shared formatter', () => {
+    const labels = hoursLabels(i18n.t.bind(i18n));
+    expect(placeHours({ source: 'OSM', openingHours: 'Mo-Fr 09:00-19:00' }, labels)).toBe(
+      'Seg–Sex 09:00–19:00',
     );
-    expect(oneLineHours('Mo-Fr 09:00-19:00')).toBe('Mo-Fr 09:00-19:00');
-    expect(oneLineHours('  \n ')).toBeNull();
-    expect(oneLineHours(null)).toBeNull();
-  });
-
-  it('attribution only when an OSM place is listed', () => {
-    expect(hasOsmPlaces([{ source: 'ORG' }, { source: 'OSM' }])).toBe(true);
-    expect(hasOsmPlaces([{ source: 'ORG' }])).toBe(false);
-    expect(hasOsmPlaces([])).toBe(false);
+    expect(placeHours({ source: 'OSM', openingHours: 'Mo-Su 00:00-24:00' }, labels)).toBe(
+      'Aberto 24 horas',
+    );
   });
 });

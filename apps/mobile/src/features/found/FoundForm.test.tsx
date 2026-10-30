@@ -1,7 +1,7 @@
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import NetInfo from '@react-native-community/netinfo';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { placesApi } from '@/api/places';
 import { initI18n } from '@/i18n';
 import { FoundForm } from './FoundForm';
 import { useCreateFoundReport } from './queries';
@@ -39,7 +39,9 @@ jest.mock('@/features/alerts/LocationPicker', () => {
 });
 jest.mock('@/features/alerts/DateTimeField', () => ({ DateTimeField: () => null }));
 jest.mock('@/notifications/push-prompt', () => ({ askForPushAt: jest.fn(async () => {}) }));
-jest.mock('@/api/places', () => ({ placesApi: { guidance: jest.fn() } }));
+jest.mock('@/api/places', () => ({
+  placesApi: { guidance: jest.fn(() => new Promise(() => {})) },
+}));
 jest.mock('./queries', () => ({ useCreateFoundReport: jest.fn() }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
@@ -72,7 +74,7 @@ beforeEach(() => {
   mockPin = null;
   (useCreateFoundReport as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
 });
-afterEach(() => onlineManager.setOnline(true));
+afterEach(() => jest.mocked(NetInfo.addEventListener).mockImplementation(() => jest.fn()));
 
 describe('FoundForm (PROD-19)', () => {
   it('starts with the photo ("Foto do animal"), then species, size, colours and the place', async () => {
@@ -86,7 +88,14 @@ describe('FoundForm (PROD-19)', () => {
 describe('FoundForm queued offline (found guidance, R10)', () => {
   it('shows the guidance with the pin and custody between the notice and "Voltar"', async () => {
     mockPin = { lat: 41.157_94, lng: -8.629_12 };
-    onlineManager.setOnline(false);
+    // NetInfo says offline as soon as the card subscribes.
+    jest.mocked(NetInfo.addEventListener).mockImplementation((listener) => {
+      (listener as (s: { isConnected: boolean; isInternetReachable: boolean }) => void)({
+        isConnected: false,
+        isInternetReachable: false,
+      });
+      return jest.fn();
+    });
     const mutate = jest.fn((_vars, { onSuccess }) => onSuccess({ queued: true }));
     (useCreateFoundReport as jest.Mock).mockReturnValue({ mutate, isPending: false });
     await render(<FoundForm />, { wrapper });
@@ -98,12 +107,12 @@ describe('FoundForm queued offline (found guidance, R10)', () => {
 
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('found-guidance')).toBeTruthy();
-    expect(screen.getByText('Leva-o a um veterinário para ler o microchip (SIAC)')).toBeTruthy();
-    // No network yet: the list waits (the query is paused, nothing was asked).
+    expect(screen.getByText('Leva-o a um veterinário para ler o microchip')).toBeTruthy();
+    // No network yet: the list waits (never the "could not load" error).
     expect(
       screen.getByText('Sem rede. A lista de locais aparece quando voltares a ter ligação.'),
     ).toBeTruthy();
-    expect(placesApi.guidance).not.toHaveBeenCalled();
+    expect(screen.queryByText('Não foi possível carregar os locais.')).toBeNull();
     const queued = position('Sem rede: o registo fica guardado');
     const guidance = position('Leva-o a um veterinário');
     expect(queued).toBeLessThan(guidance);

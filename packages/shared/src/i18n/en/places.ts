@@ -31,7 +31,6 @@ export const places: DeepStringify<typeof ptPlaces> = {
     callA11y: 'Call {{name}}',
     directions: 'Directions',
     directionsA11y: 'Directions to {{name}}',
-    openOrgA11y: "Open {{name}}'s profile",
     openOrgHint: "Opens the organization's profile",
     distance: '{{km}} km',
   },
