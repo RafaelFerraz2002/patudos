@@ -50,7 +50,6 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ tok
       }}
     >
       {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- rendered by ImageResponse, not a page
         <img
           src={photo}
           alt=""
