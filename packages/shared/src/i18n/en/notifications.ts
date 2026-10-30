@@ -42,6 +42,8 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     approvedBody: '{{name}} now has a public page and the Verified badge.',
     rejectedTitle: 'Organization request not approved',
     rejectedBody: 'Reason: {{reason}}. You can fix it and resubmit.',
+    revokedTitle: "Your organization's verification was withdrawn",
+    revokedBody: 'Reason: {{reason}}.',
   },
   prompt: {
     alertCreated: 'Want to know as soon as someone sees it?',

@@ -62,6 +62,17 @@ describe('pushCopy', () => {
       title: 'Pedido de organização não aprovado',
       body: 'Motivo: Falta a morada completa. Podes corrigir e reenviar.',
     });
+    // Revoking a verified organization is not a rejected request.
+    expect(
+      pushCopy(
+        'ORG_VERIFICATION',
+        { ...rejected, revoked: true, reason: 'Usa o NIF de outra associação' },
+        'pt-PT',
+      ),
+    ).toEqual({
+      title: 'A verificação da tua organização foi retirada',
+      body: 'Motivo: Usa o NIF de outra associação.',
+    });
   });
 
   it('renders missing params as an empty string', () => {

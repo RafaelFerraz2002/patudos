@@ -43,6 +43,16 @@ describe('notificationText (pt-PT)', () => {
     ).toBe(
       'Pedido de organização não aprovado. Motivo: Falta a morada completa. Podes corrigir e reenviar.',
     );
+    expect(
+      text(
+        n('ORG_VERIFICATION', {
+          organizationId: ALERT,
+          status: 'REJECTED',
+          revoked: true,
+          reason: 'Usa o NIF de outra associação.',
+        }),
+      ),
+    ).toBe('A verificação da tua organização foi retirada. Motivo: Usa o NIF de outra associação.');
   });
 
   it('ALERT_NEARBY: name and distance with the locale decimal separator', () => {

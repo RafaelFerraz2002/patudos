@@ -37,6 +37,8 @@ export const notifications = {
     approvedBody: '{{name}} já tem página pública e selo Verificado.',
     rejectedTitle: 'Pedido de organização não aprovado',
     rejectedBody: 'Motivo: {{reason}}. Podes corrigir e reenviar.',
+    revokedTitle: 'A verificação da tua organização foi retirada',
+    revokedBody: 'Motivo: {{reason}}.',
   },
   prompt: {
     alertCreated: 'Queres saber logo quando alguém o vir?',

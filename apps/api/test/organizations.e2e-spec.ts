@@ -282,6 +282,7 @@ describe('organizations (e2e)', () => {
       name: org.name,
       status: 'VERIFIED',
       reason: null,
+      revoked: false,
     });
 
     const profile = await http()
@@ -452,9 +453,13 @@ describe('organizations (e2e)', () => {
     });
     await http().get(`/v1/organizations/${org.publicSlug}`).expect(404);
     await http().get(`/v1/public/organizations/${org.publicSlug}`).expect(404);
-    expect(
-      (await inbox(a)).filter((n) => n.type === 'ORG_VERIFICATION'),
-    ).toHaveLength(3);
+    const all = (await inbox(a)).filter((n) => n.type === 'ORG_VERIFICATION');
+    expect(all).toHaveLength(3);
+    expect(all[0]?.payload).toMatchObject({
+      status: 'REJECTED',
+      revoked: true,
+    });
+    expect(all[2]?.payload).toMatchObject({ revoked: false });
 
     await http()
       .get('/v1/admin/organizations/00000000-0000-4000-8000-000000000000')

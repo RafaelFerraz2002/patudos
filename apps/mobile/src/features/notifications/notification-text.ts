@@ -19,10 +19,11 @@ export function notificationText(
   const { payload } = notification;
   if (notification.type === 'ORG_VERIFICATION') {
     if (payload.status === 'VERIFIED') return t('notifications.ORG_VERIFICATION.approvedTitle');
-    const title = t('notifications.ORG_VERIFICATION.rejectedTitle');
-    // Rejected or revoked: the reason is what to fix before resubmitting.
+    // A revoked verification is not a rejected request (no "resubmit" invitation).
+    const kind = payload.revoked === true ? 'revoked' : 'rejected';
+    const title = t(`notifications.ORG_VERIFICATION.${kind}Title`);
     return typeof payload.reason === 'string' && payload.reason.trim()
-      ? `${title}. ${t('notifications.ORG_VERIFICATION.rejectedBody', { reason: payload.reason.trim().replace(/\.$/, '') })}`
+      ? `${title}. ${t(`notifications.ORG_VERIFICATION.${kind}Body`, { reason: payload.reason.trim().replace(/\.$/, '') })}`
       : title;
   }
   const text = (key: string) => {

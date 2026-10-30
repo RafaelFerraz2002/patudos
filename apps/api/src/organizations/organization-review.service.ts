@@ -143,6 +143,8 @@ export class OrganizationReviewService {
         name: org.name,
         status,
         reason,
+        // Revoking a VERIFIED organization reads differently from rejecting a request.
+        revoked: status === 'REJECTED' && org.verificationStatus === 'VERIFIED',
       }),
     );
     return this.get(id);
