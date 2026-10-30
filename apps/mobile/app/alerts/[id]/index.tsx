@@ -26,10 +26,10 @@ import { TextLink } from '@/components/ui/TextLink';
 import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
 import { alertAnimalAttributes } from '@/features/alerts/attributes';
-import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
 import { useHandledHaveIts } from '@/features/alerts/handled-have-it-store';
 import { HaveItCard, latestHaveIt } from '@/features/alerts/HaveItCard';
+import { formatLastSeen } from '@/features/alerts/last-seen';
 import { useAlert, useAlertSightings } from '@/features/alerts/queries';
 import { SightingRow } from '@/features/alerts/SightingRow';
 import { TrailMap, trailSteps } from '@/features/alerts/TrailMap';
@@ -38,7 +38,7 @@ import { getErrorCode } from '@/features/auth/error-message';
 import { useOpenConversation } from '@/features/chat/use-open-conversation';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
-import { formatRelativeTime } from '@/features/posts/time';
+import { sexContext } from '@/i18n/sex-context';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 export default function AlertDetailScreen() {
@@ -156,8 +156,8 @@ function AlertDetail({
     return () => clearTimeout(timer);
   }, [counting, alert.createdAt, onPoll]);
   const now = new Date();
-  const lastSeenRelative = formatRelativeTime(alert.lastSeenAt, now, i18n.language, t);
-  const lastSeenAbsolute = formatDateTime(alert.lastSeenAt, i18n.language);
+  const lastSeen = formatLastSeen(alert.lastSeenAt, now, i18n.language, t);
+  const sexCtx = sexContext(alert.animal.sex);
   const trail = sightings.data ?? [];
   // Trail numbers (oldest = 1), the same as the markers on the map ("Está comigo" has none).
   const steps = trailSteps(trail);
@@ -250,7 +250,7 @@ function AlertDetail({
             <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
               {alert.animal.name}
             </Text>
-            <AlertStatusBadge status={alert.status} />
+            <AlertStatusBadge status={alert.status} sex={alert.animal.sex} />
           </View>
           <Text style={[styles.muted, { color: colors.muted }]}>
             {alertAnimalAttributes(alert.animal, t, i18n.language)}
@@ -320,12 +320,7 @@ function AlertDetail({
             <Text style={[styles.label, { color: colors.muted }]}>
               {t('alerts.detail.lastSeen')}
             </Text>
-            <Text style={[styles.value, { color: colors.text }]}>
-              {lastSeenRelative}
-              {lastSeenAbsolute && lastSeenAbsolute !== lastSeenRelative
-                ? ` · ${lastSeenAbsolute}`
-                : ''}
-            </Text>
+            <Text style={[styles.value, { color: colors.text }]}>{lastSeen}</Text>
           </View>
           {lastSeenPoint ? (
             <TextLink
@@ -393,7 +388,7 @@ function AlertDetail({
                 {/* Closing the alert happens once, at the end: secondary (a sheet confirms it). */}
                 <Button
                   testID="alert-mark-found"
-                  label={t('alerts.detail.markFound')}
+                  label={t('alerts.detail.markFound', { context: sexCtx })}
                   variant="secondary"
                   onPress={() => setSheet('found')}
                 />
@@ -452,7 +447,11 @@ function AlertDetail({
                 onAction={() => void sightings.refetch()}
               />
             ) : trail.length === 0 ? (
-              <StateView kind="empty" icon="eye-outline" title={t('alerts.detail.noSightings')} />
+              <StateView
+                kind="empty"
+                icon="eye-outline"
+                title={t('alerts.detail.noSightings', { context: sexCtx })}
+              />
             ) : (
               // Newest first; the number matches the marker on the trail map (oldest = 1).
               trail

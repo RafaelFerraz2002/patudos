@@ -1,10 +1,11 @@
-import { type AlertStatus } from '@patudos/shared';
+import { type AlertStatus, type Sex } from '@patudos/shared';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
+import { sexContext } from '@/i18n/sex-context';
 import { radius, spacing, useTheme } from '@/theme';
 
-/** "Desaparecido" / "Encontrado" / "Cancelado" pill. */
-export function AlertStatusBadge({ status }: { status: AlertStatus }) {
+/** "Desaparecido(a)" / "Encontrado(a)" / "Cancelado" pill, in the animal's gender. */
+export function AlertStatusBadge({ status, sex }: { status: AlertStatus; sex?: Sex | null }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const tint =
@@ -14,7 +15,9 @@ export function AlertStatusBadge({ status }: { status: AlertStatus }) {
       testID="alert-status-badge"
       style={[styles.badge, { borderColor: tint, backgroundColor: colors.surface }]}
     >
-      <Text style={[styles.text, { color: tint }]}>{t(`alerts.status.${status}`)}</Text>
+      <Text style={[styles.text, { color: tint }]}>
+        {t(`alerts.status.${status}`, { context: sexContext(sex) })}
+      </Text>
     </View>
   );
 }

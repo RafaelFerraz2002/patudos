@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { type Sighting } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import { Linking, StyleSheet, Text, View } from 'react-native';
-import { Button } from '@/components/ui/Button';
+import { StyleSheet, Text, View } from 'react-native';
+import { ContactActions } from '@/features/contact/ContactActions';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -102,22 +102,14 @@ export function SightingRow({ sighting, step, onMessage, messagePending, focused
           ) : null}
         </View>
       ) : null}
-      {sighting.reporter && onMessage ? (
-        <Button
-          testID="sighting-message"
-          label={t('sightings.item.sendMessage')}
-          variant="secondary"
-          onPress={onMessage}
-          loading={messagePending}
-        />
-      ) : null}
-      {phone ? (
-        <Button
-          label={t('sightings.item.callNumber', { phone })}
-          variant="secondary"
-          onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`)}
-        />
-      ) : null}
+      <ContactActions
+        phone={phone}
+        onMessage={sighting.reporter ? onMessage : undefined}
+        messagePending={messagePending}
+        // "Está comigo" is as actionable here as on the pinned card; plain sightings stay quiet.
+        emphasis={haveIt ? 'strong' : 'quiet'}
+        testIDPrefix="sighting"
+      />
     </View>
   );
 }

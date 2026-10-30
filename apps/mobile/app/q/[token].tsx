@@ -13,6 +13,7 @@ import { AlertCard } from '@/features/alerts/AlertCard';
 import { breedName } from '@/features/animals/labels';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { usePublicQr } from '@/features/qr/queries';
+import { sexContext } from '@/i18n/sex-context';
 import { QrFoundForm } from '@/features/qr/QrFoundForm';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -125,7 +126,13 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
       </View>
 
       {activeAlert ? (
-        <Notice kind="info" text={t('qr.found.activeAlertBanner', { name: animal.name })} />
+        <Notice
+          kind="info"
+          text={t('qr.found.activeAlertBanner', {
+            name: animal.name,
+            context: sexContext(animal.sex),
+          })}
+        />
       ) : null}
 
       {isOwner ? (

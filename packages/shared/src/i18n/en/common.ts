@@ -23,6 +23,8 @@ export const common: DeepStringify<typeof ptCommon> = {
     confirm: 'Confirm',
     now: 'Now',
     call: 'Call',
+    callFailedTitle: "Couldn't start the call",
+    callFailedBody: "This device can't make calls. Call {{phone}} from another phone.",
     openInMaps: 'Open in maps',
     useMyLocation: 'Use my location',
     offlineQueued: 'Offline: saved on your phone, it will be sent automatically.',

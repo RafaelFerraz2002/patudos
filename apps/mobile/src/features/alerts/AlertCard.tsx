@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatRelativeTime } from '@/features/posts/time';
 import { formatKm } from '@/lib/format';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+import { sexContext } from '@/i18n/sex-context';
 import { AlertStatusBadge } from './AlertStatusBadge';
 
 const THUMB = 72;
@@ -35,7 +36,7 @@ export function AlertCard({ alert, onPress, showDistance }: Props) {
       accessibilityRole="button"
       accessibilityLabel={[
         alert.animal.name,
-        t(`alerts.status.${alert.status}`),
+        t(`alerts.status.${alert.status}`, { context: sexContext(alert.animal.sex) }),
         species,
         lastSeen,
         distance,
@@ -69,7 +70,7 @@ export function AlertCard({ alert, onPress, showDistance }: Props) {
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {alert.animal.name}
           </Text>
-          <AlertStatusBadge status={alert.status} />
+          <AlertStatusBadge status={alert.status} sex={alert.animal.sex} />
         </View>
         <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
           {species}

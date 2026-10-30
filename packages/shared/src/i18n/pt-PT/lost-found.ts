@@ -43,7 +43,13 @@ const map = {
 };
 
 const alerts = {
-  status: { ACTIVE: 'Desaparecido', FOUND: 'Encontrado', CANCELLED: 'Cancelado' },
+  status: {
+    ACTIVE: 'Desaparecido',
+    ACTIVE_female: 'Desaparecida',
+    FOUND: 'Encontrado',
+    FOUND_female: 'Encontrada',
+    CANCELLED: 'Cancelado',
+  },
   form: {
     title: 'Alerta de desaparecimento',
     animal: 'Animal',
@@ -91,7 +97,9 @@ const alerts = {
     sightings: 'Avistamentos',
     sightingsTitle: 'Avistamentos ({{count}})',
     noSightings: 'Ainda ninguém o viu. Partilha o alerta para chegar a mais pessoas.',
+    noSightings_female: 'Ainda ninguém a viu. Partilha o alerta para chegar a mais pessoas.',
     markFound: 'Já o encontrei',
+    markFound_female: 'Já a encontrei',
     cancel: 'Cancelar alerta',
     share: 'Partilhar',
     poster: 'Cartaz para imprimir',
@@ -195,7 +203,7 @@ const sightings = {
     approximate: 'Local aproximado',
     noLocation: 'Local não indicado',
     call: 'Ligar',
-    callNumber: 'Ligar · {{phone}}',
+    callNumber: 'Ligar para {{phone}}',
     sendMessage: 'Enviar mensagem',
   },
 };

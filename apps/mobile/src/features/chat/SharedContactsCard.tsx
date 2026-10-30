@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatPhone, openPhoneCall } from '@/lib/phone';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 interface Props {
@@ -29,11 +30,11 @@ export function SharedContactsCard({ name, phone, email }: Props) {
       </Text>
       {phone ? (
         <ContactRow
-          text={t('chat.sharedPhone', { phone })}
+          text={t('chat.sharedPhone', { phone: formatPhone(phone) })}
           actionLabel={t('chat.callShort')}
-          accessibilityLabel={t('chat.callPhone', { phone })}
+          accessibilityLabel={t('chat.callPhone', { phone: formatPhone(phone) })}
           icon="call-outline"
-          url={`tel:${phone}`}
+          onPress={() => void openPhoneCall(phone, t)}
         />
       ) : null}
       {email ? (
@@ -42,7 +43,7 @@ export function SharedContactsCard({ name, phone, email }: Props) {
           actionLabel={t('chat.emailShort')}
           accessibilityLabel={t('chat.writeEmail', { email })}
           icon="mail-outline"
-          url={`mailto:${email}`}
+          onPress={() => void Linking.openURL(`mailto:${email}`).catch(() => undefined)}
         />
       ) : null}
     </View>
@@ -54,13 +55,13 @@ function ContactRow({
   actionLabel,
   accessibilityLabel,
   icon,
-  url,
+  onPress,
 }: {
   text: string;
   actionLabel: string;
   accessibilityLabel: string;
   icon: keyof typeof Ionicons.glyphMap;
-  url: string;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -71,7 +72,7 @@ function ContactRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        onPress={() => void Linking.openURL(url).catch(() => undefined)}
+        onPress={onPress}
         style={({ pressed }) => [
           styles.action,
           { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },

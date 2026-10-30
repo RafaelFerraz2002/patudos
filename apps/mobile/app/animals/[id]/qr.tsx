@@ -124,9 +124,7 @@ function QrContent({
         loading={actions.shareTagPending}
       />
       <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-        {info.scansCount > 0
-          ? `${t('qr.scans')} · ${t('qr.scansCount', { count: info.scansCount })}`
-          : t('qr.scans')}
+        {info.scansCount > 0 ? t('qr.scansTitle', { count: info.scansCount }) : t('qr.scans')}
       </Text>
     </View>
   );

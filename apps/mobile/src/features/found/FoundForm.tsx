@@ -271,6 +271,7 @@ export function FoundForm() {
           }}
           accessibilityLabel={t('found.form.custody')}
           testID="found-custody"
+          disabled={locked}
         />
       </Section>
 

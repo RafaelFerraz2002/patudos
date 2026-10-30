@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Toggle } from '@/components/ui/Toggle';
+import { formatPhone, openPhoneCall } from '@/lib/phone';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { useSession } from '@/auth/session-store';
 import { TextLink } from '@/components/ui/TextLink';
@@ -104,8 +105,8 @@ export function SharingSheet({
         <>
           {phone ? (
             <TextLink
-              label={t('chat.callPhone', { phone })}
-              onPress={() => void Linking.openURL(`tel:${phone}`).catch(() => undefined)}
+              label={t('chat.callPhone', { phone: formatPhone(phone) })}
+              onPress={() => void openPhoneCall(phone, t)}
             />
           ) : null}
           {email ? (

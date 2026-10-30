@@ -44,7 +44,13 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     closeCard: 'Close',
   },
   alerts: {
-    status: { ACTIVE: 'Missing', FOUND: 'Found', CANCELLED: 'Cancelled' },
+    status: {
+      ACTIVE: 'Missing',
+      ACTIVE_female: 'Missing',
+      FOUND: 'Found',
+      FOUND_female: 'Found',
+      CANCELLED: 'Cancelled',
+    },
     form: {
       title: 'Missing pet alert',
       animal: 'Pet',
@@ -93,7 +99,9 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       sightings: 'Sightings',
       sightingsTitle: 'Sightings ({{count}})',
       noSightings: 'No one has seen it yet. Share the alert to reach more people.',
+      noSightings_female: 'No one has seen her yet. Share the alert to reach more people.',
       markFound: "I've found it",
+      markFound_female: "I've found her",
       cancel: 'Cancel alert',
       share: 'Share',
       poster: 'Printable poster',
@@ -196,7 +204,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       approximate: 'Approximate location',
       noLocation: 'No location given',
       call: 'Call',
-      callNumber: 'Call · {{phone}}',
+      callNumber: 'Call {{phone}}',
       sendMessage: 'Send a message',
     },
   },

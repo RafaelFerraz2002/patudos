@@ -28,6 +28,7 @@ import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
 import { describeFollowError, useToggleFollow } from '@/features/animals/follow';
 import { breedName } from '@/features/animals/labels';
 import { MissingBanner } from '@/features/animals/MissingBanner';
+import { sexContext } from '@/i18n/sex-context';
 import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
@@ -104,7 +105,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       ? [{ label: t('animals.detail.marks'), value: animal.distinctiveMarks }]
       : []),
     {
-      label: t('animals.detail.neutered'),
+      label: t('animals.detail.neutered', { context: sexContext(animal.sex) }),
       value:
         animal.neutered === null
           ? t('animals.neutered.unknown')
@@ -141,7 +142,12 @@ function AnimalDetail({ animal }: { animal: Animal }) {
         </View>
         {animal.activeAlert ? (
           // Lost right now: impossible to miss, for everyone, right under the name.
-          <MissingBanner alert={animal.activeAlert} animalName={animal.name} isOwner={isOwner} />
+          <MissingBanner
+            alert={animal.activeAlert}
+            animalName={animal.name}
+            sex={animal.sex}
+            isOwner={isOwner}
+          />
         ) : null}
         {!isOwner ? (
           <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />

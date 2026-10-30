@@ -151,6 +151,25 @@ describe('AlertDetailScreen', () => {
     expect(screen.queryByText('Sinais distintivos')).toBeNull();
   });
 
+  it("copy in the animal's gender and the last-seen date once (DES-16)", async () => {
+    useSession.setState({ user: { id: OWNER } as PrivateUser });
+    api.get.mockResolvedValue({
+      ...baseAlert,
+      isMine: true,
+      notifiedCount: 3,
+      animal: { ...baseAlert.animal, name: 'Mia', sex: 'FEMALE' },
+    });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(await screen.findByText('Desaparecida')).toBeTruthy();
+    expect(screen.getByText('Já a encontrei')).toBeTruthy();
+    expect(
+      screen.getByText('Ainda ninguém a viu. Partilha o alerta para chegar a mais pessoas.'),
+    ).toBeTruthy();
+    // "há N … · dd/mm, hh:mm": relative and exact, never the day twice.
+    expect(screen.getByText(/^(agora|há .+) · \d{2}\/\d{2}, \d{2}:\d{2}$/)).toBeTruthy();
+  });
+
   it('owner: tells how many people nearby were notified', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
     api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });
@@ -255,7 +274,7 @@ describe('AlertDetailScreen', () => {
       const card = await screen.findByTestId('alert-have-it-card');
       expect(within(card).getByText('Alguém diz ter Bolinhas')).toBeTruthy();
       expect(within(card).getByText('Está comigo em casa')).toBeTruthy();
-      expect(within(card).getByText('Ligar · +351913000111')).toBeTruthy();
+      expect(within(card).getByText('Ligar para +351 913 000 111')).toBeTruthy();
       expect(within(card).getByText('Enviar mensagem')).toBeTruthy();
       expect(within(card).getByText('Ver os 2 avisos na lista')).toBeTruthy();
     });
