@@ -23,7 +23,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     typeALERT: 'Missing',
     typeFOUND: 'Found',
     typeSIGHTING: 'Sightings',
-    typeORG: 'Shelters and vets',
+    typeORG: 'Organizations',
     allSpecies: 'All species',
     emptyTitle: 'Nothing here',
     emptyBody: 'Zoom in or out to see lost alerts, found animals and sightings.',

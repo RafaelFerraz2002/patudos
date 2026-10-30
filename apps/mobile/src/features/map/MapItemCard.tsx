@@ -60,7 +60,7 @@ export function MapItemCard({ item, onClose }: Props) {
             {isOrg ? <VerifiedBadge variant="compact" /> : null}
           </View>
           <View style={[styles.typePill, { borderColor: tint }]}>
-            <View style={[styles.dot, { backgroundColor: tint }]} />
+            <View style={[styles.dot, isOrg && styles.square, { backgroundColor: tint }]} />
             <Text style={[styles.typeText, { color: colors.text }]}>
               {t(`map.type${item.type}`)}
             </Text>
@@ -119,6 +119,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  square: { borderRadius: 2 },
   typeText: { fontSize: 13, fontWeight: '600' },
   meta: { fontSize: 14 },
 });

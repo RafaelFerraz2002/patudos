@@ -35,9 +35,9 @@ beforeEach(() => {
 });
 
 describe('map organizations layer', () => {
-  it('"Abrigos e veterinários" is on by default and toggles the ORG layer', async () => {
+  it('"Organizações" is on by default and toggles the ORG layer', async () => {
     await render(<MapFilters />);
-    const chip = screen.getByLabelText('Abrigos e veterinários');
+    const chip = screen.getByLabelText('Organizações');
     expect(chip.props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(chip);
     expect(useMapStore.getState().types).toEqual(['ALERT', 'FOUND', 'SIGHTING']);

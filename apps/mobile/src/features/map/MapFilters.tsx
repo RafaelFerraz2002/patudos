@@ -93,6 +93,8 @@ function TypeChip({
       <View
         style={[
           styles.dot,
+          // Same shape as the marker: organizations are squares (not told apart by colour alone).
+          type === 'ORG' && styles.square,
           { backgroundColor: selected ? colors.surface : color, borderColor: colors.surface },
         ]}
       />
@@ -117,5 +119,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  square: { borderRadius: 2 },
   label: { fontSize: 15, fontWeight: '600' },
 });
