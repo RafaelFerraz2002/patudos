@@ -28,6 +28,8 @@ const user = {
   phone: null,
   locale: 'pt-PT',
   role: 'USER',
+  accountType: 'PERSONAL',
+  org: null,
 } satisfies PrivateUser;
 const tokens = { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) };
 

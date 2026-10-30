@@ -55,6 +55,9 @@ export function routeForNotification(
       const animalId = id(data, 'animalId');
       return animalId ? `/animals/${animalId}/qr` : null;
     }
+    case 'ORG_VERIFICATION':
+      // Approved, rejected or revoked: the status screen says which and what to do next.
+      return '/profile/organization';
     default:
       return null;
   }

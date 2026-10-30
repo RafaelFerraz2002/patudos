@@ -10,5 +10,8 @@ export function typeColor(type: MapItemType, colors: ThemeColors): string {
       return colors.success;
     case 'SIGHTING':
       return colors.muted;
+    case 'ORG':
+      // Verified organizations: the blue of the "Verificado" seal.
+      return colors.verified;
   }
 }

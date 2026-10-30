@@ -3,6 +3,7 @@ import { COMMON_ERROR_CODES, MEDIA_ERROR_CODES } from '@patudos/shared';
 import { AppError } from '../common/errors/app-error.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
+import { toOrgRef } from '../organizations/org-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ErasureGeoRepository } from './erasure.geo.repository.js';
@@ -13,21 +14,47 @@ import {
   type UpdateMeDto,
 } from './dto/user.dto.js';
 
+const photoSelect = { id: true, status: true, variants: true } as const;
+/**
+ * What `toPublicDto` needs. `status` and the organization decide whether the user is a public
+ * organization (org-visibility.ts), whose name and logo then replace the personal ones.
+ */
 const publicSelect = {
   id: true,
   displayName: true,
   createdAt: true,
-  avatarPhoto: { select: { id: true, status: true, variants: true } },
+  status: true,
+  avatarPhoto: { select: photoSelect },
+  organization: {
+    select: {
+      publicSlug: true,
+      kind: true,
+      name: true,
+      verificationStatus: true,
+      // When the organization was requested: heldAt only for reports filed since (found.mapper).
+      createdAt: true,
+      logoPhoto: { select: photoSelect },
+    },
+  },
 } satisfies Prisma.UserSelect;
 
-type UserWithAvatar = Prisma.UserGetPayload<{ include: { avatarPhoto: true } }>;
-type PublicUserRow = Prisma.UserGetPayload<{ select: typeof publicSelect }>;
+const privateInclude = {
+  avatarPhoto: true,
+  organization: { select: publicSelect.organization.select },
+} satisfies Prisma.UserInclude;
+
+type PrivateUserRow = Prisma.UserGetPayload<{
+  include: typeof privateInclude;
+}>;
+export type PublicUserRow = Prisma.UserGetPayload<{
+  select: typeof publicSelect;
+}>;
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
   /** Include needed by toPrivateDto. */
-  readonly privateInclude = { avatarPhoto: true } satisfies Prisma.UserInclude;
+  readonly privateInclude = privateInclude;
   /** Select needed by toPublicDto (embed in other DTOs, e.g. animal.owner). */
   readonly publicSelect = publicSelect;
 
@@ -38,7 +65,29 @@ export class UsersService {
     private readonly erasureGeo: ErasureGeoRepository,
   ) {}
 
+  /**
+   * A public organization (decision 69) is shown with its name and logo (the account avatar
+   * when it has none) and the `org` badge ref; everyone else with their personal profile.
+   */
   toPublicDto(user: PublicUserRow): PublicUserDto {
+    const org = toOrgRef(user.organization, user.status);
+    const logo =
+      org && user.organization?.logoPhoto
+        ? toPhotoDto(user.organization.logoPhoto, this.storage)
+        : null;
+    return {
+      id: user.id,
+      displayName: org ? org.name : user.displayName,
+      avatar:
+        logo ??
+        (user.avatarPhoto ? toPhotoDto(user.avatarPhoto, this.storage) : null),
+      createdAt: user.createdAt.toISOString(),
+      org,
+    };
+  }
+
+  /** `GET /me`: always the personal name and avatar; `org` tells the app it is verified. */
+  toPrivateDto(user: PrivateUserRow): PrivateUserDto {
     return {
       id: user.id,
       displayName: user.displayName,
@@ -46,16 +95,12 @@ export class UsersService {
         ? toPhotoDto(user.avatarPhoto, this.storage)
         : null,
       createdAt: user.createdAt.toISOString(),
-    };
-  }
-
-  toPrivateDto(user: UserWithAvatar): PrivateUserDto {
-    return {
-      ...this.toPublicDto(user),
+      org: toOrgRef(user.organization, user.status),
       email: user.email,
       phone: user.phone,
       locale: user.locale as PrivateUserDto['locale'],
       role: user.role,
+      accountType: user.accountType,
     };
   }
 
@@ -158,6 +203,7 @@ export class UsersService {
           },
         },
         identities: { select: { provider: true, createdAt: true } },
+        organization: true,
       },
     });
     const [
@@ -263,6 +309,7 @@ export class UsersService {
         phone: user.phone,
         locale: user.locale,
         role: user.role,
+        accountType: user.accountType,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         avatar: user.avatarPhoto ? photoUrls(user.avatarPhoto) : null,
@@ -416,6 +463,30 @@ export class UsersService {
         reviewedAt: r.reviewedAt,
         createdAt: r.createdAt,
       })),
+      // Every field, NIF included, but not `verifiedById`: that identifies the admin.
+      organization: user.organization
+        ? {
+            id: user.organization.id,
+            kind: user.organization.kind,
+            name: user.organization.name,
+            publicSlug: user.organization.publicSlug,
+            description: user.organization.description,
+            addressText: user.organization.addressText,
+            location: points.organization,
+            phone: user.organization.phone,
+            website: user.organization.website,
+            contactEmail: user.organization.contactEmail,
+            openingHours: user.organization.openingHours,
+            logoPhotoId: user.organization.logoPhotoId,
+            nif: user.organization.nif,
+            verificationStatus: user.organization.verificationStatus,
+            rejectionReason: user.organization.rejectionReason,
+            submittedAt: user.organization.submittedAt,
+            verifiedAt: user.organization.verifiedAt,
+            createdAt: user.organization.createdAt,
+            updatedAt: user.organization.updatedAt,
+          }
+        : null,
       notifications: notifications.map((n) => exportNotification(n)),
       alertZone: alertZone
         ? {

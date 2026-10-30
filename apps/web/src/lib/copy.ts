@@ -9,11 +9,11 @@ export const copy = {
     intro:
       'A rede social dos animais de estimação em Portugal. Quando um animal desaparece, a comunidade local já está por perto para ajudar.',
     scope:
-      'Esta página web serve apenas para partilhar alertas de desaparecidos e páginas de coleiras com QR. Tudo o resto acontece na app.',
+      'Esta página web serve apenas para partilhar alertas de desaparecidos, páginas de coleiras com QR e páginas de organizações verificadas. Tudo o resto acontece na app.',
   },
   notFound: {
     title: 'Página não encontrada',
-    body: 'A ligação pode estar errada ou já não ser válida: o alerta pode ter sido removido, ou o código QR da coleira pode ter sido substituído por um novo.',
+    body: 'A ligação pode estar errada ou já não ser válida: o alerta pode ter sido removido, o código QR da coleira pode ter sido substituído por um novo, ou a organização pode já não estar disponível.',
     home: 'Ir para o início',
   },
   og: {
@@ -76,6 +76,7 @@ export const copy = {
     descriptionMissing:
       '{{name}} está dado/a como desaparecido/a. Se o encontraste, avisa o dono por esta página.',
     owner: 'Dono/a: {{name}}',
+    ownerLabel: 'Dono/a:',
     viewAlert: 'Ver o alerta',
     submitting: 'A avisar o dono…',
     failed: 'Não foi possível avisar o dono. Tenta outra vez.',
@@ -90,6 +91,21 @@ export const copy = {
     appTitle: 'Tens a app Patudos?',
     ogBody: 'Avisa o meu dono por esta página.',
     shareTitle: 'Partilha para ajudar {{name}} a voltar para casa',
+  },
+  orgPage: {
+    title: '{{name}} — Patudos',
+    phone: 'Telefone',
+    contactTitle: 'Contactos',
+    mapTitle: 'Onde fica',
+    foundReportsIntro:
+      'Animais encontrados que a organização publicou. Se um deles é teu, contacta a organização.',
+    foundAt: 'Encontrado a {{when}}',
+    noPhoto: 'Sem foto',
+    photoAlt: 'Foto do animal recolhido: {{attributes}}',
+    appTitle: 'Tens a app Patudos?',
+    openInApp: 'Abrir na app',
+    ogAlt: 'Organização verificada no Patudos',
+    verifiedSince: 'Verificada pela equipa Patudos a {{date}}',
   },
   share: {
     whatsapp: 'Partilhar no WhatsApp',

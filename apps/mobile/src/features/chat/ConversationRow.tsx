@@ -2,6 +2,7 @@ import { type Conversation } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { UserName } from '@/components/ui/UserName';
 import { Avatar } from '@/features/profile/Avatar';
 import { formatRelativeTime } from '@/features/posts/time';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
@@ -22,6 +23,7 @@ export function ConversationRow({ conversation, meId, onPress }: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const name = conversation.other?.displayName ?? t('chat.deletedUser');
+  const nameLabel = conversation.other?.org ? `${name}, ${t('org.badge.a11y')}` : name;
   const context = conversationContext(conversation, t, i18n.language);
   const last = conversation.lastMessage;
   const preview = !last
@@ -41,7 +43,9 @@ export function ConversationRow({ conversation, meId, onPress }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[name, context, preview, unreadLabel, when].filter(Boolean).join(', ')}
+      accessibilityLabel={[nameLabel, context, preview, unreadLabel, when]
+        .filter(Boolean)
+        .join(', ')}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -60,12 +64,15 @@ export function ConversationRow({ conversation, meId, onPress }: Props) {
       />
       <View style={styles.body}>
         <View style={styles.top}>
-          <Text
-            style={[styles.name, { color: colors.text }, unread > 0 ? styles.bold : null]}
-            numberOfLines={1}
-          >
-            {name}
-          </Text>
+          <View style={styles.nameWrap}>
+            <UserName
+              user={conversation.other}
+              fallback={name}
+              style={unread > 0 ? styles.nameUnread : styles.name}
+              // The whole row opens the conversation.
+              linkToOrg={false}
+            />
+          </View>
           <Text style={[styles.when, { color: colors.muted }]}>{when}</Text>
         </View>
         <Text style={[styles.context, { color: colors.muted }]} numberOfLines={1}>
@@ -113,7 +120,9 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1, gap: 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  name: { flex: 1, fontSize: 16, fontWeight: '600' },
+  nameWrap: { flex: 1, flexDirection: 'row' },
+  name: { fontSize: 16, fontWeight: '600' },
+  nameUnread: { fontSize: 16, fontWeight: '800' },
   bold: { fontWeight: '800' },
   when: { fontSize: 13 },
   context: { fontSize: 13 },

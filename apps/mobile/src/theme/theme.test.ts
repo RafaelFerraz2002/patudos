@@ -18,8 +18,8 @@ describe.each(Object.entries(palettes))('%s palette', (_name, colors) => {
     expect(contrast(colors.borderStrong, colors.background)).toBeGreaterThanOrEqual(3);
   });
 
-  it('text, muted and danger text meet AA (4.5:1) on surface and background', () => {
-    for (const fg of [colors.text, colors.muted, colors.danger])
+  it('text, muted, danger and verified text meet AA (4.5:1) on surface and background', () => {
+    for (const fg of [colors.text, colors.muted, colors.danger, colors.verified])
       for (const bg of [colors.surface, colors.background])
         expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });

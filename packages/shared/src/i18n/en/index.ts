@@ -7,6 +7,7 @@ import { common } from './common.js';
 import { lostFoundDicts } from './lost-found.js';
 import { moderation } from './moderation.js';
 import { notifications, zone } from './notifications.js';
+import { org } from './organizations.js';
 import { social } from './social.js';
 
 export const en: DeepStringify<typeof ptPT> = {
@@ -20,4 +21,5 @@ export const en: DeepStringify<typeof ptPT> = {
   notifications,
   zone,
   qr,
+  org,
 };

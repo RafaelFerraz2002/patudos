@@ -3,6 +3,7 @@ import { type Sighting } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
+import { UserName } from '@/components/ui/UserName';
 import { ContactActions } from '@/features/contact/ContactActions';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
@@ -34,7 +35,12 @@ export function SightingRow({ sighting, step, onMessage, messagePending, focused
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const when = formatRelativeTime(sighting.seenAt, new Date(), i18n.language, t);
-  const who = sighting.reporter?.displayName ?? t('sightings.item.anonymous');
+  const anonymous = t('sightings.item.anonymous');
+  const where = !sighting.locationProvided
+    ? t('sightings.item.noLocation')
+    : sighting.approximate
+      ? t('sightings.item.approximate')
+      : null;
   const phone = sighting.contactPhone;
   const haveIt = sighting.kind === 'HAVE_IT';
 
@@ -75,13 +81,19 @@ export function SightingRow({ sighting, step, onMessage, messagePending, focused
           <Text style={[styles.title, { color: colors.text }]}>
             {t(`sightings.kind.${sighting.kind}`)} · {when}
           </Text>
-          <Text style={[styles.meta, { color: colors.muted }]}>
-            {!sighting.locationProvided
-              ? `${who} · ${t('sightings.item.noLocation')}`
-              : sighting.approximate
-                ? `${who} · ${t('sightings.item.approximate')}`
-                : who}
-          </Text>
+          {sighting.reporter?.org ? (
+            // A verified organization: its name carries the seal and opens its profile.
+            <View style={styles.metaRow}>
+              <UserName user={sighting.reporter} style={{ ...styles.meta, color: colors.muted }} />
+              {where ? (
+                <Text style={[styles.meta, { color: colors.muted }]}>{` · ${where}`}</Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={[styles.meta, { color: colors.muted }]}>
+              {[sighting.reporter?.displayName ?? anonymous, where].filter(Boolean).join(' · ')}
+            </Text>
+          )}
         </View>
       </View>
       {sighting.note || sighting.photo ? (
@@ -128,7 +140,8 @@ const styles = StyleSheet.create({
   stepText: { fontSize: 13, fontWeight: '800' },
   flex: { flex: 1 },
   title: { fontSize: 15, fontWeight: '700' },
-  meta: { fontSize: 13 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  meta: { fontSize: 13, fontWeight: '400' },
   body: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   note: { flex: 1, fontSize: 15, lineHeight: 21 },
   thumb: { width: THUMB, height: THUMB, borderRadius: radius.sm },

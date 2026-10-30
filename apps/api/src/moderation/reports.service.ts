@@ -14,6 +14,7 @@ import {
 } from '../common/pagination/cursor.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { publicOrgWhere } from '../organizations/org-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
 import {
@@ -53,10 +54,14 @@ export class ReportsService {
     reporterId: string,
     dto: CreateReportDto,
   ): Promise<CreatedReportDto> {
+    const targetId =
+      dto.targetType === 'USER'
+        ? await this.userTargetId(dto.targetId)
+        : dto.targetId;
     const responsible = await this.responsibleUserId(
       this.prisma,
       dto.targetType,
-      dto.targetId,
+      targetId,
     );
     if (!responsible) {
       throw new AppError(
@@ -77,7 +82,7 @@ export class ReportsService {
         data: {
           reporterId,
           targetType: dto.targetType,
-          targetId: dto.targetId,
+          targetId,
           reason: dto.reason,
           details: dto.details ? dto.details : null,
         },
@@ -93,6 +98,24 @@ export class ReportsService {
       }
       throw err;
     }
+  }
+
+  /**
+   * A USER report from an organization's profile names the organization id: its account id is
+   * never in the public organization DTOs. Only a public organization resolves (it is the only
+   * one with a profile); the report is stored against the account, like any USER report.
+   */
+  private async userTargetId(id: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (user) return id;
+    const org = await this.prisma.organization.findFirst({
+      where: { id, ...publicOrgWhere },
+      select: { userId: true },
+    });
+    return org?.userId ?? id;
   }
 
   // ---------- admin queue ----------

@@ -4,6 +4,8 @@ import { SightingRow } from '@/features/alerts/SightingRow';
 import { initI18n } from '@/i18n';
 import { ScanRow } from './ScanRow';
 
+// The reporter's name links to an organization's profile (UserName).
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),
@@ -14,6 +16,7 @@ const RUI = {
   displayName: 'Rui',
   avatar: null,
   createdAt: '2026-01-01T00:00:00.000Z',
+  org: null,
 };
 
 const scan = (overrides: Partial<QrScan> = {}): QrScan => ({

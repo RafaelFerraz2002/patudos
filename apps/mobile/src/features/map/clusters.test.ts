@@ -8,6 +8,8 @@ const item = (i: number, overrides: Partial<MapItem> = {}): MapItem => ({
   lat: 41.15,
   lng: -8.61 + i * 0.002,
   species: 'DOG',
+  orgKind: null,
+  slug: null,
   title: `Animal ${i}`,
   thumb: null,
   at: '2026-09-26T10:00:00.000Z',
@@ -66,6 +68,18 @@ describe('mapItemRoute', () => {
 
   it('opens the found report for found animals', () => {
     expect(mapItemRoute(item(3, { type: 'FOUND', alertId: null }))).toBe(`/found/${item(3).id}`);
+  });
+
+  it('opens the profile for organizations', () => {
+    const org = item(5, {
+      type: 'ORG',
+      species: null,
+      alertId: null,
+      orgKind: 'VET',
+      slug: 'clinica-veterinaria-exemplo-lisboa',
+    });
+    expect(mapItemRoute(org)).toBe('/organizations/clinica-veterinaria-exemplo-lisboa');
+    expect(mapItemRoute({ ...org, slug: null })).toBeNull();
   });
 
   it('returns null for a sighting without its alert', () => {

@@ -45,7 +45,10 @@ export function clustersFor(index: MapIndex, bounds: Bounds, zoom: number): MapC
   });
 }
 
-/** Alerts and sightings open the alert; found animals open the found report. */
+/**
+ * Alerts and sightings open the alert; found animals open the found report; organizations
+ * open their profile.
+ */
 export function mapItemRoute(item: MapItem): Href | null {
   switch (item.type) {
     case 'ALERT':
@@ -54,5 +57,7 @@ export function mapItemRoute(item: MapItem): Href | null {
       return item.alertId ? `/alerts/${encodeURIComponent(item.alertId)}` : null;
     case 'FOUND':
       return `/found/${encodeURIComponent(item.id)}`;
+    case 'ORG':
+      return item.slug ? `/organizations/${encodeURIComponent(item.slug)}` : null;
   }
 }

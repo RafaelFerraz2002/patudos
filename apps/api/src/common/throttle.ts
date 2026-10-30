@@ -1,4 +1,6 @@
+import { type ExecutionContext } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { type AuthUser } from './auth/auth-user.js';
 
 /**
  * Per-route rate limits. Limits are read from the environment at class-definition time
@@ -39,9 +41,38 @@ export const UploadsThrottle = () => perMinute('THROTTLE_UPLOADS_LIMIT', 30);
 
 // --- Lost & found ---
 export const AlertsThrottle = () => perHour('THROTTLE_ALERTS_LIMIT', 10);
-export const FoundThrottle = () => perHour('THROTTLE_FOUND_LIMIT', 10);
+/**
+ * Found reports per hour for this caller: verified organizations register many animals they
+ * take in (decision 72), everyone else the personal limit.
+ */
+export function foundLimitFor(
+  user: Pick<AuthUser, 'verifiedOrg'> | undefined,
+  limits: { personal: number; organization: number },
+): number {
+  return user?.verifiedOrg ? limits.organization : limits.personal;
+}
+export const FoundThrottle = () => {
+  const limits = {
+    personal: Number(process.env.THROTTLE_FOUND_LIMIT ?? 10),
+    organization: Number(process.env.THROTTLE_ORG_FOUND_LIMIT ?? 60),
+  };
+  return Throttle({
+    default: {
+      limit: (ctx: ExecutionContext) =>
+        foundLimitFor(
+          ctx.switchToHttp().getRequest<{ user?: AuthUser }>().user,
+          limits,
+        ),
+      ttl: 3_600_000,
+    },
+  });
+};
 export const SightingsThrottle = () => perHour('THROTTLE_SIGHTINGS_LIMIT', 20);
 /** Anonymous web submissions (per IP). */
 export const PublicThrottle = () => perHour('THROTTLE_PUBLIC_LIMIT', 5);
 export const MessagesThrottle = () => perMinute('THROTTLE_MESSAGES_LIMIT', 30);
 export const DevicesThrottle = () => perMinute('THROTTLE_DEVICES_LIMIT', 10);
+
+// --- Organizations (per user) ---
+/** POST and PATCH /me/organization. */
+export const OrgThrottle = () => perHour('THROTTLE_ORG_LIMIT', 10);

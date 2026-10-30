@@ -9,7 +9,9 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { MyAnimalsSection } from '@/features/animals/MyAnimalsSection';
+import { UserName } from '@/components/ui/UserName';
 import { errorMessageKey } from '@/features/auth/error-message';
+import { useMyOrganization, usePendingOrganizationsCount } from '@/features/organizations/queries';
 import { ActionRow } from '@/features/profile/ActionRow';
 import { Avatar } from '@/features/profile/Avatar';
 import { exportErrorKey, useExportData } from '@/features/profile/use-export-data';
@@ -85,7 +87,7 @@ function SignedInProfile() {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileHeader user={user} />
         <MyAnimalsSection />
-        <ProfileActions isAdmin={user.role === 'ADMIN'} />
+        <ProfileActions user={user} />
       </ScrollView>
     </Screen>
   );
@@ -102,9 +104,12 @@ function ProfileHeader({ user }: { user: PrivateUser }) {
         accessibilityLabel={t('auth.profile.avatar', { name: user.displayName })}
       />
       <View style={styles.identity}>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {user.displayName}
-        </Text>
+        {/* The personal name (R3): the seal belongs to the organization, shown below. */}
+        <UserName
+          user={{ displayName: user.displayName, org: null }}
+          style={styles.name}
+          numberOfLines={2}
+        />
         <Text style={[styles.email, { color: colors.muted }]} numberOfLines={1}>
           {user.email}
         </Text>
@@ -113,7 +118,58 @@ function ProfileHeader({ user }: { user: PrivateUser }) {
   );
 }
 
-function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
+/**
+ * Personal account: "Sou uma associação, abrigo, veterinário ou canil" (the request form).
+ * Organization (any state): "A minha organização · <estado>" (the status screen).
+ */
+function OrganizationEntry({ user }: { user: PrivateUser }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const isOrg = user.accountType === 'ORGANIZATION';
+  // Personal accounts have none: skip the 404.
+  const mine = useMyOrganization(isOrg);
+  if (!isOrg) {
+    return (
+      <ActionRow
+        icon="business-outline"
+        label={t('org.entry.request')}
+        onPress={() => router.push('/profile/organization/edit')}
+      />
+    );
+  }
+  const status = mine.data?.verificationStatus;
+  return (
+    <ActionRow
+      icon="business-outline"
+      label={
+        status
+          ? t('org.entry.mineStatus', { status: t(`org.status.${status}`) })
+          : t('org.entry.mine')
+      }
+      onPress={() => router.push('/profile/organization')}
+    />
+  );
+}
+
+function OrganizationQueueEntry() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const pending = usePendingOrganizationsCount(true);
+  return (
+    <ActionRow
+      icon="business-outline"
+      label={
+        pending.data
+          ? t('org.entry.adminQueueCount', { count: pending.data })
+          : t('org.entry.adminQueue')
+      }
+      onPress={() => router.push('/admin/organizations')}
+    />
+  );
+}
+
+function ProfileActions({ user }: { user: PrivateUser }) {
+  const isAdmin = user.role === 'ADMIN';
   const { t } = useTranslation();
   const router = useRouter();
   const endSession = useEndSession();
@@ -143,6 +199,7 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
         label={t('zone.title')}
         onPress={() => router.push('/profile/alert-zone')}
       />
+      <OrganizationEntry user={user} />
       <ActionRow
         icon="download-outline"
         label={exportData.isPending ? t('auth.profile.exporting') : t('auth.profile.export')}
@@ -161,6 +218,7 @@ function ProfileActions({ isAdmin }: { isAdmin: boolean }) {
           onPress={() => router.push('/admin/reports')}
         />
       ) : null}
+      {isAdmin ? <OrganizationQueueEntry /> : null}
       <ActionRow
         icon="log-out-outline"
         label={t('auth.profile.signOut')}

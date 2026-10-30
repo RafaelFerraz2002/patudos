@@ -68,6 +68,8 @@ const alert: MapItem = {
   title: 'Bolinhas',
   thumb: null,
   at: '2026-09-26T10:00:00.000Z',
+  orgKind: null,
+  slug: null,
   alertId: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
 };
 
@@ -115,7 +117,7 @@ describe('MapTab', () => {
     expect(api.items).toHaveBeenCalledWith({
       bbox: '-8.635,41.125,-8.584,41.175',
       species: undefined,
-      types: 'ALERT,FOUND,SIGHTING',
+      types: 'ALERT,FOUND,SIGHTING,ORG',
     });
     expect(await screen.findByText(i18n.t('map.truncated'))).toBeTruthy();
 

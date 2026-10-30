@@ -28,6 +28,33 @@ const text = (notification: Notification) =>
   notificationText(notification, i18n.t.bind(i18n), i18n.language);
 
 describe('notificationText (pt-PT)', () => {
+  it('ORG_VERIFICATION: approved, or rejected with the reason', () => {
+    expect(
+      text(n('ORG_VERIFICATION', { organizationId: ALERT, status: 'VERIFIED', reason: null })),
+    ).toBe('A tua organização foi verificada');
+    expect(
+      text(
+        n('ORG_VERIFICATION', {
+          organizationId: ALERT,
+          status: 'REJECTED',
+          reason: 'Falta a morada completa',
+        }),
+      ),
+    ).toBe(
+      'Pedido de organização não aprovado. Motivo: Falta a morada completa. Podes corrigir e reenviar.',
+    );
+    expect(
+      text(
+        n('ORG_VERIFICATION', {
+          organizationId: ALERT,
+          status: 'REJECTED',
+          revoked: true,
+          reason: 'Usa o NIF de outra associação.',
+        }),
+      ),
+    ).toBe('A verificação da tua organização foi retirada. Motivo: Usa o NIF de outra associação.');
+  });
+
   it('ALERT_NEARBY: name and distance with the locale decimal separator', () => {
     expect(
       text(

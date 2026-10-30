@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react-native';
 import { initI18n } from '@/i18n';
 import { HaveItCard } from './HaveItCard';
 
+// The reporter's name links to an organization's profile (UserName).
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),

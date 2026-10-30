@@ -14,7 +14,10 @@ interface Props {
   onPress: (item: MapItem) => void;
 }
 
-/** One alert / found animal / sighting: a dot coloured by type inside a 44 pt touch target. */
+/**
+ * One alert / found animal / sighting (a dot) or organization (a rounded square), coloured by
+ * type inside a 44 pt touch target.
+ */
 export function MapMarker({ item, selected, onPress }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -34,6 +37,8 @@ export function MapMarker({ item, selected, onPress }: Props) {
         <View
           style={[
             styles.dot,
+            // A square for organizations: places, not animals (and not only told apart by colour).
+            item.type === 'ORG' && styles.square,
             {
               backgroundColor: typeColor(item.type, colors),
               borderColor: selected ? colors.text : colors.surface,
@@ -49,4 +54,5 @@ export function MapMarker({ item, selected, onPress }: Props) {
 const styles = StyleSheet.create({
   target: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
+  square: { borderRadius: 6 },
 });

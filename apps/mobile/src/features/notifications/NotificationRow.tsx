@@ -14,7 +14,16 @@ const ICON: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
   MATCH: 'git-compare-outline',
   MESSAGE: 'chatbubble-outline',
   QR_SCAN: 'qr-code-outline',
+  ORG_VERIFICATION: 'shield-checkmark-outline',
 };
+
+/** ORG_VERIFICATION: the verified shield only for an approval, never for a rejection. */
+function iconFor(n: Notification): keyof typeof Ionicons.glyphMap {
+  if (n.type === 'ORG_VERIFICATION' && n.payload.status !== 'VERIFIED') {
+    return 'close-circle-outline';
+  }
+  return ICON[n.type];
+}
 
 interface Props {
   notification: Notification;
@@ -46,7 +55,7 @@ export function NotificationRow({ notification, onPress }: Props) {
       ]}
     >
       <Ionicons
-        name={ICON[notification.type]}
+        name={iconFor(notification)}
         size={24}
         color={unread ? colors.primary : colors.muted}
         accessibilityElementsHidden

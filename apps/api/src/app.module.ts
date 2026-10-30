@@ -22,6 +22,7 @@ import { MapModule } from './map/map.module.js';
 import { MediaModule } from './media/media.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { PublicModule } from './public/public.module.js';
@@ -83,6 +84,7 @@ import { UsersModule } from './users/users.module.js';
     MapModule,
     PublicModule,
     QrModule,
+    OrganizationsModule,
     ModerationModule,
     HealthModule,
   ],

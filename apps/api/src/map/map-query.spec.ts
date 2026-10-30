@@ -76,8 +76,18 @@ describe('parseBbox', () => {
 
 describe('parseMapTypes', () => {
   it('defaults to every type', () => {
-    expect(parseMapTypes(undefined)).toEqual(['ALERT', 'FOUND', 'SIGHTING']);
-    expect(parseMapTypes('')).toEqual(['ALERT', 'FOUND', 'SIGHTING']);
+    expect(parseMapTypes(undefined)).toEqual([
+      'ALERT',
+      'FOUND',
+      'SIGHTING',
+      'ORG',
+    ]);
+    expect(parseMapTypes('')).toEqual(['ALERT', 'FOUND', 'SIGHTING', 'ORG']);
+  });
+
+  it('accepts the ORG layer alone or with others', () => {
+    expect(parseMapTypes('ORG')).toEqual(['ORG']);
+    expect(parseMapTypes('ALERT,ORG')).toEqual(['ALERT', 'ORG']);
   });
 
   it('parses a CSV subset, trimming and de-duplicating', () => {

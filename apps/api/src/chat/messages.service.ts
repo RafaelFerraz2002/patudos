@@ -10,6 +10,7 @@ import {
 } from '../common/pagination/cursor.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { UsersService } from '../users/users.service.js';
 import { toMessageDto } from './conversation.mapper.js';
 import {
   conversationNotFound,
@@ -26,6 +27,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly conversations: ConversationsService,
     private readonly notifications: NotificationsService,
+    private readonly users: UsersService,
   ) {}
 
   /** Newest first. Fetching marks the counterpart's unread messages as read. */
@@ -73,10 +75,13 @@ export class MessagesService {
     });
 
     afterResponse('message-sent', async () => {
-      const sender = await this.prisma.user.findUniqueOrThrow({
-        where: { id: callerId },
-        select: { displayName: true },
-      });
+      // The public name: a verified organization writes as the organization (decision 69).
+      const sender = this.users.toPublicDto(
+        await this.prisma.user.findUniqueOrThrow({
+          where: { id: callerId },
+          select: this.users.publicSelect,
+        }),
+      );
       await this.notifications.notifyUser(recipientId, 'MESSAGE', {
         conversationId,
         // Lets account deletion remove these previews from the recipient's inbox.

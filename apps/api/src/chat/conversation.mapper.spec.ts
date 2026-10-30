@@ -131,6 +131,7 @@ describe('toConversationDto / toMessageDto', () => {
       displayName: u.displayName,
       avatar: null,
       createdAt: u.createdAt.toISOString(),
+      org: null,
     }),
   } as unknown as UsersService;
 
@@ -154,6 +155,7 @@ describe('toConversationDto / toMessageDto', () => {
     createdAt: created,
     avatarPhoto: null,
     status,
+    organization: null,
     ...c,
   });
   const full: ConversationRow = {

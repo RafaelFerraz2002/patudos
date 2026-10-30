@@ -56,6 +56,9 @@ export type ConversationContext = (typeof CONVERSATION_CONTEXT)[number];
  *   phone (a signed-in scanner can be messaged from the scan either way); plus
  *   `{ alertId, sightingId }` when the animal had an ACTIVE alert (the find is also a HAVE_IT
  *   sighting on it)
+ * - `ORG_VERIFICATION` `{ organizationId, name, status, reason }` — an admin approved
+ *   (`status: 'VERIFIED'`, `reason: null`) or rejected/revoked (`status: 'REJECTED'`, `reason`
+ *   is the admin's text) the recipient's organization request; `name` is the organization name
  */
 export const NOTIFICATION_TYPES = [
   'ALERT_NEARBY',
@@ -65,10 +68,22 @@ export const NOTIFICATION_TYPES = [
   'MATCH',
   'MESSAGE',
   'QR_SCAN',
+  'ORG_VERIFICATION',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const MAP_ITEM_TYPES = ['ALERT', 'FOUND', 'SIGHTING'] as const;
+/** `ORG`: a verified organization (shelter, vet…) at its exact, public address. */
+export const MAP_ITEM_TYPES = ['ALERT', 'FOUND', 'SIGHTING', 'ORG'] as const;
 export type MapItemType = (typeof MAP_ITEM_TYPES)[number];
 
 export const DEVICE_PLATFORMS = ['android', 'ios'] as const;
+
+/** PERSONAL, or ORGANIZATION while the account has an organization request (any status). */
+export const ACCOUNT_TYPES = ['PERSONAL', 'ORGANIZATION'] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+export const ORGANIZATION_KINDS = ['SHELTER', 'ASSOCIATION', 'VET', 'MUNICIPAL_KENNEL'] as const;
+export type OrganizationKind = (typeof ORGANIZATION_KINDS)[number];
+
+export const ORGANIZATION_VERIFICATION_STATUS = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
+export type OrganizationVerificationStatus = (typeof ORGANIZATION_VERIFICATION_STATUS)[number];

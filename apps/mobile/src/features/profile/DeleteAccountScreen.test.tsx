@@ -46,6 +46,8 @@ const user: PrivateUser = {
   phone: null,
   locale: 'pt-PT',
   role: 'USER',
+  accountType: 'PERSONAL',
+  org: null,
 };
 
 beforeAll(() => initI18n());

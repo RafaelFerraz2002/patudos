@@ -26,44 +26,105 @@ enum AuthProvider {
   APPLE
 }
 
+/// ORGANIZATION while the account has an Organization row (any status); PERSONAL otherwise.
+enum AccountType {
+  PERSONAL
+  ORGANIZATION
+}
+
 model User {
-  id            String     @id @default(uuid()) @db.Uuid
-  email         String     @unique @db.Citext
+  id            String      @id @default(uuid()) @db.Uuid
+  email         String      @unique @db.Citext
   passwordHash  String
   displayName   String
   /// Never shown publicly; shared inside a chat only if the owner opts in (Phase 3).
   phone         String?
-  locale        String     @default("pt-PT")
-  role          UserRole   @default(USER)
-  status        UserStatus @default(ACTIVE)
-  avatarPhotoId String?    @db.Uuid
-  avatarPhoto   Photo?     @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  locale        String      @default("pt-PT")
+  role          UserRole    @default(USER)
+  status        UserStatus  @default(ACTIVE)
+  accountType   AccountType @default(PERSONAL)
+  avatarPhotoId String?     @db.Uuid
+  avatarPhoto   Photo?      @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
-  identities         AuthIdentity[]
-  refreshTokens      RefreshToken[]
-  passwordResetCodes PasswordResetCode[]
-  photos             Photo[]             @relation("PhotoOwner")
-  animals            Animal[]
-  posts              Post[]
-  likes              Like[]
-  comments           Comment[]
-  follows            Follow[]
-  blocksMade         Block[]             @relation("Blocker")
-  blocksReceived     Block[]             @relation("Blocked")
-  reports            Report[]            @relation("Reporter")
-  reviewedReports    Report[]            @relation("Reviewer")
-  lostAlerts         LostAlert[]         @relation("AlertOwner")
-  sightings          Sighting[]          @relation("SightingReporter")
-  foundReports       FoundReport[]       @relation("FoundReporter")
-  ownedConversations Conversation[]      @relation("ConversationOwner")
-  otherConversations Conversation[]      @relation("ConversationOther")
-  sentMessages       Message[]           @relation("MessageSender")
-  alertZone          AlertZone?
-  devices            Device[]
-  notifications      Notification[]
-  qrScans            QrScan[]            @relation("QrScanner")
+  identities            AuthIdentity[]
+  refreshTokens         RefreshToken[]
+  passwordResetCodes    PasswordResetCode[]
+  photos                Photo[]             @relation("PhotoOwner")
+  animals               Animal[]
+  posts                 Post[]
+  likes                 Like[]
+  comments              Comment[]
+  follows               Follow[]
+  blocksMade            Block[]             @relation("Blocker")
+  blocksReceived        Block[]             @relation("Blocked")
+  reports               Report[]            @relation("Reporter")
+  reviewedReports       Report[]            @relation("Reviewer")
+  lostAlerts            LostAlert[]         @relation("AlertOwner")
+  sightings             Sighting[]          @relation("SightingReporter")
+  foundReports          FoundReport[]       @relation("FoundReporter")
+  ownedConversations    Conversation[]      @relation("ConversationOwner")
+  otherConversations    Conversation[]      @relation("ConversationOther")
+  sentMessages          Message[]           @relation("MessageSender")
+  alertZone             AlertZone?
+  devices               Device[]
+  notifications         Notification[]
+  qrScans               QrScan[]            @relation("QrScanner")
+  organization          Organization?       @relation("OrganizationUser")
+  verifiedOrganizations Organization[]      @relation("OrganizationVerifier")
+}
+
+enum OrganizationKind {
+  SHELTER
+  ASSOCIATION
+  VET
+  MUNICIPAL_KENNEL
+}
+
+enum OrganizationVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+/// A shelter, association, vet or municipal kennel (1:1 with its User). Public only when
+/// VERIFIED and the user is ACTIVE — organizations/org-visibility.ts decides, nothing else.
+model Organization {
+  id                 String                                @id @default(uuid()) @db.Uuid
+  userId             String                                @unique @db.Uuid
+  user               User                                  @relation("OrganizationUser", fields: [userId], references: [id], onDelete: Cascade)
+  kind               OrganizationKind
+  name               String
+  /// Fixed at request time: links and shares stay valid when the name changes.
+  publicSlug         String                                @unique
+  description        String?
+  addressText        String
+  /// Exact and public (it is a business). GiST index in migration SQL. Written via $queryRaw.
+  location           Unsupported("geography(Point,4326)")?
+  /// Public, normalised like every phone (no spaces).
+  phone              String
+  /// http(s) only.
+  website            String?
+  /// Public; never falls back to User.email.
+  contactEmail       String?
+  /// Free text.
+  openingHours       String?
+  logoPhotoId        String?                               @db.Uuid
+  logoPhoto          Photo?                                @relation("OrganizationLogo", fields: [logoPhotoId], references: [id], onDelete: SetNull)
+  /// Private: the organization itself, admins and the data export.
+  nif                String?
+  verificationStatus OrganizationVerificationStatus        @default(PENDING)
+  rejectionReason    String?
+  /// Last (re)submission → PENDING.
+  submittedAt        DateTime                              @default(now())
+  verifiedAt         DateTime?
+  verifiedById       String?                               @db.Uuid
+  verifiedBy         User?                                 @relation("OrganizationVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime                              @default(now())
+  updatedAt          DateTime                              @updatedAt
+
+  @@index([verificationStatus, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 /// Prepared for Google/Apple Sign-In (not MVP).
@@ -136,6 +197,7 @@ model Photo {
   alertPhotos       AlertPhoto[]
   foundReportPhotos FoundReportPhoto[]
   sightings         Sighting[]
+  organizationLogos Organization[]     @relation("OrganizationLogo")
 
   @@index([ownerId])
 }
@@ -439,6 +501,7 @@ enum NotificationType {
   MATCH
   MESSAGE
   QR_SCAN
+  ORG_VERIFICATION
 }
 
 enum DevicePlatform {

@@ -21,12 +21,16 @@ import {
   createTestAnimal,
   createTestConversation,
   createTestFoundReport,
+  createTestOrganization,
+  createTestPost,
   createTestQrScan,
   createTestSighting,
+  makeAdmin,
   minutesAgo,
   offsetSpot,
   registerUser,
   remoteSpot,
+  reviewTestOrganization,
   sendTestMessage,
   type TestUser,
 } from './helpers.js';
@@ -456,5 +460,76 @@ describe('privacy sweep (e2e)', () => {
     ];
     for (const [label, body] of bodies)
       assertNoLeak(label, body, [...qrForbidden, qrToken]);
+  });
+
+  it("an organization's NIF, account email and user id stay out of its public views", async () => {
+    const NIF = '501964843';
+    const orgSpot = remoteSpot();
+    const reviewer = await registerUser(app);
+    await makeAdmin(app, reviewer.user.id);
+    const orgUser = await registerUser(app, { displayName: 'Pessoa Privada' });
+    const org = await createTestOrganization(app, orgUser.auth, {
+      nif: NIF,
+      location: orgSpot,
+      contactEmail: 'publico@example.org',
+    });
+    await reviewTestOrganization(app, reviewer.auth, org.id);
+
+    const orgAnimal = await createTestAnimal(app, orgUser.auth);
+    const orgPhoto = await createReadyPhotoRow(app, orgUser.user.id);
+    const post = await createTestPost(app, orgUser.auth, {
+      animalIds: [orgAnimal.id],
+      photoIds: [orgPhoto],
+    });
+    const { report: orgFound } = await createTestFoundReport(
+      app,
+      orgUser.auth,
+      { location: offsetSpot(orgSpot, 400) },
+    );
+    const alertOwner = await registerUser(app);
+    const lostAnimal = await createTestAnimal(app, alertOwner.auth);
+    const lost = await createTestAlert(app, alertOwner.auth, lostAnimal.id, {
+      lastSeenLocation: offsetSpot(orgSpot, 800),
+    });
+    const conv = await createTestConversation(
+      app,
+      orgUser.auth,
+      'ALERT',
+      lost.id,
+    );
+    await sendTestMessage(app, orgUser.auth, conv.id, 'Podemos ajudar.');
+
+    const always = [NIF, orgUser.email, 'Pessoa Privada', reviewer.user.id];
+    const orgOnly = [...always, orgUser.user.id, '"nif"', '"userId"'];
+    const near = `lat=${orgSpot.lat}&lng=${orgSpot.lng}&radiusKm=5`;
+    const bbox = encodeURIComponent(bboxAround(orgSpot));
+    const orgViews: [string, unknown][] = [
+      ['org web page', await get(`/v1/public/organizations/${org.publicSlug}`)],
+      ['org profile anon', await get(`/v1/organizations/${org.publicSlug}`)],
+      [
+        'org profile as other',
+        await get(`/v1/organizations/${org.publicSlug}`, other),
+      ],
+      ['org nearby', await get(`/v1/organizations/nearby?${near}`, other)],
+      ['map anon', await get(`/v1/map?bbox=${bbox}`)],
+      ['map as other', await get(`/v1/map?bbox=${bbox}`, other)],
+    ];
+    for (const [label, body] of orgViews) assertNoLeak(label, body, orgOnly);
+
+    // Where the organization appears as a person (PublicUser.id is its user id by design).
+    const asAuthor: [string, unknown][] = [
+      [
+        'org found reports',
+        await get(`/v1/organizations/${org.publicSlug}/found-reports`, other),
+      ],
+      ['post', await get(`/v1/posts/${post.id}`, other)],
+      ['found report', await get(`/v1/found-reports/${orgFound.id}`, other)],
+      ['conversations as owner', await get('/v1/conversations', alertOwner)],
+      [
+        'conversation as owner',
+        await get(`/v1/conversations/${conv.id}`, alertOwner),
+      ],
+    ];
+    for (const [label, body] of asAuthor) assertNoLeak(label, body, always);
   });
 });

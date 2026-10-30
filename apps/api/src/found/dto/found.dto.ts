@@ -41,7 +41,7 @@ import {
   whenDefined,
   whenPresent,
 } from '../../posts/dto/post.dto.js';
-import { PublicUserDto } from '../../users/dto/user.dto.js';
+import { OrgRefDto, PublicUserDto } from '../../users/dto/user.dto.js';
 
 /** Statuses a report can be moved to (from OPEN only). */
 export const FOUND_RESOLVED_STATUS = ['REUNITED', 'CLOSED'] as const;
@@ -68,6 +68,13 @@ export class FoundReportDto implements FoundReport {
   @ApiProperty() foundAt!: string;
   @ApiProperty({ type: [PhotoDto] }) photos!: PhotoDto[];
   @ApiProperty({ type: PublicUserDto }) reporter!: PublicUserDto;
+  @ApiProperty({
+    type: OrgRefDto,
+    nullable: true,
+    description:
+      'The verified organization holding the animal ("Está em …"): the reporter is a public organization and custody is WITH_ME; else null',
+  })
+  heldAt!: OrgRefDto | null;
   @ApiProperty() isMine!: boolean;
   @ApiProperty({
     description: 'Non-dismissed matches; 0 unless you reported it',
