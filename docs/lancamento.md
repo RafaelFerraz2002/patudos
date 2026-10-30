@@ -302,6 +302,8 @@ Checklist:
 - [ ] No AAB/APK: `targetSdkVersion` 36 e as permissões (`aapt2 dump permissions` ou `bundletool dump manifest`):
       **sem** `ACCESS_BACKGROUND_LOCATION`; `READ_MEDIA_IMAGES`/`READ_MEDIA_VIDEO` só se a decisão 203 não as
       conseguir tirar — nesse caso, preencher a declaração "Photo and video permissions" da Play.
+      O dev build já não as traz (decisão 221), mas traz `CAMERA` e `RECORD_AUDIO`, que a app não usa: bloqueá-las
+      antes do AAB (proposta na decisão 221) e testar a escolha de fotos.
 - [ ] Ficha (§2), classificação (§3), público-alvo e conteúdo da app (§4), Data safety (§5) e acesso à app (§4)
       preenchidos; política de privacidade publicada e sem rascunho.
 - [ ] Enviar o link de inscrição do teste aos testadores, com um guião: os fluxos de

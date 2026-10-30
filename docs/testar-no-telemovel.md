@@ -34,7 +34,10 @@ O telemóvel não conhece o `localhost` do Mac. Duas opções:
 2. `apps/mobile/.env`:
    ```sh
    EXPO_PUBLIC_API_URL=http://192.168.1.50:3000
+   EXPO_PUBLIC_WEB_URL=http://192.168.1.50:3001
    ```
+   (`EXPO_PUBLIC_WEB_URL` é a origem da web para as ligações legais do registo e do Perfil; vazia, as ligações
+   escondem-se.)
 3. `.env` na raiz (o que o `docker compose` lê):
    ```sh
    S3_PUBLIC_ENDPOINT=http://192.168.1.50:9000
@@ -62,6 +65,7 @@ adb reverse tcp:8081 tcp:8081   # Metro
 ```
 
 Com isto o `localhost` do telemóvel é o do Mac: `EXPO_PUBLIC_API_URL=http://localhost:3000`,
+`EXPO_PUBLIC_WEB_URL=http://localhost:3001`,
 `S3_PUBLIC_ENDPOINT=http://localhost:9000` e `WEB_BASE_URL`/`NEXT_PUBLIC_SITE_URL=http://localhost:3001` (os
 valores por omissão). O `adb reverse` perde-se quando o cabo sai ou o `adb` reinicia — voltar a correr os quatro
 comandos.
@@ -119,7 +123,11 @@ npx eas-cli@latest env:create --name EXPO_PROJECT_ID --value <projectId> --envir
 npx eas-cli@latest env:create --name GOOGLE_MAPS_ANDROID_API_KEY --value <chave> --environment development --environment preview --environment production --visibility sensitive
 npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment development --environment preview --environment production
 npx eas-cli@latest env:create --name EXPO_PUBLIC_API_URL --value https://api.<dominio> --environment preview --environment production --visibility plaintext
+npx eas-cli@latest env:create --name EXPO_PUBLIC_WEB_URL --value https://<dominio> --environment preview --environment production --visibility plaintext
 ```
+
+O build `production` falha sem `EXPO_PUBLIC_WEB_URL` (`app.config.ts`): uma app na loja tem de ligar para a
+política de privacidade.
 
 Push (FCM V1): **Firebase → Definições do projeto → Contas de serviço → Gerar nova chave privada** (JSON), e
 depois `npx eas-cli@latest credentials -p android` → perfil `development` → **Google Service Account** →
@@ -265,7 +273,24 @@ Com `pnpm seed` acabado de correr e sessão da Ana (`ana.silva@patudos.dev`):
 `apps/mobile/.maestro/health.yaml` cobre os dois primeiros pontos e o apagar (cria "Leptospirose Maestro" e
 apaga-a no fim, por isso é repetível sem limpar a BD). Passou no emulador (Pixel 9 Pro XL, 30/10/2026).
 
-## 11. Limitações conhecidas
+## 11. Checklist do pacote de lançamento no telemóvel
+
+Com `EXPO_PUBLIC_WEB_URL` definido (§2) e o Metro reiniciado:
+
+- [ ] **Registo**: por baixo da password, "Ao criar conta aceitas os Termos de utilização e a Política de
+      privacidade. Podes apagar a conta a qualquer momento." e as ligações **Termos de utilização** e **Política de
+      privacidade**; cada uma abre o browser em `/termos` / `/privacidade` (faixa "Rascunho — rever com jurista").
+- [ ] **Perfil sem sessão**: as mesmas duas ligações por baixo de **Iniciar sessão** / **Criar conta**.
+- [ ] **Perfil com sessão**: **Política de privacidade** e **Termos de utilização** depois de **Bloqueados**, com o
+      ícone de abrir fora; com o TalkBack, "Abre no navegador".
+- [ ] **Sem `EXPO_PUBLIC_WEB_URL`**: a frase do registo fica, as ligações desaparecem (registo e Perfil).
+- [ ] **Estatísticas** (Ana, ADMIN): Perfil → **Estatísticas** (antes de **Moderação**) → 30 dias por omissão;
+      **7 dias** e **90 dias** mudam a linha "Dias de Lisboa, … a …" e os números; "—" onde não há dados; puxar para
+      atualizar. Com o Rui (USER) a entrada não aparece.
+
+`apps/mobile/.maestro/admin-stats.yaml` cobre as estatísticas.
+
+## 12. Limitações conhecidas
 
 - **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas
   vezes não aparecem; a foto só aparece no cartão em baixo (PLAN.md §9).
