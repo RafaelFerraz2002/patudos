@@ -14,7 +14,7 @@ export class MapController {
   @ApiOkResponse({
     type: MapResponseDto,
     description:
-      'ACTIVE alerts, OPEN found reports and sightings of ACTIVE alerts inside the bbox, newest first',
+      'ACTIVE alerts, OPEN found reports and sightings of ACTIVE alerts inside the bbox, newest first; then verified organizations (ORG, own cap of 100)',
   })
   items(
     @OptionalUser() viewer: AuthUser | null,

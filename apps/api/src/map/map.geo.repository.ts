@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { MAP_MAX_ITEMS, type MapItemType, type Species } from '@patudos/shared';
+import {
+  MAP_MAX_ITEMS,
+  MAP_MAX_ORGS,
+  type MapItemType,
+  type OrganizationKind,
+  type Species,
+} from '@patudos/shared';
 import { Prisma } from '../generated/prisma/client.js';
+import { publicOrgSql } from '../organizations/org-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type BBox } from './map-query.js';
 
@@ -9,12 +16,16 @@ export interface MapRow {
   id: string;
   lat: number;
   lng: number;
-  species: Species;
+  /** Null on ORG rows. */
+  species: Species | null;
   title: string;
-  /** `Photo.variants` of the first READY photo (null when there is none). */
+  /** `Photo.variants` of the first READY photo, or an ORG's logo (null when there is none). */
   variants: unknown;
   at: Date;
   alertId: string | null;
+  /** ORG rows only. */
+  orgKind: OrganizationKind | null;
+  slug: string | null;
 }
 
 export interface MapItemsParams {
@@ -130,6 +141,62 @@ export class MapGeoRepository {
       lat: Number(r.lat),
       lng: Number(r.lng),
       at: new Date(r.at),
+      orgKind: null,
+      slug: null,
+    }));
+  }
+
+  /**
+   * The ORG layer: public organizations (org-visibility.ts) at their exact address, which is
+   * public on purpose (decision O5). Its own cap (MAP_MAX_ORGS, returns up to one more row to
+   * flag truncation) so organizations never take room from alerts; the species filter and
+   * `since` do not apply. Organizations hidden for the viewer (blocked either way) are left
+   * out (decision 74).
+   */
+  async orgs(params: {
+    bbox: BBox;
+    hiddenUserIds: string[];
+  }): Promise<MapRow[]> {
+    const { bbox, hiddenUserIds } = params;
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        lat: number;
+        lng: number;
+        title: string;
+        variants: unknown;
+        at: Date;
+        orgKind: OrganizationKind;
+        slug: string;
+      }[]
+    >`
+      SELECT o.id,
+             ST_Y(o.location::geometry) AS lat, ST_X(o.location::geometry) AS lng,
+             o.name AS title,
+             CASE WHEN p.status = 'READY' THEN p.variants END AS variants,
+             o."verifiedAt" AS at, o.kind::text AS "orgKind", o."publicSlug" AS slug
+      FROM "Organization" o
+      LEFT JOIN "Photo" p ON p.id = o."logoPhotoId"
+      WHERE ${publicOrgSql('o')}
+        AND o.location IS NOT NULL
+        AND o."userId"::text <> ALL(${hiddenUserIds}::text[])
+        AND ST_Intersects(o.location, ST_MakeEnvelope(
+          ${bbox.minLng}::float8, ${bbox.minLat}::float8,
+          ${bbox.maxLng}::float8, ${bbox.maxLat}::float8, 4326)::geography)
+      ORDER BY o."verifiedAt" DESC, o.id DESC
+      LIMIT ${MAP_MAX_ORGS + 1}`;
+    return rows.map((r) => ({
+      type: 'ORG',
+      id: r.id,
+      lat: Number(r.lat),
+      lng: Number(r.lng),
+      species: null,
+      title: r.title,
+      variants: r.variants,
+      at: new Date(r.at),
+      alertId: null,
+      orgKind: r.orgKind,
+      slug: r.slug,
     }));
   }
 }

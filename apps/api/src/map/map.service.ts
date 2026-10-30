@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { MAP_MAX_ITEMS } from '@patudos/shared';
+import { MAP_MAX_ITEMS, MAP_MAX_ORGS } from '@patudos/shared';
 import { parseStoredVariants } from '../media/photo.mapper.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -19,23 +19,37 @@ export class MapService {
     private readonly storage: StorageService,
   ) {}
 
-  /** Pins inside the bbox for `viewerId` (null = anonymous), newest first, at most MAP_MAX_ITEMS. */
+  /**
+   * Pins inside the bbox for `viewerId` (null = anonymous): alerts, found reports and
+   * sightings newest first (at most MAP_MAX_ITEMS), then the ORG layer (at most
+   * MAP_MAX_ORGS). `truncated` when either layer was cut.
+   */
   async items(
     query: MapQueryDto,
     viewerId: string | null,
   ): Promise<MapResponseDto> {
     const bbox = parseBbox(query.bbox);
     const types = parseMapTypes(query.types);
-    const rows = await this.geo.items({
-      bbox,
-      types,
-      species: query.species ?? null,
-      since: resolveSince(query.since, new Date()),
-      hiddenUserIds: await this.blocks.hiddenUserIds(viewerId),
-    });
+    const hiddenUserIds = await this.blocks.hiddenUserIds(viewerId);
+    const animalTypes = types.filter((t) => t !== 'ORG');
+    const [rows, orgs] = await Promise.all([
+      animalTypes.length
+        ? this.geo.items({
+            bbox,
+            types: animalTypes,
+            species: query.species ?? null,
+            since: resolveSince(query.since, new Date()),
+            hiddenUserIds,
+          })
+        : [],
+      types.includes('ORG') ? this.geo.orgs({ bbox, hiddenUserIds }) : [],
+    ]);
     return {
-      items: rows.slice(0, MAP_MAX_ITEMS).map((r) => this.toDto(r)),
-      truncated: rows.length > MAP_MAX_ITEMS,
+      items: [
+        ...rows.slice(0, MAP_MAX_ITEMS),
+        ...orgs.slice(0, MAP_MAX_ORGS),
+      ].map((r) => this.toDto(r)),
+      truncated: rows.length > MAP_MAX_ITEMS || orgs.length > MAP_MAX_ORGS,
     };
   }
 
@@ -57,6 +71,8 @@ export class MapService {
         : null,
       at: row.at.toISOString(),
       alertId: row.alertId,
+      orgKind: row.orgKind,
+      slug: row.slug,
     };
   }
 }

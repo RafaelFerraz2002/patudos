@@ -1,6 +1,7 @@
 import { type Prisma } from '../generated/prisma/client.js';
 import { type PhotoDto, toPhotoDto } from '../media/photo.mapper.js';
 import { type StorageService } from '../storage/storage.service.js';
+import { type OrgRefDto } from '../users/dto/user.dto.js';
 import { type UsersService } from '../users/users.service.js';
 import { type FoundReportDto } from './dto/found.dto.js';
 import { type FoundPoints } from './found.geo.repository.js';
@@ -41,6 +42,7 @@ export function toFoundDto(
 ): FoundReportDto {
   const isMine = ctx.viewerId !== null && row.reporterId === ctx.viewerId;
   const point = ctx.exact ? ctx.points.exact : ctx.points.public;
+  const reporter = ctx.users.toPublicDto(row.reporter);
   const dto: FoundReportDto = {
     id: row.id,
     status: row.status,
@@ -56,7 +58,8 @@ export function toFoundDto(
     photos: row.photos
       .map((fp) => toPhotoDto(fp.photo, ctx.storage))
       .filter((p): p is PhotoDto => p !== null),
-    reporter: ctx.users.toPublicDto(row.reporter),
+    reporter,
+    heldAt: heldAt(row.custody, reporter.org),
     isMine,
     matchesCount: isMine ? row._count.matches : 0,
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
@@ -64,4 +67,15 @@ export function toFoundDto(
   };
   if (ctx.distanceKm !== undefined) dto.distanceKm = ctx.distanceKm;
   return dto;
+}
+
+/**
+ * "Está em <organização>" (spec §3): the animal is with a public organization — the reporter
+ * is one (`org` is only set for those) and has it (`WITH_ME`). The single rule for `heldAt`.
+ */
+export function heldAt(
+  custody: FoundRow['custody'],
+  reporterOrg: OrgRefDto | null,
+): OrgRefDto | null {
+  return custody === 'WITH_ME' ? reporterOrg : null;
 }
