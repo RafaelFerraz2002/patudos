@@ -52,6 +52,8 @@ const baseSchema = z.object({
   THROTTLE_MESSAGES_LIMIT: z.coerce.number().int().positive().default(30),
   /** Anonymous web submissions: sightings / "I found this animal" (requests per hour per IP). */
   THROTTLE_PUBLIC_LIMIT: z.coerce.number().int().positive().default(5),
+  /** GET /places/nearby (requests per minute per user, or per IP / web visitor). */
+  THROTTLE_PLACES_LIMIT: z.coerce.number().int().positive().default(30),
   /** Push device registration (requests per minute per user). */
   THROTTLE_DEVICES_LIMIT: z.coerce.number().int().positive().default(10),
   /**

@@ -76,3 +76,10 @@ export const DevicesThrottle = () => perMinute('THROTTLE_DEVICES_LIMIT', 10);
 // --- Organizations (per user) ---
 /** POST and PATCH /me/organization. */
 export const OrgThrottle = () => perHour('THROTTLE_ORG_LIMIT', 10);
+
+// --- Found-animal guidance ---
+/**
+ * GET /places/nearby: per user with a session, per IP without (per visitor behind the web,
+ * which forwards the visitor's IP with the proxy secret).
+ */
+export const PlacesThrottle = () => perMinute('THROTTLE_PLACES_LIMIT', 30);
