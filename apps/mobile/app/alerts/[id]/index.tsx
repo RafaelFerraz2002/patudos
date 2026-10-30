@@ -1,6 +1,6 @@
 import { type Alert } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Linking,
@@ -49,7 +49,6 @@ export default function AlertDetailScreen() {
   // The pull-to-refresh spinner follows the user's pulls only, never the background polling.
   const [pulled, setPulled] = useState(false);
   const { refetch } = alert;
-  const poll = useCallback(() => void refetch(), [refetch]);
   const pull = useCallback(() => {
     setPulled(true);
     void refetch().finally(() => setPulled(false));
@@ -85,7 +84,6 @@ export default function AlertDetailScreen() {
             focus={typeof focus === 'string' && focus ? focus : null}
             refreshing={pulled}
             onRefresh={pull}
-            onPoll={poll}
           />
         )}
       </Screen>
@@ -107,14 +105,11 @@ function AlertDetail({
   focus,
   refreshing,
   onRefresh,
-  onPoll,
 }: {
   alert: Alert;
   focus: string | null;
   refreshing: boolean;
   onRefresh: () => void;
-  /** Background re-read (no spinner). */
-  onPoll: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -145,16 +140,10 @@ function AlertDetail({
   // without the last-seen point, the reward, the trail or any action.
   const readOnly = !isOwner && !active;
   const lastSeenPoint = alert.lastSeenLocation;
-  // How many people nearby the alert reached (owner only; counted just after creation).
+  // How many people nearby the alert reached (owner only; counted just after creation, while
+  // useAlert polls in the background — notified-poll.ts).
   const notified = isOwner && active ? alert.notifiedCount : null;
   const nobodyNotified = notified === 0;
-  const counting = isOwner && active && alert.notifiedCount === null;
-  useEffect(() => {
-    // Only right after creation: older alerts (before the count existed) stay without one.
-    if (!counting || Date.now() - new Date(alert.createdAt).getTime() > NOTIFIED_WAIT_MS) return;
-    const timer = setTimeout(onPoll, NOTIFIED_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [counting, alert.createdAt, onPoll]);
   const now = new Date();
   const lastSeen = formatLastSeen(alert.lastSeenAt, now, i18n.language, t);
   const sexCtx = sexContext(alert.animal.sex);
@@ -537,8 +526,6 @@ function AlertDetail({
 }
 
 /** After creating an alert, re-read it every few seconds until the fan-out stored its count. */
-const NOTIFIED_POLL_MS = 3_000;
-const NOTIFIED_WAIT_MS = 2 * 60_000;
 
 const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xl * 2, gap: spacing.md },

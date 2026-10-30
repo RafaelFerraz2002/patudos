@@ -1,6 +1,6 @@
 import { type Alert, type PrivateUser, type Sighting } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { alertsApi } from '@/api/alerts';
 import { useSession } from '@/auth/session-store';
@@ -196,6 +196,54 @@ describe('AlertDetailScreen', () => {
     const scroll = screen.getByTestId('alert-detail-scroll');
     expect(scroll.props.refreshControl.props.refreshing).toBe(false);
   }, 10_000);
+
+  it('owner, while the count is pending: keeps polling every 3 s until it arrives', async () => {
+    jest.useFakeTimers();
+    try {
+      useSession.setState({ user: { id: OWNER } as PrivateUser });
+      const pending = { ...baseAlert, isMine: true, notifiedCount: null };
+      api.get
+        .mockResolvedValueOnce({ ...pending, createdAt: new Date().toISOString() })
+        .mockResolvedValueOnce({ ...pending, createdAt: new Date().toISOString() })
+        .mockResolvedValue({ ...pending, notifiedCount: 4, createdAt: new Date().toISOString() });
+      await render(<AlertDetailScreen />, { wrapper });
+      await screen.findByTestId('alert-share-primary');
+
+      for (let i = 0; i < 4; i++) {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(3_000);
+        });
+      }
+      expect(await screen.findByText('O alerta chegou à app de 4 pessoas perto')).toBeTruthy();
+      // Stopped once the count arrived.
+      expect(api.get).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('owner, count still missing 2 min after creation: no polling and no error', async () => {
+    jest.useFakeTimers();
+    try {
+      useSession.setState({ user: { id: OWNER } as PrivateUser });
+      api.get.mockResolvedValue({
+        ...baseAlert,
+        isMine: true,
+        notifiedCount: null,
+        createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+      });
+      await render(<AlertDetailScreen />, { wrapper });
+      await screen.findByTestId('alert-share-primary');
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('alert-notified')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('owner, ACTIVE: "Partilhar" is the main action, "Já o encontrei" a secondary one', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
