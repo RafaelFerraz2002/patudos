@@ -553,13 +553,6 @@ async function main() {
   }
 
   /**
-   * Phase 4 seed: "Encontrei este animal" scans of Bolinhas's collar QR, sent through the
-   * same `QrService.found` the public controller calls — so each scan produces its HAVE_IT
-   * sighting and `QR_SCAN` notification via the real logic (see prisma/data/seed-qr.ts).
-   * `found()` itself has no idempotency (anonymous finds never do), so the natural key is
-   * checked here: animal + scanner-or-anonymous + message.
-   */
-  /**
    * Health booklet entries with fixed ids: every run rewrites their dates from Lisbon's today and
    * clears the reminder marks (data/seed-health.ts). Rules checked with healthEntryIssues.
    */
@@ -611,6 +604,13 @@ async function main() {
     return SEED_HEALTH.length;
   }
 
+  /**
+   * Phase 4 seed: "Encontrei este animal" scans of Bolinhas's collar QR, sent through the
+   * same `QrService.found` the public controller calls — so each scan produces its HAVE_IT
+   * sighting and `QR_SCAN` notification via the real logic (see prisma/data/seed-qr.ts).
+   * `found()` itself has no idempotency (anonymous finds never do), so the natural key is
+   * checked here: animal + scanner-or-anonymous + message.
+   */
   async function seedQr() {
     const qr = app.get(QrService);
     const users = await prisma.user.findMany({
