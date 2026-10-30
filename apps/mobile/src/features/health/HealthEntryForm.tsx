@@ -5,8 +5,11 @@ import {
   HEALTH_MIN_DATE,
   HEALTH_NEXT_DUE_MAX_YEARS,
   HEALTH_NOTES_MAX,
+  HEALTH_SERIES_BY_TYPE_ONLY,
   HEALTH_TITLE_MAX,
   type HealthEntry,
+  type HealthEntryType,
+  healthSeriesKey,
   localTodayIso,
 } from '@patudos/shared';
 import { useRouter } from 'expo-router';
@@ -40,7 +43,12 @@ import {
   validateHealthForm,
 } from './form-mapping';
 import { HEALTH_TYPE_ICON } from './labels';
-import { useCreateHealthEntry, useDeleteHealthEntry, useUpdateHealthEntry } from './queries';
+import {
+  useCreateHealthEntry,
+  useDeleteHealthEntry,
+  useUpcomingHealth,
+  useUpdateHealthEntry,
+} from './queries';
 
 const NEXT_DUE_MODES: readonly NextDueMode[] = [
   'oneMonth',
@@ -154,18 +162,29 @@ export function HealthEntryForm({ animalId, initial, entry }: Props) {
   };
 
   const nextDue = nextDueFor(values);
+  const nextDueHint = nextDue
+    ? t(nextDue < today ? 'health.form.nextDue.past' : 'health.list.next', {
+        date: formatCalendarDate(nextDue, i18n.language),
+      })
+    : undefined;
   const typeLabel = t(`health.type.${values.type}`);
 
   return (
     <FormScreen>
       {entry ? (
         <Section title={t('health.form.type')}>
-          <View testID="health-type-fixed" style={styles.fixedType} accessible>
+          <View
+            testID="health-type-fixed"
+            style={styles.fixedType}
+            accessible
+            accessibilityLabel={`${t('health.form.type')}: ${typeLabel}`}
+          >
             <Ionicons
               name={HEALTH_TYPE_ICON[values.type]}
               size={22}
               color={colors.primary}
-              accessibilityLabel={t('health.typeIconLabel', { type: typeLabel })}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
             />
             <Text style={[styles.fixedTypeText, { color: colors.text }]}>{typeLabel}</Text>
           </View>
@@ -229,14 +248,20 @@ export function HealthEntryForm({ animalId, initial, entry }: Props) {
         />
       )}
 
+      {entry ? null : (
+        <PendingSeriesChips
+          animalId={animalId}
+          type={values.type}
+          title={values.title}
+          onPick={(title) => set('title', title, 'title')}
+          disabled={busy}
+        />
+      )}
+
       {isWeight ? null : (
         <Section
           title={t('health.form.nextDue.label')}
-          hint={
-            nextDue
-              ? t('health.list.next', { date: formatCalendarDate(nextDue, i18n.language) })
-              : undefined
-          }
+          hint={nextDueHint}
           error={message(errors.nextDueAt)}
         >
           <View testID="health-next-due" style={styles.chips}>
@@ -349,6 +374,56 @@ export function HealthEntryForm({ animalId, initial, entry }: Props) {
         )
       ) : null}
     </FormScreen>
+  );
+}
+
+/** Types whose series is the title (vaccines, visits, medication): the title decides what closes. */
+function titleKeysSeries(type: HealthEntryType): boolean {
+  return type !== 'WEIGHT' && !(HEALTH_SERIES_BY_TYPE_ONLY as readonly string[]).includes(type);
+}
+
+/**
+ * New entry: this animal's pending titles of the chosen type, one tap to reuse the exact name —
+ * "Raiva" typed as "Vacina da raiva" would open a second series and leave the old date overdue.
+ */
+function PendingSeriesChips({
+  animalId,
+  type,
+  title,
+  onPick,
+  disabled,
+}: {
+  animalId: string;
+  type: HealthEntryType;
+  title: string;
+  onPick: (title: string) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const upcoming = useUpcomingHealth(animalId);
+  if (!titleKeysSeries(type)) return null;
+  const current = healthSeriesKey(type, title);
+  const titles = new Map<string, string>();
+  for (const item of (upcoming.data?.pages ?? []).flatMap((p) => p.items)) {
+    if (item.type !== type || !item.title) continue;
+    const key = healthSeriesKey(type, item.title);
+    if (!titles.has(key)) titles.set(key, item.title);
+  }
+  if (titles.size === 0) return null;
+  return (
+    <Section title={t('health.form.pendingSeries')} hint={t('health.form.pendingSeriesHint')}>
+      <View testID="health-pending-series" style={styles.chips}>
+        {[...titles].map(([key, label]) => (
+          <Chip
+            key={key}
+            label={label}
+            selected={key === current}
+            onPress={() => onPick(label)}
+            disabled={disabled}
+          />
+        ))}
+      </View>
+    </Section>
   );
 }
 

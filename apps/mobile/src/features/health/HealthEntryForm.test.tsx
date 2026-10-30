@@ -1,6 +1,6 @@
 import { addDaysIso, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { meApi } from '@/api/auth';
 import { ApiClientError } from '@/api/client';
@@ -11,7 +11,7 @@ import { askForPushAt } from '@/notifications/push-prompt';
 import EditHealthEntryScreen from '../../../app/animals/[id]/health/[entryId]';
 import NewHealthEntryScreen from '../../../app/animals/[id]/health/new';
 import { addMonthsIso } from './form-mapping';
-import { ANIMAL_ID, day, healthEntry, TODAY } from './test-fixtures';
+import { ANIMAL_ID, day, healthEntry, page, TODAY, upcomingItem } from './test-fixtures';
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -87,10 +87,11 @@ beforeEach(() => {
   });
   (meApi.get as jest.Mock).mockResolvedValue(ME);
   api.create.mockImplementation(async (_id, body) => healthEntry(body as never));
+  api.upcoming.mockResolvedValue(page([]) as never);
 });
 
 describe('new entry', () => {
-  it('a vaccine with "Daqui a 1 mês": saved, back, and the push prompt moment', async () => {
+  it('a vaccine with "+1 mês": saved, back, and the push prompt moment', async () => {
     await render(<NewHealthEntryScreen />, { wrapper });
     await fireEvent.press(screen.getByTestId('health-type-VACCINE'));
     await fireEvent.changeText(screen.getByTestId('health-title'), 'Leptospirose');
@@ -108,6 +109,44 @@ describe('new entry', () => {
       nextDueAt: addMonthsIso(TODAY, 1),
     });
     expect(askForPushAt).toHaveBeenCalledWith('healthReminder');
+  });
+
+  it('a next date already in the past says so in words', async () => {
+    await render(<NewHealthEntryScreen />, { wrapper });
+    await fireEvent.press(screen.getByTestId('health-next-due-oneMonth'));
+    expect(screen.getByText(/^Próximo: /)).toBeTruthy();
+    expect(screen.queryByText(/já passou$/)).toBeNull();
+    // A dose copied from the paper booklet, months ago: "+1 mês" is from that date.
+    await fireEvent.press(screen.getByTestId('health-date'));
+    const picker = screen.getByTestId('native-date-picker').props as {
+      onChange: (event: { type: string }, date?: Date) => void;
+    };
+    const [y, m, d] = day(-90).split('-').map(Number) as [number, number, number];
+    await act(() => picker.onChange({ type: 'set' }, new Date(y, m - 1, d)));
+    // iOS (the test platform) confirms the inline picker; Android closes on "set".
+    const confirm = screen.queryByText('Confirmar');
+    if (confirm) await fireEvent.press(confirm);
+    expect(screen.getByText(/^Próximo: .* — já passou$/)).toBeTruthy();
+  });
+
+  it("offers the animal's pending titles of the type, so the same series is closed", async () => {
+    api.upcoming.mockResolvedValue(
+      page([
+        upcomingItem({ title: 'Raiva' }),
+        upcomingItem({ title: 'raiva ' }),
+        upcomingItem({ type: 'DEWORMING_EXTERNAL', title: 'Pipeta' }),
+      ]) as never,
+    );
+    await render(<NewHealthEntryScreen />, { wrapper });
+    expect(await screen.findByText('Já marcado para este animal')).toBeTruthy();
+    expect(screen.getAllByText('Raiva')).toHaveLength(1);
+    expect(screen.queryByText('Pipeta')).toBeNull();
+    await fireEvent.press(screen.getByText('Raiva'));
+    expect(screen.getByTestId('health-title').props.value).toBe('Raiva');
+    expect(api.upcoming).toHaveBeenCalledWith(expect.objectContaining({ animalId: ANIMAL_ID }));
+    // Deworming is one series per type: the name does not matter, no chips.
+    await fireEvent.press(screen.getByTestId('health-type-DEWORMING_EXTERNAL'));
+    expect(screen.queryByText('Já marcado para este animal')).toBeNull();
   });
 
   it('no push prompt without a next date, nor when reminders are off', async () => {
