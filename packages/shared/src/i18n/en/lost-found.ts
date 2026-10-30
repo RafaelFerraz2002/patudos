@@ -287,6 +287,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     immediateHint: 'Tap an alert to check whether it is the same animal and message the owner.',
     immediateNone: "No similar alerts yet. We'll let you know if one shows up.",
     loadError: "Couldn't load the matches.",
+    restricted: 'Only whoever registered the animal sees its matches.',
     dismissError: "Couldn't dismiss the match.",
     actionsHint: 'Tap to see the report; long-press to dismiss it.',
     actionsHintAlert: 'Tap to see the alert; long-press to dismiss it.',

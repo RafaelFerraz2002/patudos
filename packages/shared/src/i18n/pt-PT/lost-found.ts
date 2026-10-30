@@ -288,6 +288,7 @@ const matches = {
   immediateHint: 'Toca num alerta para ver se é o mesmo animal e falar com o dono.',
   immediateNone: 'Ainda não há alertas parecidos. Avisamos-te se aparecer algum.',
   loadError: 'Não foi possível carregar as correspondências.',
+  restricted: 'Só quem registou o animal vê as correspondências.',
   dismissError: 'Não foi possível descartar a correspondência.',
   actionsHint: 'Toca para ver o registo; mantém premido para o descartar.',
   actionsHintAlert: 'Toca para ver o alerta; mantém premido para o descartar.',
