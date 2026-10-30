@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   ALERT_ZONE_FUZZ_BOUNDS_M,
   LEGAL_PATHS,
+  LEGAL_VERSION,
   POINT_FUZZ_BOUNDS_M,
   POST_LOCATION_FUZZ_BOUNDS_M,
 } from '@patudos/shared';
 import { LEGAL_PLACEHOLDERS } from './placeholders';
+import { DRAFT_LEGAL_VERSIONS, LEGAL_DRAFT } from './status';
 import { privacyPolicy } from './privacy';
 import { termsOfUse } from './terms';
 import { documentLinks, documentTexts, placeholdersIn } from './text';
@@ -67,6 +69,13 @@ describe.each(docs)('%s document', (_name, doc) => {
 describe('placeholders (decision 184)', () => {
   it('are exactly LEGAL_PLACEHOLDERS, no more, no less', () => {
     expect(placeholdersIn(privacyPolicy, termsOfUse)).toEqual([...LEGAL_PLACEHOLDERS].sort());
+  });
+
+  // Decision 226: the banner and noindex go only once every placeholder is filled, and the
+  // final text never reuses the version draft-time accounts recorded.
+  it.runIf(!LEGAL_DRAFT)('are all filled and the version is new once the draft ends', () => {
+    expect(LEGAL_PLACEHOLDERS).toHaveLength(0);
+    expect(DRAFT_LEGAL_VERSIONS).not.toContain(LEGAL_VERSION);
   });
 
   it('LEGAL_PLACEHOLDERS has no duplicates', () => {

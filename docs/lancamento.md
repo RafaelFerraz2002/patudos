@@ -336,13 +336,19 @@ a lista coincide com o texto):
 10. [ ] `[COMO SE AVISAM ALTERAÇÕES]`, `[LIMITAÇÃO DE RESPONSABILIDADE — JURISTA]`, `[FORO]`, `[ENTIDADE RAL]`.
 11. [ ] `[PRAZO DA CÓPIA EXTERNA]` — prazo de expiração do bucket de `BACKUP_S3_URI` (proposta: 14 dias, com uma
         regra de ciclo de vida no bucket — lacuna G9).
-12. [ ] `[PRAZO DO SENTRY]` — prazo de retenção do plano Sentry (lacuna G11).
+12. [ ] `[PRAZO DO SENTRY]` — prazo de retenção do plano Sentry (lacuna G11). `[REGIÃO DO SENTRY]` — a região
+        da organização Sentry, vista em Settings → Organization (decisão 225): na UE, "ficam na região de dados da
+        União Europeia do Sentry"; nos EUA, "são tratados nos Estados Unidos" + o mecanismo de transferência.
 
 Fora das páginas:
 
 13. [ ] Revisão jurídica das duas páginas (fundamentos do inventário incluídos; caixa de aceitação no registo sim ou
-        não — decisão 186) e depois `LEGAL_DRAFT = false`. O URL tem de estar público e sem rascunho **antes** de
-        submeter.
+        não — decisão 186) e depois `LEGAL_DRAFT = false` **com uma versão nova**: acrescentar a data do texto final a
+        `LEGAL_VERSIONS` e pô-la em `LEGAL_VERSION` (`packages/shared/src/legal.ts`), para as contas do teste fechado
+        (que aceitaram o rascunho, `2026-10-30`) não ficarem com a mesma versão que as de produção. O `legal.test.ts`
+        falha se `LEGAL_DRAFT = false` com marcadores por preencher ou com a versão do rascunho (decisão 226). Publicar
+        a **API primeiro**, depois a web e só então o build da app: uma app que manda uma versão que a API ainda não
+        conhece recebe 422 no registo. O URL tem de estar público e sem rascunho **antes** de submeter.
 14. [ ] Decidir as lacunas G1–G13 (especificação §2.4) e atualizar a secção `conservacao` da política com o que
         for implementado.
 15. [ ] **Nova lacuna G14 — fotografias de conteúdo apagado**: apagar uma publicação ou um animal apaga as ligações,
@@ -368,4 +374,6 @@ Fora das páginas:
 22. [ ] Pedir ao jurista que avalie o Regulamento dos Serviços Digitais (DSA) para a moderação: hoje a conta
         suspensa só vê "Esta conta está suspensa" ao iniciar sessão, sem o motivo, e quem denuncia não é avisado da
         decisão.
-23. [ ] Fluxo de reaceitação dos termos quando `LEGAL_VERSION` mudar (fora de âmbito do pacote de lançamento).
+23. [ ] Fluxo de reaceitação dos termos quando `LEGAL_VERSION` mudar (fora de âmbito do pacote de lançamento). Até
+        lá, cada mudança do texto = versão nova (mesma ordem de publicação do ponto 13); a web só serve o texto
+        atual, por isso guardar no repositório (o histórico do git chega) o texto de cada versão publicada.

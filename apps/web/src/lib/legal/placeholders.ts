@@ -19,8 +19,10 @@ export const LEGAL_PLACEHOLDERS = [
   // Retention the code does not decide (gaps G9, G11)
   '[PRAZO DA CÓPIA EXTERNA]',
   '[PRAZO DO SENTRY]',
-  // Transfers outside the EU (gap G12)
+  // Transfers outside the EU (gaps G11, G12): the Sentry region is chosen with the organization,
+  // so the code cannot promise it (decision 225)
   '[MECANISMO DE TRANSFERÊNCIA]',
+  '[REGIÃO DO SENTRY]',
   // Terms
   '[IDADE MÍNIMA]',
   '[COMO SE AVISAM ALTERAÇÕES]',

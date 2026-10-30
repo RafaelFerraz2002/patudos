@@ -497,7 +497,7 @@ export const privacyPolicy: LegalDocument = {
         list([
           'Expo e Google (notificações push e mapas da app) podem tratar dados nos Estados Unidos. Mecanismo: [MECANISMO DE TRANSFERÊNCIA].',
           'O servidor de mapas da OpenStreetMap Foundation fica no Reino Unido, país com decisão de adequação da Comissão Europeia.',
-          'Os relatórios de erro ficam na região de dados da União Europeia do Sentry.',
+          'Relatórios de erro (Sentry): [REGIÃO DO SENTRY].',
         ]),
         p('Podes pedir-nos uma cópia das garantias aplicáveis através de [EMAIL DE PRIVACIDADE].'),
       ],

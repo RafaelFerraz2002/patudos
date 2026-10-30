@@ -8,7 +8,9 @@ export type LegalVersion = (typeof LEGAL_VERSIONS)[number];
 
 /**
  * The current version, shown on the web pages and recorded with each registration
- * (decisions 183, 186).
+ * (decisions 183, 186). Bump it (and append it to `LEGAL_VERSIONS`) whenever the text of
+ * either page changes, including when the draft becomes final (decision 226). Deploy the API
+ * before the web and the app: an app sending a version the API does not know yet gets a 422.
  */
 export const LEGAL_VERSION: LegalVersion = '2026-10-30';
 
