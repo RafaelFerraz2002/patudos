@@ -129,13 +129,6 @@ export default async function AlertPage({ params }: Props) {
         )}
       </section>
 
-      {lastSeen ? (
-        <section aria-labelledby="guidance-title">
-          <h2 id="guidance-title">{copy.alert.guidanceTitle}</h2>
-          <FoundGuidance initial={places} point={lastSeen} showLocateButton />
-        </section>
-      ) : null}
-
       {active ? (
         <section aria-labelledby="share-title">
           <h2 id="share-title">{copy.alert.shareTitle}</h2>
@@ -148,6 +141,15 @@ export default async function AlertPage({ params }: Props) {
             })}
             posterHref={`/a/${encodeURIComponent(alert.publicSlug)}/poster.pdf`}
           />
+        </section>
+      ) : null}
+
+      {/* The fallback when the owner cannot be reached: after the forms that reach the owner and
+          after sharing, which is what most visitors of a shared link came to do (PLAN §8, 137). */}
+      {lastSeen ? (
+        <section aria-labelledby="guidance-title">
+          <h2 id="guidance-title">{copy.alert.guidanceTitle}</h2>
+          <FoundGuidance initial={places} point={lastSeen} origin="lastSeen" showLocateButton />
         </section>
       ) : null}
     </main>

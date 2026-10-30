@@ -11,7 +11,7 @@ const ANIMAL_NAME = 'Bolinhas';
 // The finds below leave a message and no phone: no promise that the owner will call.
 const THANKS = `Obrigado! Enviámos o teu aviso ao dono de ${ANIMAL_NAME}. Sem telefone, ele só sabe o que escreveste na mensagem.`;
 
-const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip (SIAC)';
+const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip';
 const SEEDED_ORG = { name: 'Associação Patas de Exemplo', href: '/o/associacao-patas-de-exemplo' };
 
 interface QrInfo {
@@ -170,6 +170,9 @@ test.describe('collar QR page', () => {
     expect(scan?.location?.lat).toBeCloseTo(41.1579, 3);
     // The point just sent fills the guidance list by itself.
     await expectSeededPlaces(guidance(page));
+    await expect(
+      guidance(page).getByRole('heading', { name: 'Mais perto do local que indicaste' }),
+    ).toBeVisible();
   });
 
   test('the guidance waits for the finder, then lists the nearest vets around them', async ({
@@ -183,12 +186,15 @@ test.describe('collar QR page', () => {
     const response = page.waitForResponse(
       (r) => r.url().endsWith('/api/places/nearby') && r.request().method() === 'POST',
     );
-    await section.getByRole('button', { name: 'Usar a minha localização' }).click();
+    await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
     const res = await response;
     expect(res.status()).toBe(200);
     expect(res.request().postDataJSON()).toEqual({ lat: 41.158, lng: -8.629 });
     await expect(section.getByRole('listitem').first()).toBeVisible();
     await expectSeededPlaces(section);
+    await expect(section.getByRole('heading', { name: 'Mais perto de ti' })).toBeVisible();
+    // One "Usar a minha localização" on the page (the form's map); the guidance has its own name.
+    await expect(page.getByRole('button', { name: 'Usar a minha localização' })).toHaveCount(1);
   });
 
   test('without the location permission the guidance explains what failed', async ({
@@ -198,7 +204,7 @@ test.describe('collar QR page', () => {
     await context.clearPermissions();
     await gotoQr(page, token);
     const section = guidance(page);
-    await section.getByRole('button', { name: 'Usar a minha localização' }).click();
+    await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
     await expect(
       section.getByText(
         'Não conseguimos saber onde estás. Verifica a permissão de localização do browser.',

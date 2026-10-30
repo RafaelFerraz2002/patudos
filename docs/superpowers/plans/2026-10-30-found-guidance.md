@@ -8,7 +8,7 @@
 
 **Objetivo**: quem encontra um animal quer saber o que fazer a seguir. Depois de "Encontrei um animal" na app, e nas
 páginas web do alerta (`/a/[slug]`) e da coleira (`/q/[token]`), mostramos **"Leva-o a um veterinário para ler o
-microchip (SIAC)"** com os locais mais próximos: organizações verificadas da Patudos (com selo e ligação ao perfil) e
+microchip"** com os locais mais próximos: organizações verificadas da Patudos (com selo e ligação ao perfil) e
 veterinários, abrigos e canis municipais do OpenStreetMap, importados à mão para uma tabela `Place`. O microchip é o
 caminho mais curto de volta a casa para um animal sem chapa; a lista tira a dúvida "onde é que há um leitor aqui
 perto?".
@@ -48,7 +48,7 @@ Fixadas pelo responsável (não mudar):
   leitura gratuita), lista (mais perto primeiro: nome, tipo, distância, morada, selo nas organizações, "Ligar" se há
   telefone, "Direções"). Sem locais no raio → conselho curto e factual.
 - **G6** Onde: app (depois de enviar "Encontrei um animal", também quando o envio ficou na fila offline), web `/a/[slug]`
-  ("Se o encontraste…", com o ponto público do alerta) e web `/q/[token]` (local de quem encontra, nunca guardado).
+  ("Se não conseguires falar com o dono", com o ponto público do alerta, depois de "Partilha" — decisão 137) e web `/q/[token]` (local de quem encontra, nunca guardado).
 - **G7** Seed com alguns locais **fictícios** (Porto, Lisboa, Amarante); nunca dados OSM reais no seed.
 - **G8** RGPD: `Place` não é dado pessoal (negócios); sem impacto no export nem no apagar conta. O telefone de um
   veterinário no OSM é informação pública do negócio.
@@ -105,7 +105,8 @@ oficial|\bCRO\b/i`. Tudo o resto de `animal_shelter` é `SHELTER`. Um `amenity=v
 - **R11 Web: coordenadas de quem visita** (112) — `/a/[slug]`: só alertas `ACTIVE`, renderizado no servidor com o
   ponto **público** do alerta (`lastSeenLocation`, já com desvio), sem pedir nada ao visitante; falhar a lista nunca
   parte a página (mostra título, porquê e o conselho do vazio). `/q/[token]`: o local de quem encontra é
-  desconhecido — o botão "Usar a minha localização" (`navigator.geolocation`, só ao toque) ou o local que o formulário
+  desconhecido — o botão "Ver veterinários perto de mim" (`navigator.geolocation`, só ao toque; nome próprio, diferente
+  do "Usar a minha localização" do mapa do formulário — decisão 137) ou o local que o formulário
   "Encontrei este animal" acabou de enviar (se o visitante marcou um) preenchem a lista. As coordenadas vão do browser
   para o route handler da web por **POST** (nunca num URL, para não ficarem em logs de proxies), são arredondadas a 3
   casas decimais (~110 m) antes de seguir para a API, e nem a web nem a API as guardam (a API já não regista query
@@ -118,7 +119,7 @@ oficial|\bCRO\b/i`. Tudo o resto de `animal_shelter` é `SHELTER`. Um `amenity=v
   `rel="noopener noreferrer"` na web e `Linking.openURL` na app.
 - **R14 Texto neutro** (115) — o porquê não diz "gratuita" (muitos veterinários não cobram a leitura, mas não é uma
   regra): "Cães, gatos e furões têm microchip obrigatório em Portugal. Um veterinário ou o canil municipal lê-o em
-  poucos segundos e encontra o dono no SIAC." Variante para `custody = SEEN_ON_STREET` (app): "Se o conseguires
+  poucos segundos e contacta o dono através do SIAC." (decisão 137: quem encontra não recebe os dados do dono) Variante para `custody = SEEN_ON_STREET` (app): "Se o conseguires
   recolher em segurança, …". Vazio: "Não encontrámos veterinários nem abrigos até {{km}} km. O centro de recolha
   oficial (canil municipal) da câmara ou a junta de freguesia também te podem ajudar." Sem GNR/SEPNA (é para maus
   tratos, não para animais encontrados).
@@ -301,22 +302,24 @@ apps/api/dist/places/import/import-osm-places.js --dry-run` primeiro), o que o r
 
 - `src/lib/places.ts`: `getNearbyPlaces(point, ip)` → `apiGet('/v1/places/nearby?lat&lng&radiusKm=50&limit=5',
 nearbyPlacePageSchema, { ip })`; devolve `null` em qualquer erro (registado com `console.warn`, sem coordenadas),
-  R11. `roundCoord(n)` (3 casas), `directionsHref(point)` (`https://www.openstreetmap.org/directions?to=lat,lng`,
-  o mesmo do `/o`), `formatDistanceKm(km)` (`Intl.NumberFormat('pt-PT')`, "1,2 km").
+  R11. `roundPlaceCoord(n)` (3 casas, `@patudos/shared`, decisão 138), `directionsHref(point)`
+  (`https://www.google.com/maps/dir/?api=1&destination=lat,lng`, o mesmo do `/o` — decisão 136), `formatDistanceKm(km)` (`Intl.NumberFormat('pt-PT')`, "1,2 km").
 - `src/app/api/places/nearby/route.ts` — `POST` com `{ lat, lng }` (zod, `latLngSchema`) → 422 como os outros
   formulários; arredonda (R11) e chama a API com `proxyHeaders(visitorIp(request.headers))`; devolve a página
   validada; 429/422 da API passam tal como vêm; `Cache-Control: no-store`. Sem honeypot (é uma leitura).
 - `src/components/FoundGuidance.tsx` (client): props `initial?: NearbyPlacePage | null`, `point?: MapPoint | null`
-  (quando muda, pede a lista), `showLocateButton`. Estados: inicial (título + porquê + botão "Usar a minha
-  localização"), a localizar, a carregar, lista, vazio (R14), erro de localização ("Não conseguimos saber onde estás.
+  (quando muda, pede a lista), `origin` (`lastSeen` | `sent`: o título da lista diz de onde são as distâncias; depois
+  do botão passa a "Mais perto de ti" — decisão 137), `showLocateButton`. Estados: inicial (título + porquê + botão
+  "Ver veterinários perto de mim"), a localizar, a carregar, lista, vazio (R14), erro de localização ("Não conseguimos saber onde estás.
   Verifica a permissão de localização do browser."), erro da API ("Não foi possível carregar os locais." +
   "Tentar outra vez"). Cada item: nome (+ `VerifiedBadge` e ligação a `/o/<slug>` em `ORG`), tipo, distância,
-  morada, horário (uma linha, se houver), "Ligar" (`tel:`) se há telefone, "Direções" (`target="_blank"`,
-  `rel="noopener noreferrer"`). Lista em `<ol>` (a ordem importa); região com `aria-live="polite"`. Atribuição (R13)
+  morada, horário (uma linha, se houver; o `opening_hours` do OSM em palavras pt-PT ou escondido — decisão 135), o
+  número de telefone escrito e "Ligar" (`tel:`) se há telefone, "Direções" (`target="_blank"`,
+  `rel="noopener noreferrer"`). Por cima da lista, "Liga antes de ires…" (135). Lista em `<ol>` (a ordem importa); região com `aria-live="polite"`. Atribuição (R13)
   por baixo. Botões ≥ 44 px, contraste com os tokens de `globals.css`.
-- `/a/[slug]` (`page.tsx`): só com `active`; secção "Se o encontraste…" (`copy.alert.guidanceTitle`) depois do bloco
-  "Ajuda" e antes de "Partilhar", com `getNearbyPlaces(alert.lastSeenLocation, ip)` no servidor e
-  `<FoundGuidance initial={…} showLocateButton />` (o botão refaz a lista com a posição do visitante).
+- `/a/[slug]` (`page.tsx`): só com `active`; secção "Se não conseguires falar com o dono" (`copy.alert.guidanceTitle`)
+  depois do bloco "Ajuda" **e de "Partilhar"** (decisão 137), com `getNearbyPlaces(alert.lastSeenLocation, ip)` no
+  servidor e `<FoundGuidance initial={…} origin="lastSeen" showLocateButton />` (o botão refaz a lista com a posição do visitante).
 - `/q/[token]` (`page.tsx`): novo client component `QrFinder` que envolve `QrFoundForm` e `FoundGuidance`
   (`showLocateButton`, sem `initial`). `HaveItForm` ganha `onSent?(location: MapPoint | null)`, chamado no
   `onSuccess` **antes** de limpar o local; com um local enviado, `FoundGuidance` recebe-o em `point` e carrega
@@ -350,12 +353,13 @@ nearbyPlacePageSchema, { ip })`; devolve `null` em qualquer erro (registado com 
 ## 9. i18n (`packages/shared/src/i18n/{pt-PT,en}/places.ts`, novo domínio; paridade testada)
 
 `places.kind.{VET,SHELTER,KENNEL}` ("Veterinário", "Abrigo", "Canil municipal") ·
-`places.guidance.title` ("Leva-o a um veterinário para ler o microchip (SIAC)" / "Take it to a vet to read the
-microchip (SIAC)") · `places.guidance.{why,whySeenOnStreet,listTitle,loading,offline,error,retry,empty,
-useMyLocation,locating,locationDenied,call,callA11y,directions,directionsA11y,openOrgA11y,distance}` ·
+`places.guidance.title` ("Leva-o a um veterinário para ler o microchip" / "Take it to a vet to read the
+microchip") · `places.guidance.{why,whySeenOnStreet,callFirst,listTitle,listTitleLastSeen,listTitleNearYou,
+listTitleSentPoint,showMore,loading,offline,error,retry,empty,findNearMe,locating,locationDenied,call,callA11y,
+directions,directionsA11y,openOrgA11y,openOrgHint,distance}` · `places.hours.{days.{Mo…Su,PH},open24h,allDay,closed}` ·
 `places.attribution` ("© contribuidores do OpenStreetMap" / "© OpenStreetMap contributors"). Os rótulos de
 acessibilidade levam o nome do local ("Ligar para {{name}}", "Direções para {{name}}"). Web: `copy.ts` →
-`alert.guidanceTitle` ("Se o encontraste…"), `qr.guidanceTitle`.
+`alert.guidanceTitle` e `qr.guidanceTitle` ("Se não conseguires falar com o dono").
 
 ---
 
@@ -410,12 +414,12 @@ ex. Bragança, raio pequeno):
 em `/places/nearby`. **Contrato** — `test/contract.e2e-spec.ts`: `nearbyPlacePageSchema`.
 
 **Web (Vitest)**: route handler (corpo inválido → 422; encaminha coordenadas arredondadas e os cabeçalhos do proxy;
-429 da API passa), `getNearbyPlaces` (erro → `null`), `roundCoord`, `formatDistanceKm`, `directionsHref`, e
+429 da API passa), `getNearbyPlaces` (erro → `null`), `placeHours`, `formatDistanceKm`, `directionsHref`, e
 `HaveItForm` chama `onSent` com o local enviado (antes de o limpar).
-**Playwright**: `e2e/alert-page.spec.ts` — o alerta ativo do Porto do seed mostra "Se o encontraste…", o título,
+**Playwright**: `e2e/alert-page.spec.ts` — o alerta ativo do Porto do seed mostra "Se não conseguires falar com o dono", o título,
 pelo menos um local, uma ligação `/o/associacao-patas-de-exemplo` com "Verificado" e a atribuição com `href` para
 `/copyright`; um alerta ENCONTRADO não tem a secção. `e2e/qr.spec.ts` — com `geolocation` simulada no Porto e a
-permissão dada, "Usar a minha localização" mostra a lista; sem permissão mostra o erro de localização.
+permissão dada, "Ver veterinários perto de mim" mostra a lista; sem permissão mostra o erro de localização.
 
 **Mobile (Jest/RNTL)**: `FoundGuidanceCard` (a carregar, lista com `ORG` + `OSM`, só `ORG` sem atribuição, vazio,
 erro + tentar outra vez, em pausa sem rede, variante `SEEN_ON_STREET`, "Ligar" escondido sem telefone, rótulos de

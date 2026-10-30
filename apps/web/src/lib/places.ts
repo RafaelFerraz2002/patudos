@@ -3,9 +3,9 @@ import {
   PLACES_GUIDANCE_RADIUS_KM,
   PLACES_LIMIT,
   type NearbyPlacePage,
+  roundPlaceCoord,
 } from '@patudos/shared';
 import { apiGet, ApiRequestError } from './api';
-import { roundCoord } from './place-format';
 
 /**
  * Server side of the found-animal guidance ("Leva-o a um veterinário"): the nearest vets,
@@ -19,8 +19,8 @@ import { roundCoord } from './place-format';
  */
 export function nearbyPlacesPath(point: { lat: number; lng: number }): string {
   const query = new URLSearchParams({
-    lat: String(roundCoord(point.lat)),
-    lng: String(roundCoord(point.lng)),
+    lat: String(roundPlaceCoord(point.lat)),
+    lng: String(roundPlaceCoord(point.lng)),
     radiusKm: String(PLACES_GUIDANCE_RADIUS_KM),
     limit: String(PLACES_LIMIT.default),
   });

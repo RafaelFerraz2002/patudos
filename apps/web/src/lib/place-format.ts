@@ -1,18 +1,17 @@
-import type { NearbyPlace } from '@patudos/shared';
+import {
+  type NearbyPlace,
+  OSM_DAYS,
+  type OpeningHoursLabels,
+  placeHours as sharedPlaceHours,
+} from '@patudos/shared';
 import { t } from './i18n';
 
 /**
  * Pure formatting for places and organizations, safe in client components (unlike
- * `organizations.ts` and `places.ts`, which read request headers or talk to the API).
+ * `organizations.ts` and `places.ts`, which read request headers or talk to the API). The
+ * point rounding, hours and attribution rule live in `@patudos/shared` (place-format.ts), the
+ * same code the app runs.
  */
-
-/**
- * Three decimals (~110 m): what the visitor's position is cut to before it leaves this server
- * (R11). Enough to rank vets a few km away; not a doorstep.
- */
-export function roundCoord(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
 
 const km = new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
@@ -21,9 +20,13 @@ export function formatDistanceKm(distanceKm: number): string {
   return t('places.guidance.distance', { km: km.format(distanceKm) });
 }
 
-/** OpenStreetMap directions to an exact, public point (a business, never a person). */
+/**
+ * Directions to an exact, public point (a business, never a person). A Google Maps universal
+ * link: on a phone it opens the maps app with the route from where the visitor is; the
+ * OpenStreetMap site asked a finder to type their own starting address (PLAN §8, 136).
+ */
 export function directionsHref(location: { lat: number; lng: number }): string {
-  return `https://www.openstreetmap.org/directions?to=${location.lat},${location.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`;
 }
 
 export function telHref(phone: string): string {
@@ -36,24 +39,28 @@ export function formatPhone(phone: string): string {
   return pt ? `+351 ${pt[1]} ${pt[2]} ${pt[3]}` : phone;
 }
 
+/** `places.hours.*` for the shared hours formatter. */
+export function hoursLabels(): OpeningHoursLabels {
+  const days = Object.fromEntries(
+    OSM_DAYS.map((day) => [day, t(`places.hours.days.${day}`)]),
+  ) as OpeningHoursLabels['days'];
+  return {
+    days,
+    open24h: t('places.hours.open24h'),
+    allDay: t('places.hours.allDay'),
+    closed: t('places.hours.closed'),
+  };
+}
+
 /**
- * Opening hours on one line: an organization types them over several lines, OSM tags them as
- * one value (`Mo-Fr 09:00-19:00`), shown as tagged. Null when there is nothing to show.
+ * The hours line of a place: an organization's own lines joined with " · ", an OSM value in
+ * pt-PT words ("Seg–Sex 09:00–19:00"), or null (nothing, or an OSM value we cannot translate).
  */
-export function oneLineHours(hours: string | null | undefined): string | null {
-  const lines = (hours ?? '')
-    .split(/\r\n|\r|\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines.length > 0 ? lines.join(' · ') : null;
+export function placeHours(place: Pick<NearbyPlace, 'source' | 'openingHours'>): string | null {
+  return sharedPlaceHours(place, hoursLabels());
 }
 
 /** An organization shows its own kind ("Associação"); an OSM place its place kind (R3). */
 export function placeKindLabel(place: Pick<NearbyPlace, 'kind' | 'org'>): string {
   return place.org ? t(`org.kind.${place.org.kind}`) : t(`places.kind.${place.kind}`);
-}
-
-/** ODbL: the attribution shows under any list with at least one OpenStreetMap item (R13). */
-export function hasOsmPlaces(places: readonly Pick<NearbyPlace, 'source'>[]): boolean {
-  return places.some((p) => p.source === 'OSM');
 }

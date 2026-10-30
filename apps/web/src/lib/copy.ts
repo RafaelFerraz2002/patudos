@@ -38,7 +38,7 @@ export const copy = {
     alreadyFound: 'Já foi encontrado 🎉',
     helpTitle: 'Viste-o ou está contigo?',
     shareTitle: 'Partilha para chegar a mais pessoas',
-    guidanceTitle: 'Se o encontraste…',
+    guidanceTitle: 'Se não conseguires falar com o dono',
   },
   form: {
     honeypot: 'Não preenchas este campo',

@@ -37,14 +37,15 @@ const OSM: NearbyPlace = {
   location: { lat: 41.2, lng: -8.6 },
   phone: null,
   website: null,
-  openingHours: null,
+  openingHours: 'Mo-Fr 09:00-19:00; Sa 09:00-13:00',
   distanceKm: 9,
   org: null,
 };
 const pageOf = (...items: NearbyPlace[]): NearbyPlacePage => ({ items, nextCursor: null });
 
-const TITLE = 'Leva-o a um veterinário para ler o microchip (SIAC)';
-const LOCATE = 'Usar a minha localização';
+const TITLE = 'Leva-o a um veterinário para ler o microchip';
+const LOCATE = 'Ver veterinários perto de mim';
+const CALL_FIRST = 'Liga antes de ires para confirmar que estão abertos e que leem o microchip.';
 const ERROR = 'Não foi possível carregar os locais.';
 const DENIED = 'Não conseguimos saber onde estás. Verifica a permissão de localização do browser.';
 
@@ -108,11 +109,13 @@ describe('FoundGuidance', () => {
     expect(org!.textContent).toContain('Associação · 0,3 km');
     expect(org!.textContent).toContain('Rua do Exemplo, 100, 4000-000 Porto');
     expect(org!.textContent).toContain('Segunda a sexta: 10h–18h · Sábado: 10h–13h');
+    // The number itself is on the page (a tel: link does nothing on a desktop).
+    expect(org!.textContent).toContain('+351 200 000 001');
     const call = org!.querySelector('a[href="tel:+351200000001"]');
     expect(call?.textContent).toBe('Ligar');
     expect(call?.getAttribute('aria-label')).toBe('Ligar para Associação Patas de Exemplo');
     const directions = org!.querySelector<HTMLAnchorElement>(
-      'a[href="https://www.openstreetmap.org/directions?to=41.1525,-8.6183"]',
+      'a[href="https://www.google.com/maps/dir/?api=1&destination=41.1525,-8.6183"]',
     );
     expect(directions?.getAttribute('target')).toBe('_blank');
     expect(directions?.getAttribute('rel')).toBe('noopener noreferrer');
@@ -126,6 +129,13 @@ describe('FoundGuidance', () => {
     expect(osm!.querySelector('a[href^="/o/"]')).toBeNull();
     expect(osm!.querySelector('.verified')).toBeNull();
     expect(osm!.querySelector('a[href^="tel:"]')).toBeNull();
+    // OSM hours in pt-PT words, never the raw tag.
+    expect(osm!.textContent).toContain('Seg–Sex 09:00–19:00 · Sáb 09:00–13:00');
+    expect(osm!.textContent).not.toContain('Mo-Fr');
+
+    // Where the distances are from (default: the point the finder sent), and "call first".
+    expect(container.querySelector('h4')?.textContent).toBe('Mais perto do local que indicaste');
+    expect(text()).toContain(CALL_FIRST);
 
     const attribution = container.querySelector<HTMLAnchorElement>(
       `a[href="${OSM_COPYRIGHT_URL}"]`,
@@ -135,6 +145,13 @@ describe('FoundGuidance', () => {
     );
     expect(attribution?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(button(LOCATE)).toBeUndefined();
+  });
+
+  it('on the alert page the title says the distances are from where it was last seen', async () => {
+    await render({ initial: pageOf(ORG), point: { lat: 41.16, lng: -8.624 }, origin: 'lastSeen' });
+    expect(container.querySelector('h4')?.textContent).toBe(
+      'Mais perto do último local onde foi visto',
+    );
   });
 
   it('has no attribution for a list of organizations only', async () => {
@@ -187,6 +204,7 @@ describe('FoundGuidance', () => {
     // Cut to ~110 m in the browser already; the route handler rounds again.
     expect(sentBody()).toEqual({ lat: 41.158, lng: -8.629 });
     expect(items()).toHaveLength(2);
+    expect(container.querySelector('h4')?.textContent).toBe('Mais perto de ti');
     expect(button(LOCATE)?.disabled).toBe(false);
   });
 

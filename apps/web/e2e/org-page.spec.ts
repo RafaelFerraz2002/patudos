@@ -78,7 +78,7 @@ test.describe('organization page', () => {
     await expect(website).toHaveAttribute('rel', 'noopener noreferrer nofollow');
     await expect(page.getByRole('link', { name: /^Como chegar/ })).toHaveAttribute(
       'href',
-      `https://www.openstreetmap.org/directions?to=${seeded.location.lat},${seeded.location.lng}`,
+      `https://www.google.com/maps/dir/?api=1&destination=${seeded.location.lat},${seeded.location.lng}`,
     );
     await expect(page.getByRole('link', { name: 'Abrir na app' })).toHaveAttribute(
       'href',

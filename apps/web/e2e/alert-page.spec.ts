@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const API_URL = process.env.PLAYWRIGHT_API_URL ?? 'http://localhost:3000';
 const PORTO = { lat: 41.1579, lng: -8.6291 };
 const THANKS = 'Obrigado! Enviámos o teu aviso ao dono.';
-const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip (SIAC)';
+const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip';
 const SEEDED_ORG = { name: 'Associação Patas de Exemplo', href: '/o/associacao-patas-de-exemplo' };
 // Joana's Nina (Lisboa) is the seed's FOUND alert.
 const FOUND_OWNER = { email: 'joana.pereira@patudos.dev', password: 'patudos123' };
@@ -52,9 +52,9 @@ async function seededFoundAlertSlug(): Promise<string> {
   return found.publicSlug;
 }
 
-/** The "Se o encontraste…" section with the nearest vets and verified organizations. */
+/** The "Se não conseguires falar com o dono" section with the nearest vets and verified organizations. */
 function guidance(page: Page): Locator {
-  return page.getByRole('region', { name: 'Se o encontraste…' });
+  return page.getByRole('region', { name: 'Se não conseguires falar com o dono' });
 }
 
 /** The seeded verified association is the nearest place to the Porto alert, with its badge. */
@@ -223,7 +223,7 @@ test.describe('public alert page', () => {
     expect((await publicAlert(alert.publicSlug)).sightingsCount).toBe(before);
   });
 
-  test('"Se o encontraste…" lists the nearest vets and verified organizations', async ({
+  test('"Se não conseguires falar com o dono" lists the nearest vets and verified organizations', async ({
     page,
   }) => {
     await gotoAlert(page, alert.publicSlug);
@@ -232,25 +232,30 @@ test.describe('public alert page', () => {
     await expect(section.getByText(/microchip obrigatório em Portugal/)).toBeVisible();
     // Rendered on the server around the alert's public point: no request from the browser.
     await expectSeededPlaces(section);
+    // The distances are from the alert's last-seen point, and the title says so.
+    await expect(
+      section.getByRole('heading', { name: 'Mais perto do último local onde foi visto' }),
+    ).toBeVisible();
     await expect(section.getByRole('link', { name: /^Direções para / }).first()).toHaveAttribute(
       'target',
       '_blank',
     );
   });
 
-  test('"Usar a minha localização" redoes the list around the visitor', async ({ page }) => {
+  test('"Ver veterinários perto de mim" redoes the list around the visitor', async ({ page }) => {
     await gotoAlert(page, alert.publicSlug);
     await waitForHydration(page);
     const section = guidance(page);
     const response = page.waitForResponse(
       (r) => r.url().endsWith('/api/places/nearby') && r.request().method() === 'POST',
     );
-    await section.getByRole('button', { name: 'Usar a minha localização' }).click();
+    await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
     const res = await response;
     expect(res.status()).toBe(200);
     // The coordinates travel in the body only, already cut to ~110 m.
     expect(res.request().postDataJSON()).toEqual({ lat: 41.158, lng: -8.629 });
     await expectSeededPlaces(section);
+    await expect(section.getByRole('heading', { name: 'Mais perto de ti' })).toBeVisible();
   });
 
   test('a FOUND alert has no guidance section', async ({ page }) => {
@@ -258,7 +263,7 @@ test.describe('public alert page', () => {
     const res = await page.goto(`/a/${slug}`, { waitUntil: 'domcontentloaded' });
     expect(res?.status()).toBe(200);
     await expect(page.locator('.banner')).toBeVisible();
-    await expect(page.getByText('Se o encontraste…')).toHaveCount(0);
+    await expect(page.getByText('Se não conseguires falar com o dono')).toHaveCount(0);
     await expect(page.getByText(GUIDANCE_TITLE)).toHaveCount(0);
   });
 

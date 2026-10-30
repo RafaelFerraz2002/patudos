@@ -4,10 +4,8 @@ import {
   directionsHref,
   formatDistanceKm,
   formatPhone,
-  hasOsmPlaces,
-  oneLineHours,
+  placeHours,
   placeKindLabel,
-  roundCoord,
   telHref,
 } from './place-format';
 
@@ -46,19 +44,6 @@ const org: NearbyPlace = {
   },
 };
 
-describe('roundCoord', () => {
-  it('keeps three decimals (~110 m)', () => {
-    expect(roundCoord(41.157_949_9)).toBe(41.158);
-    expect(roundCoord(-8.629_149)).toBe(-8.629);
-    expect(roundCoord(-8.6295)).toBe(-8.629);
-  });
-
-  it('leaves whole and short values alone', () => {
-    expect(roundCoord(0)).toBe(0);
-    expect(roundCoord(41.1)).toBe(41.1);
-  });
-});
-
 describe('formatDistanceKm', () => {
   it('uses a decimal comma and one decimal', () => {
     expect(plain(formatDistanceKm(1.2))).toBe('1,2 km');
@@ -72,9 +57,9 @@ describe('formatDistanceKm', () => {
 });
 
 describe('directionsHref', () => {
-  it('opens OpenStreetMap directions to the point', () => {
+  it('hands off to the maps app with the point as the destination', () => {
     expect(directionsHref({ lat: 41.1525, lng: -8.6183 })).toBe(
-      'https://www.openstreetmap.org/directions?to=41.1525,-8.6183',
+      'https://www.google.com/maps/dir/?api=1&destination=41.1525,-8.6183',
     );
   });
 });
@@ -90,22 +75,26 @@ describe('telHref / formatPhone', () => {
   });
 });
 
-describe('oneLineHours', () => {
-  it('joins the non-blank lines of free-text hours', () => {
-    expect(oneLineHours('Segunda a sexta: 10h–18h\n\n  Sábado: 10h–13h  ')).toBe(
-      'Segunda a sexta: 10h–18h · Sábado: 10h–13h',
+describe('placeHours', () => {
+  it("joins an organization's lines and puts OSM hours in pt-PT words", () => {
+    expect(
+      placeHours({
+        source: 'ORG',
+        openingHours: 'Segunda a sexta: 10h–18h\n\n  Sábado: 10h–13h  ',
+      }),
+    ).toBe('Segunda a sexta: 10h–18h · Sábado: 10h–13h');
+    expect(placeHours({ source: 'OSM', openingHours: 'Mo-Fr 09:00-19:00; Sa 09:00-13:00' })).toBe(
+      'Seg–Sex 09:00–19:00 · Sáb 09:00–13:00',
+    );
+    expect(placeHours({ source: 'OSM', openingHours: 'Mo-Su 00:00-24:00' })).toBe(
+      'Aberto 24 horas',
     );
   });
 
-  it('keeps an OSM opening_hours value as tagged', () => {
-    expect(oneLineHours('Mo-Fr 09:00-19:00; Sa 09:00-13:00')).toBe(
-      'Mo-Fr 09:00-19:00; Sa 09:00-13:00',
-    );
-  });
-
-  it('is null without hours', () => {
-    expect(oneLineHours(null)).toBeNull();
-    expect(oneLineHours(' \n ')).toBeNull();
+  it('is null without hours or for OSM syntax it cannot translate', () => {
+    expect(placeHours({ source: 'ORG', openingHours: null })).toBeNull();
+    expect(placeHours({ source: 'ORG', openingHours: ' \n ' })).toBeNull();
+    expect(placeHours({ source: 'OSM', openingHours: 'sunrise-sunset' })).toBeNull();
   });
 });
 
@@ -113,13 +102,5 @@ describe('placeKindLabel', () => {
   it("shows an organization's own kind and a place's kind otherwise", () => {
     expect(placeKindLabel(org)).toBe('Associação');
     expect(placeKindLabel(osm)).toBe('Canil municipal');
-  });
-});
-
-describe('hasOsmPlaces', () => {
-  it('is true only when at least one item comes from OpenStreetMap (ODbL attribution)', () => {
-    expect(hasOsmPlaces([org, osm])).toBe(true);
-    expect(hasOsmPlaces([org])).toBe(false);
-    expect(hasOsmPlaces([])).toBe(false);
   });
 });

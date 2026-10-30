@@ -1,5 +1,4 @@
-import { nearbyPlacePageSchema, type NearbyPlacePage } from '@patudos/shared';
-import { roundCoord } from './place-format';
+import { nearbyPlacePageSchema, type NearbyPlacePage, roundPlaceCoord } from '@patudos/shared';
 
 /** This site's route handler for the guidance list (the browser never calls the API). */
 export const NEARBY_PLACES_ROUTE = '/api/places/nearby';
@@ -17,7 +16,7 @@ export async function requestNearbyPlaces(point: {
     const res = await fetch(NEARBY_PLACES_ROUTE, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ lat: roundCoord(point.lat), lng: roundCoord(point.lng) }),
+      body: JSON.stringify({ lat: roundPlaceCoord(point.lat), lng: roundPlaceCoord(point.lng) }),
       cache: 'no-store',
     });
     if (!res.ok) return null;
