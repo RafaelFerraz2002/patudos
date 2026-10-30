@@ -251,6 +251,13 @@ describe('places (e2e)', () => {
 
     const bad = await nearby(centre, { cursor: 'bm9wZQ' }).expect(400);
     expect(bad.body.code).toBe('INVALID_CURSOR');
+    // An id that looks like a UUID to a loose check must not reach the ::uuid cast (500).
+    for (const id of ['-'.repeat(36), `${'0'.repeat(34)}ab`]) {
+      const res = await nearby(centre, {
+        cursor: Buffer.from(`0|OSM|${id}`).toString('base64url'),
+      }).expect(400);
+      expect(res.body.code).toBe('INVALID_CURSOR');
+    }
   });
 
   it('only public organizations: not PENDING, REJECTED or with a suspended user', async () => {

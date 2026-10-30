@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../common/errors/app-error.js';
+import { isCursorId } from '../common/pagination/cursor.js';
 import { type Prisma } from '../generated/prisma/client.js';
 
 /**
@@ -39,7 +40,7 @@ export function decodeMatchCursor(
     rest.length > 0 ||
     !/^-?\d+$/.test(scoreRaw ?? '') ||
     Number.isNaN(createdAt.getTime()) ||
-    !/^[0-9a-f-]{36}$/.test(id ?? '')
+    !isCursorId(id)
   ) {
     throw new AppError(
       'INVALID_CURSOR',

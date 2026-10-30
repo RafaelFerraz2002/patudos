@@ -31,6 +31,9 @@ describe('place cursor (distance ASC, source ASC, id ASC)', () => {
       bad(`10|ZOO|${ID}`),
       bad(`10|osm|${ID}`),
       bad('10|OSM|not-a-uuid'),
+      bad(`10|OSM|${'-'.repeat(36)}`),
+      bad(`10|OSM|${'0'.repeat(34)}ab`),
+      bad(`10|OSM|${ID.replace(/-/g, '0')}`),
       bad(`10|OSM|${ID}|extra`),
       'bm9wZQ',
     ]) {

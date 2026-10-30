@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { PLACE_SOURCES, type PlaceSource } from '@patudos/shared';
 import { AppError } from '../common/errors/app-error.js';
+import { isCursorId } from '../common/pagination/cursor.js';
 
 /**
  * Keyset of `GET /places/nearby`, nearest first: (distance ASC, source ASC, id ASC) — 'ORG'
@@ -37,7 +38,7 @@ export function decodePlaceCursor(
     !NUMBER.test(distanceRaw ?? '') ||
     !Number.isFinite(distanceM) ||
     !PLACE_SOURCES.includes(source as PlaceSource) ||
-    !/^[0-9a-f-]{36}$/.test(id ?? '')
+    !isCursorId(id)
   ) {
     throw new AppError(
       'INVALID_CURSOR',

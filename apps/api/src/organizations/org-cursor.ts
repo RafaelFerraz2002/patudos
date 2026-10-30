@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../common/errors/app-error.js';
+import { isCursorId } from '../common/pagination/cursor.js';
 
 /**
  * Keyset of `GET /organizations/nearby`, nearest first: (distance ASC, id ASC) — an exception
@@ -33,7 +34,7 @@ export function decodeOrgCursor(
     rest.length > 0 ||
     !NUMBER.test(distanceRaw ?? '') ||
     !Number.isFinite(distanceM) ||
-    !/^[0-9a-f-]{36}$/.test(id ?? '')
+    !isCursorId(id)
   ) {
     throw new AppError(
       'INVALID_CURSOR',

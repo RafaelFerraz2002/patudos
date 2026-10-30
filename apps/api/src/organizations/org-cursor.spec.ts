@@ -26,6 +26,8 @@ describe('org cursor (distance ASC, id ASC)', () => {
       bad(`x|${ID}`),
       bad(`-1|${ID}`),
       bad('10|not-a-uuid'),
+      bad(`10|${'-'.repeat(36)}`),
+      bad(`10|${'0'.repeat(34)}ab`),
       bad(`10|${ID}|extra`),
       bad(`Infinity|${ID}`),
     ]) {
