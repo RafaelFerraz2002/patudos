@@ -76,7 +76,9 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
   };
 
   // Once the active alerts are known (and whenever they change): drop a selection that already
-  // has one, and pick the only eligible animal when there is exactly one (DES-10). Adjusted
+  // has one, and pick the only eligible animal when there is exactly one (DES-10) — but never in
+  // place of an animal the owner asked for (?animalId): that would put the alert on a pet that is
+  // at home; the "Já tem alerta ativo · Abrir" link explains the requested one instead. Adjusted
   // during render (React's "state from previous render" pattern), not in an effect.
   const activeKey = myActive.isSuccess ? [...activeAlertOf.keys()].sort().join(',') : null;
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
@@ -84,7 +86,8 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
     setSyncedKey(activeKey);
     if (!animalId || activeAlertOf.has(animalId)) {
       const eligible = animals.filter((a) => !activeAlertOf.has(a.id));
-      selectAnimal(eligible.length === 1 ? (eligible[0] ?? null) : null);
+      const autoPick = !initialAnimal && eligible.length === 1 ? eligible[0] : undefined;
+      selectAnimal(autoPick ?? null);
     }
   }
 

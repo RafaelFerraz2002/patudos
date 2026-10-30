@@ -57,7 +57,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   useSession.setState({ status: 'signedIn', user: { id: 'me' } as PrivateUser });
 });
 
@@ -96,12 +96,17 @@ describe('AlertForm animal picker (DES-10)', () => {
     expect(screen.queryByRole('link', { name: 'Já tem alerta ativo · Abrir' })).toBeNull();
   });
 
-  it('a requested animal (?animalId) that already has an alert is not kept selected', async () => {
+  it('a requested animal (?animalId) that already has an alert is not kept selected, nor swapped for another', async () => {
     api.mine.mockResolvedValue({ items: [activeAlertFor('a2')], nextCursor: null });
     await render(<AlertForm animals={[MIA, BOLINHAS]} initialAnimalId="a2" />, { wrapper });
     await screen.findByRole('link', { name: 'Já tem alerta ativo · Abrir' });
     expect(screen.getByRole('button', { name: 'Bolinhas' }).props.accessibilityState.selected).toBe(
       false,
     );
+    // The owner asked for Bolinhas: publishing for Mia (at home) must be a deliberate choice.
+    expect(screen.getByRole('button', { name: 'Mia' }).props.accessibilityState.selected).toBe(
+      false,
+    );
+    expect(screen.queryByDisplayValue('Orelha cortada')).toBeNull();
   });
 });
