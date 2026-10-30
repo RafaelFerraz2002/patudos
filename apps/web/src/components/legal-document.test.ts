@@ -174,6 +174,13 @@ describe('LegalDocument', () => {
     ]);
     expect(table?.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(table?.querySelectorAll('tbody td')).toHaveLength(4);
+    // Phone layout (DES-3): every cell carries its column name for the card labels.
+    expect([...(table?.querySelectorAll('tbody td') ?? [])].map((td) => td.dataset.label)).toEqual([
+      'Dados',
+      'Para quê',
+      'Dados',
+      'Para quê',
+    ]);
     expect(table?.querySelector('tbody strong')?.textContent).toBe('autorização');
     const region = table?.parentElement;
     expect(region?.getAttribute('role')).toBe('region');

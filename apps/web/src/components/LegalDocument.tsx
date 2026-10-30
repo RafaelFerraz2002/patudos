@@ -68,26 +68,28 @@ function Block({ block, id }: { block: LegalBlock; id: string }) {
     }
     case 'table': {
       const captionId = `${id}-caption`;
-      // Wide tables scroll inside this box on narrow screens, never the page; focusable so
-      // keyboard users can scroll it too.
+      // Below 600 px each row becomes a card with the column names as labels (`data-label`,
+      // globals.css), so the legal basis and the retention period are never off-screen. The
+      // explicit roles keep the table semantics when CSS changes the display. Wider screens:
+      // the table scrolls inside this box, never the page; focusable so keyboards can scroll it.
       return (
         <div className="legal-table" role="region" aria-labelledby={captionId} tabIndex={0}>
-          <table>
+          <table role="table">
             <caption id={captionId}>{block.caption}</caption>
-            <thead>
-              <tr>
+            <thead role="rowgroup">
+              <tr role="row">
                 {block.columns.map((column) => (
-                  <th key={column} scope="col">
+                  <th key={column} scope="col" role="columnheader">
                     {column}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {block.rows.map((row, r) => (
-                <tr key={r}>
+                <tr key={r} role="row">
                   {row.map((cell, c) => (
-                    <td key={c}>
+                    <td key={c} role="cell" data-label={block.columns[c]}>
                       <Text text={cell} />
                     </td>
                   ))}

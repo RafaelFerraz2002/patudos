@@ -142,6 +142,23 @@ test.describe('legal pages', () => {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoPageScrollX(page);
       });
+
+    test('tables become cards: the legal basis and retention are on screen', async ({ page }) => {
+      await page.goto('/privacidade');
+      const table = page.getByRole('table').first();
+      // No sideways scroll inside the table box either.
+      const overflow = await table.evaluate(
+        (t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      const cell = table.locator('td[data-label="Fundamento"]').first();
+      await cell.scrollIntoViewIfNeeded();
+      await expect(cell).toBeInViewport();
+      // Still a table for screen readers.
+      await expect(table.getByRole('columnheader', { name: 'Durante quanto tempo' })).toHaveCount(
+        1,
+      );
+    });
   });
 });
 
