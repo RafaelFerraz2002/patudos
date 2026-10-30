@@ -1,6 +1,11 @@
 import type { NearbyPlacePage } from '@patudos/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchNearbyPlaces, getNearbyPlaces, nearbyPlacesPath } from './places';
+import {
+  fetchNearbyPlaces,
+  getNearbyPlaces,
+  nearbyPlacesPath,
+  PLACES_SSR_TIMEOUT_MS,
+} from './places';
 
 const SECRET = 'web-test-proxy-secret-0000';
 const page: NearbyPlacePage = {
@@ -85,6 +90,24 @@ describe('getNearbyPlaces', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     const logged = JSON.stringify(warn.mock.calls[0]);
     expect(logged).not.toMatch(/41\.15|8\.62/);
+  });
+
+  it('gives up after a short timeout, so a slow lookup never holds the alert page', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+        }),
+    );
+    vi.useFakeTimers();
+    try {
+      const pending = getNearbyPlaces({ lat: 41.15, lng: -8.62 }, undefined);
+      await vi.advanceTimersByTimeAsync(PLACES_SSR_TIMEOUT_MS);
+      await expect(pending).resolves.toBe(null);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers null when the API cannot be reached', async () => {
