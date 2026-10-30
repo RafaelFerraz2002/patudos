@@ -6,6 +6,7 @@ import {
   privateUserSchema,
 } from '@patudos/shared';
 import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import { createTestAnimal, registerUser, TEST_PASSWORD } from './helpers.js';
 
@@ -27,6 +28,21 @@ describe('me (e2e)', () => {
     expect(me.email).toBe(email);
     expect(me.avatar).toBeNull();
     expect(me.healthReminders).toBe(true);
+    expect(me.authMethods).toEqual(['PASSWORD']);
+  });
+
+  it('GET /me lists GOOGLE in authMethods once a Google account is linked, never its sub', async () => {
+    const { auth, user } = await registerUser(app);
+    const subject = `sub-${user.id}`;
+    await app.get(PrismaService).authIdentity.create({
+      data: { userId: user.id, provider: 'GOOGLE', subject },
+    });
+    const res = await http().get('/v1/me').set(auth).expect(200);
+    expect(privateUserSchema.parse(res.body).authMethods).toEqual([
+      'PASSWORD',
+      'GOOGLE',
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain(subject);
   });
 
   it('PATCH /me turns health reminders off and on', async () => {
@@ -114,6 +130,19 @@ describe('me (e2e)', () => {
     expect(res.body.user.healthReminders).toBe(true);
     expect(res.body.user.termsVersion).toBe(LEGAL_VERSION);
     expect(Date.parse(res.body.user.termsAcceptedAt)).not.toBeNaN();
+    expect(res.body.user.linkedAccounts).toEqual([]);
+  });
+
+  it('GET /me/export lists the linked Google account with its sub (decision 245)', async () => {
+    const { auth, user } = await registerUser(app);
+    const subject = `sub-${user.id}`;
+    await app.get(PrismaService).authIdentity.create({
+      data: { userId: user.id, provider: 'GOOGLE', subject },
+    });
+    const res = await http().get('/v1/me/export').set(auth).expect(200);
+    expect(res.body.user.linkedAccounts).toEqual([
+      { provider: 'GOOGLE', subject, createdAt: expect.any(String) },
+    ]);
   });
 
   it('GET /me/export includes each animal health booklet, oldest first', async () => {

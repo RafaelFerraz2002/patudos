@@ -143,6 +143,23 @@ describe('auth (e2e)', () => {
     expect(unknown.body.code).toBe('INVALID_CREDENTIALS');
   });
 
+  it('an account without a password answers login exactly like an unknown email (decision 242)', async () => {
+    const email = uniqueEmail('google-only');
+    await app.get(PrismaService).user.create({
+      data: { email, passwordHash: null, displayName: 'Só Google' },
+    });
+    const noHash = await http()
+      .post('/v1/auth/login')
+      .send({ email, password: 'whatever1' })
+      .expect(401);
+    const unknown = await http()
+      .post('/v1/auth/login')
+      .send({ email: uniqueEmail(), password: 'whatever1' })
+      .expect(401);
+    expect(noHash.body).toEqual(unknown.body);
+    expect(noHash.body.code).toBe('INVALID_CREDENTIALS');
+  });
+
   it('protects routes: no token → 401, bad token → 401, good token → 200', async () => {
     await http().get('/v1/me').expect(401);
     const bad = await http()

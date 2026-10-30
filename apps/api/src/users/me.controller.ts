@@ -56,7 +56,11 @@ export class MeController {
       where: { id: user.id },
       select: { passwordHash: true },
     });
-    if (!(await this.passwords.verify(row.passwordHash, dto.password))) {
+    // No hash (Google-only account, decision 242) answers like a wrong password.
+    if (
+      !row.passwordHash ||
+      !(await this.passwords.verify(row.passwordHash, dto.password))
+    ) {
       throw new AppError(
         AUTH_ERROR_CODES.WRONG_PASSWORD,
         HttpStatus.UNAUTHORIZED,

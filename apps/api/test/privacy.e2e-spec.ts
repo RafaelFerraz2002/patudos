@@ -79,6 +79,8 @@ describe('privacy sweep (e2e)', () => {
   let conversationId: string;
   let sightingIds: { signedIn: string; anonymous: string; haveIt: string };
   let forbidden: string[];
+  /** The owner's linked Google `sub`: only ever in the owner's own export (decision 245). */
+  const GOOGLE_SUB = `google-sub-${Math.random().toString(36).slice(2, 12)}`;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -86,6 +88,9 @@ describe('privacy sweep (e2e)', () => {
     spot = remoteSpot();
 
     owner = await registerUser(app, { displayName: 'Dona Privada' });
+    await prisma.authIdentity.create({
+      data: { userId: owner.user.id, provider: 'GOOGLE', subject: GOOGLE_SUB },
+    });
     await http()
       .patch('/v1/me')
       .set(owner.auth)
@@ -164,6 +169,8 @@ describe('privacy sweep (e2e)', () => {
       '"clientRequestId"',
       '"snapshot"',
       '"passwordHash"',
+      GOOGLE_SUB,
+      '"subject"',
     ];
   });
   afterAll(async () => {
@@ -259,6 +266,12 @@ describe('privacy sweep (e2e)', () => {
       ],
     ];
     for (const [label, body] of bodies) assertNoLeak(label, body, forbidden);
+    // The Google `sub` is not even in the owner's own profile (only in the export).
+    assertNoLeak('own profile', await get('/v1/me', owner), [
+      GOOGLE_SUB,
+      '"subject"',
+      '"passwordHash"',
+    ]);
 
     // ---- locations of sightings and found reports seen by non-owners ----
     const checkSightings = (

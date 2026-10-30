@@ -35,7 +35,8 @@ enum AccountType {
 model User {
   id              String      @id @default(uuid()) @db.Uuid
   email           String      @unique @db.Citext
-  passwordHash    String
+  /// Null = account without a password (Google only, decision 242); set by the password reset.
+  passwordHash    String?
   displayName     String
   /// Never shown publicly; shared inside a chat only if the owner opts in (Phase 3).
   phone           String?
@@ -45,8 +46,9 @@ model User {
   accountType     AccountType @default(PERSONAL)
   /// Health booklet reminders (push + inbox). Owner preference; default on (decision 148).
   healthReminders Boolean     @default(true)
-  /// When the account accepted the terms (POST /auth/register). Null = created without that flow
-  /// (before decision 186, or by the seed). Any new sign-up path (Google, item 6) must set both.
+  /// When the account accepted the terms (POST /auth/register or a new account through
+  /// POST /auth/google). Null = created without either flow (before decision 186, or by the seed).
+  /// Any new sign-up path must set both.
   termsAcceptedAt DateTime?
   /// LEGAL_VERSION (YYYY-MM-DD) shown at registration; one of LEGAL_VERSIONS.
   termsVersion    String?
@@ -134,7 +136,7 @@ model Organization {
   @@index([verificationStatus, createdAt(sort: Desc), id(sort: Desc)])
 }
 
-/// Prepared for Google/Apple Sign-In (not MVP).
+/// Google sign-in identities (decisions 233–254); `subject` = the Google `sub`, never shown outside the export.
 model AuthIdentity {
   id        String       @id @default(uuid()) @db.Uuid
   userId    String       @db.Uuid
@@ -144,6 +146,8 @@ model AuthIdentity {
   createdAt DateTime     @default(now())
 
   @@unique([provider, subject])
+  // One identity per provider per user (decision 239): a second Google account never replaces it.
+  @@unique([userId, provider])
 }
 
 /// Opaque rotating refresh tokens. Reusing a rotated token revokes its whole family.

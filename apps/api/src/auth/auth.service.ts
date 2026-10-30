@@ -69,8 +69,13 @@ export class AuthService {
       where: { email },
       include: this.users.privateInclude,
     });
-    // Same error for unknown email and wrong password.
-    if (!user || !(await this.passwords.verify(user.passwordHash, password))) {
+    // Same error for unknown email, wrong password and an account without one (Google only,
+    // decision 242) — which, like an unknown email, answers without hashing anything.
+    if (
+      !user ||
+      !user.passwordHash ||
+      !(await this.passwords.verify(user.passwordHash, password))
+    ) {
       throw new AppError(
         AUTH_ERROR_CODES.INVALID_CREDENTIALS,
         HttpStatus.UNAUTHORIZED,
