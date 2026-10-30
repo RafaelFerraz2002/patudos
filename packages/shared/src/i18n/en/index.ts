@@ -3,6 +3,7 @@ import { type ptPT } from '../pt-PT/index.js';
 import { animals, qr } from './animals.js';
 import { auth } from './auth.js';
 import { chat } from './chat.js';
+import { health } from './health.js';
 import { common } from './common.js';
 import { lostFoundDicts } from './lost-found.js';
 import { moderation } from './moderation.js';
@@ -24,4 +25,5 @@ export const en: DeepStringify<typeof ptPT> = {
   qr,
   org,
   places,
+  health,
 };

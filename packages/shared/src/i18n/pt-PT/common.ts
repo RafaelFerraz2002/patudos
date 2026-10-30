@@ -71,6 +71,8 @@ export const common = {
     ORG_ALREADY_EXISTS: 'Esta conta já tem um pedido de organização.',
     ORG_INVALID_TRANSITION: 'Este pedido já foi analisado. Atualiza a página.',
     ORG_CHANGED: 'O pedido mudou desde que o abriste. Revê os dados atualizados antes de decidir.',
+    HEALTH_ENTRY_NOT_FOUND: 'Este registo já não existe.',
+    HEALTH_ENTRY_LIMIT: 'Este animal já tem 500 registos.',
     notFoundScreen: 'Este ecrã não existe.',
     goHome: 'Ir para o início',
   },

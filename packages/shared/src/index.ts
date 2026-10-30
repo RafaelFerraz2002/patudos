@@ -19,3 +19,5 @@ export * from './api/qr.js';
 export * from './matching/index.js';
 export * from './api/places.js';
 export * from './api/place-format.js';
+export * from './api/health-booklet.js';
+export * from './api/health-booklet-rules.js';

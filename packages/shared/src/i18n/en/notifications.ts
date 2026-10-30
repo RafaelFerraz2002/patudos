@@ -27,6 +27,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     MATCH: 'Possible match for {{animalName}} ({{score}}%)',
     MESSAGE: '{{fromName}}: {{preview}}',
     QR_SCAN: "Someone scanned {{animalName}}'s QR",
+    HEALTH_REMINDER: 'Health reminder for {{animalName}}',
   },
   pushTitle: {
     ALERT_NEARBY: 'Missing pet near you',
@@ -36,6 +37,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     MATCH: 'Possible match',
     MESSAGE: 'New message',
     QR_SCAN: 'Someone found your pet',
+    HEALTH_REMINDER: 'Health reminder',
   },
   ORG_VERIFICATION: {
     approvedTitle: 'Your organization is verified',
@@ -51,6 +53,7 @@ export const notifications: DeepStringify<typeof ptNotifications> = {
     chatMessage: 'Want to know when they reply?',
     foundReport: 'Want to know when the owner turns up?',
     haveIt: 'Want to know when the owner replies?',
+    healthReminder: 'Want us to remind you when the date comes?',
     notNow: 'Not now',
   },
 };

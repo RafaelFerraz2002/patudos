@@ -15,6 +15,7 @@ const ICON: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
   MESSAGE: 'chatbubble-outline',
   QR_SCAN: 'qr-code-outline',
   ORG_VERIFICATION: 'shield-checkmark-outline',
+  HEALTH_REMINDER: 'medkit-outline',
 };
 
 /** ORG_VERIFICATION: the verified shield only for an approval, never for a rejection. */
