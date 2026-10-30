@@ -11,6 +11,8 @@ interface Props {
   width: number;
   /** Uses the `large` variant (detail) instead of `medium` (feed). */
   hiRes?: boolean;
+  /** Caps the height (cover-cropped), e.g. to keep a form above the fold. */
+  maxHeight?: number;
 }
 
 /** Portrait photos are clamped to 5:4 and landscape ones to 4:5 so cards stay scannable. */
@@ -21,11 +23,12 @@ export function carouselHeight(width: number, first: Photo | undefined): number 
 }
 
 /** Horizontal, paged photo carousel with dots; each photo is labelled "Foto i de n". */
-export function PhotoCarousel({ photos, width, hiRes }: Props) {
+export function PhotoCarousel({ photos, width, hiRes, maxHeight }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [index, setIndex] = useState(0);
-  const height = carouselHeight(width, photos[0]);
+  const natural = carouselHeight(width, photos[0]);
+  const height = maxHeight ? Math.min(natural, maxHeight) : natural;
   const total = photos.length;
 
   if (total === 0 || width <= 0) return <View style={{ width, height: width }} />;
