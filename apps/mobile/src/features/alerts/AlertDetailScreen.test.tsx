@@ -125,6 +125,32 @@ describe('AlertDetailScreen', () => {
     expect(screen.queryByText('Encontrado!')).toBeNull();
   });
 
+  it('shows breed, sex and distinctive marks like the web page (DES-03)', async () => {
+    api.get.mockResolvedValue({
+      ...baseAlert,
+      animal: {
+        ...baseAlert.animal,
+        breed: { id: 2, species: 'DOG', namePt: 'Cão de Água Português', nameEn: 'Water Dog' },
+        colors: ['BLACK', 'WHITE'],
+        distinctiveMarks: 'Mancha branca no peito em forma de coração',
+      },
+    });
+    await render(<AlertDetailScreen />, { wrapper });
+
+    expect(
+      await screen.findByText('Cão · Cão de Água Português · Pequeno · Preto, Branco · Macho'),
+    ).toBeTruthy();
+    expect(screen.getByText('Sinais distintivos')).toBeTruthy();
+    expect(screen.getByText('Mancha branca no peito em forma de coração')).toBeTruthy();
+  });
+
+  it('an unknown sex and no breed are left out of the attributes line', async () => {
+    api.get.mockResolvedValue({ ...baseAlert, animal: { ...baseAlert.animal, sex: 'UNKNOWN' } });
+    await render(<AlertDetailScreen />, { wrapper });
+    expect(await screen.findByText('Cão · Pequeno · Preto')).toBeTruthy();
+    expect(screen.queryByText('Sinais distintivos')).toBeNull();
+  });
+
   it('owner: tells how many people nearby were notified', async () => {
     useSession.setState({ user: { id: OWNER } as PrivateUser });
     api.get.mockResolvedValue({ ...baseAlert, isMine: true, notifiedCount: 3 });

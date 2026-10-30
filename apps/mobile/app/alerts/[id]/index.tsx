@@ -24,6 +24,7 @@ import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
 import { AlertPushBanner } from '@/features/alerts/AlertPushBanner';
 import { AlertStatusBadge } from '@/features/alerts/AlertStatusBadge';
+import { alertAnimalAttributes } from '@/features/alerts/attributes';
 import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { formatEuros } from '@/features/alerts/form-mapping';
 import { useHandledHaveIts } from '@/features/alerts/handled-have-it-store';
@@ -251,11 +252,7 @@ function AlertDetail({
             <AlertStatusBadge status={alert.status} />
           </View>
           <Text style={[styles.muted, { color: colors.muted }]}>
-            {[
-              t(`animals.species.${alert.animal.species}`),
-              t(`animals.size.${alert.animal.size}`),
-              alert.animal.colors.map((c) => t(`animals.colors.${c}`)).join(', '),
-            ].join(' · ')}
+            {alertAnimalAttributes(alert.animal, t, i18n.language)}
           </Text>
           <Text style={[styles.muted, { color: colors.muted }]}>
             {t('animals.detail.ownerLine', { name: alert.owner.displayName })}
@@ -346,6 +343,16 @@ function AlertDetail({
                 {t('alerts.detail.rewardValue', {
                   amount: formatEuros(alert.rewardCents, i18n.language),
                 })}
+              </Text>
+            </View>
+          ) : null}
+          {alert.animal.distinctiveMarks ? (
+            <View accessible>
+              <Text style={[styles.label, { color: colors.muted }]}>
+                {t('animals.detail.marks')}
+              </Text>
+              <Text style={[styles.value, { color: colors.text }]}>
+                {alert.animal.distinctiveMarks}
               </Text>
             </View>
           ) : null}
