@@ -171,6 +171,28 @@ describe('auth (e2e)', () => {
     expect(providers.headers['cache-control']).toBe('public, max-age=300');
   });
 
+  it('DELETE /me with a Google token while Google is off: 404 and the account stays', async () => {
+    const prisma = app.get(PrismaService);
+    const email = uniqueEmail('google-only');
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: null,
+        displayName: 'Só Google',
+        identities: { create: { provider: 'GOOGLE', subject: `sub-${email}` } },
+      },
+    });
+    const { TokenService } = await import('../src/auth/token.service.js');
+    const tokens = await app.get(TokenService).issue(user);
+    const res = await http()
+      .delete('/v1/me')
+      .set({ Authorization: `Bearer ${tokens.accessToken}` })
+      .send({ googleIdToken: 'x'.repeat(40) })
+      .expect(404);
+    expect(res.body.code).toBe('GOOGLE_SIGN_IN_DISABLED');
+    expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
+  });
+
   it('protects routes: no token → 401, bad token → 401, good token → 200', async () => {
     await http().get('/v1/me').expect(401);
     const bad = await http()

@@ -1,12 +1,17 @@
 import { randomInt } from 'node:crypto';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AUTH_ERROR_CODES, displayNameFromGoogle } from '@patudos/shared';
+import {
+  AUTH_ERROR_CODES,
+  COMMON_ERROR_CODES,
+  displayNameFromGoogle,
+} from '@patudos/shared';
 import { AppError } from '../common/errors/app-error.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { type Env } from '../config/env.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { type DeleteMeDto } from '../users/dto/user.dto.js';
 import { UsersService } from '../users/users.service.js';
 import {
   type AuthResponseDto,
@@ -132,6 +137,52 @@ export class AuthService {
       user: this.users.toPrivateDto(user),
       tokens: await this.tokens.issue(user),
     };
+  }
+
+  /**
+   * `DELETE /me` confirmation (decision 243): exactly one of the password (none on a
+   * Google-only account → WRONG_PASSWORD, like a wrong one) or a Google ID token whose `sub`
+   * is the account's linked Google identity.
+   */
+  async confirmIdentity(userId: string, dto: DeleteMeDto): Promise<void> {
+    const withPassword = dto.password !== undefined;
+    if (withPassword === (dto.googleIdToken !== undefined)) {
+      throw new AppError(
+        COMMON_ERROR_CODES.VALIDATION_ERROR,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Validation failed',
+        [{ field: 'password', constraints: ['exactlyOne'] }],
+      );
+    }
+    if (withPassword) {
+      const row = await this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { passwordHash: true },
+      });
+      if (
+        !row.passwordHash ||
+        !(await this.passwords.verify(row.passwordHash, dto.password!))
+      ) {
+        throw new AppError(
+          AUTH_ERROR_CODES.WRONG_PASSWORD,
+          HttpStatus.UNAUTHORIZED,
+          'Wrong password',
+        );
+      }
+      return;
+    }
+    const claims = await this.verifyGoogleToken(dto.googleIdToken!);
+    const identity = await this.prisma.authIdentity.findUnique({
+      where: { userId_provider: { userId, provider: 'GOOGLE' } },
+      select: { subject: true },
+    });
+    if (identity?.subject !== claims.sub) {
+      throw new AppError(
+        AUTH_ERROR_CODES.GOOGLE_ACCOUNT_MISMATCH,
+        HttpStatus.UNAUTHORIZED,
+        'Not the Google account linked to this account',
+      );
+    }
   }
 
   private async resolveGoogleUser(

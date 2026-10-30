@@ -257,6 +257,72 @@ describe('auth: Google sign-in (e2e)', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=300');
   });
 
+  it('deletes a Google-only account only with its own Google account (12)', async () => {
+    const account = await googleAccount();
+    const remove = (body: Record<string, unknown>) =>
+      http().delete('/v1/me').set(account.auth).send(body);
+
+    const none = await remove({}).expect(422);
+    expect(none.body).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [{ field: 'password', constraints: ['exactlyOne'] }],
+    });
+    const both = await remove({
+      password: 'whatever-1',
+      googleIdToken: googleToken(account.claims),
+    }).expect(422);
+    expect(both.body.code).toBe('VALIDATION_ERROR');
+    const password = await remove({ password: 'whatever-1' }).expect(401);
+    expect(password.body.code).toBe('WRONG_PASSWORD');
+    const other = await remove({
+      googleIdToken: googleToken(googleClaims({ email: account.claims.email })),
+    }).expect(401);
+    expect(other.body.code).toBe('GOOGLE_ACCOUNT_MISMATCH');
+    const invalid = await remove({
+      googleIdToken: 'fake.invalid-token-value',
+    }).expect(401);
+    expect(invalid.body.code).toBe('INVALID_GOOGLE_TOKEN');
+    await http().get('/v1/me').set(account.auth).expect(200);
+
+    await remove({ googleIdToken: googleToken(account.claims) }).expect(204);
+    expect(await prisma.user.count({ where: { id: account.user.id } })).toBe(0);
+    expect(await identities({ userId: account.user.id })).toHaveLength(0);
+    expect(await identities({ subject: account.claims.sub })).toHaveLength(0);
+    await http().get('/v1/me').set(account.auth).expect(401);
+
+    // The same Google account later makes a brand-new account (terms again).
+    const again = await google(account.claims).expect(422);
+    expect(again.body.code).toBe('TERMS_REQUIRED');
+    const created = await google(account.claims, {
+      termsVersion: LEGAL_VERSION,
+    }).expect(200);
+    expect(created.body.user.id).not.toBe(account.user.id);
+  });
+
+  it('an account with both methods deletes with either (13)', async () => {
+    const withPassword = await registerUser(app, { email: gmail('both') });
+    const claims = googleClaims({ email: withPassword.email });
+    await google(claims).expect(200);
+    await http()
+      .delete('/v1/me')
+      .set(withPassword.auth)
+      .send({ password: TEST_PASSWORD })
+      .expect(204);
+    expect(await identities({ subject: claims.sub })).toHaveLength(0);
+
+    const withGoogle = await registerUser(app, { email: gmail('both') });
+    const claims2 = googleClaims({ email: withGoogle.email });
+    await google(claims2).expect(200);
+    await http()
+      .delete('/v1/me')
+      .set(withGoogle.auth)
+      .send({ googleIdToken: googleToken(claims2) })
+      .expect(204);
+    expect(await prisma.user.count({ where: { id: withGoogle.user.id } })).toBe(
+      0,
+    );
+  });
+
   it('a Google-only account answers a password login like an unknown email (14)', async () => {
     const account = await googleAccount();
     const noHash = await http()
