@@ -31,8 +31,13 @@ Corre em cada PR, em cada push para `main` e em tags `v*`. Um push novo no mesmo
 | `audit`         | `pnpm audit --audit-level high`                                                                                                                       | `pnpm update <pacote>` dentro da mesma major. Se não houver correção, ignorar o CVE/GHSA em `package.json` → `pnpm.auditConfig`, com a justificação na chave `"//"` e o caminho da dependência.                                                                  |
 | `docker-images` | constrói as imagens da api e da web; em `main` e tags publica em `ghcr.io/<dono>/patudos-api` e `patudos-web`                                         | Reproduzir com `docker build -f apps/api/Dockerfile .` (ou `apps/web/Dockerfile`). Tags: `sha-<commit>`, `main`, `latest` (em `main`), `X.Y.Z` e `X.Y` (tags).                                                                                                   |
 
-Auditorias ignoradas neste momento (só alcançáveis pelo CLI do Prisma, que as fixa; retirar quando o Prisma publicar a correção):
-`CVE-2026-40345` (deepmerge-ts < 8, via `@prisma/config`) e `GHSA-3f6p-5ww8-9rcr` (mysql2 < 3.22; só ligamos a PostgreSQL).
+Auditorias ignoradas neste momento (retirar cada uma quando o pacote que a traz publicar a correção; o Renovate abre o PR):
+
+- `CVE-2026-40345` (deepmerge-ts < 8, via `@prisma/config`) e `GHSA-3f6p-5ww8-9rcr` (mysql2 < 3.22; só ligamos a PostgreSQL) — só alcançáveis pelo CLI do Prisma, que as fixa.
+- `GHSA-86w9-cpqp-85rv` (node-forge ≤ 1.4.0, via `expo` → `@expo/cli`) — não há versão corrigida; é ferramenta de desenvolvimento (certificados do servidor de dev), nunca entra no bundle da app nem na API.
+- `GHSA-qr28-fpjm-wq7f` (decode-uri-component ≤ 0.5.0, via `expo-router` → `query-string` 7) — a 0.5.1 é só ESM e o `query-string` 7 faz `require()` dela, por isso não dá para forçar com `overrides`; só descodifica deep links no próprio telemóvel, nunca no servidor.
+
+Correções transitivas em `package.json` → `pnpm.overrides` (retirar quando os pais as incluírem): `shell-quote` (via `react-native` → `react-devtools-core`), `source-map-js` (via `postcss`), `body-parser` (via `express` 5.3.0) e `zod` 3 do `@expo/cli` forçado para 4 (não há 3.x corrigida; os esquemas das dev tools funcionam com o 4). O `vite` é `devDependency` direta ao lado do `vitest` porque os `overrides` não chegam a peers instalados automaticamente.
 
 A cache remota do Turborepo liga-se sozinha se existirem os segredos `TURBO_TOKEN` e `TURBO_TEAM`.
 
