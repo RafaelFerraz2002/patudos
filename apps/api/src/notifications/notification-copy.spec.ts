@@ -87,3 +87,54 @@ describe('interpolate', () => {
     );
   });
 });
+
+describe('pushCopy HEALTH_REMINDER', () => {
+  const payload = {
+    animalId: '00000000-0000-4000-8000-000000000002',
+    animalName: 'Bolinhas',
+    items: [
+      {
+        entryId: '00000000-0000-4000-8000-000000000001',
+        type: 'VACCINE',
+        title: 'Raiva',
+        dueOn: '2026-11-06',
+        milestone: 'DUE',
+      },
+      {
+        entryId: '00000000-0000-4000-8000-000000000003',
+        type: 'DEWORMING_INTERNAL',
+        title: 'Milbemax',
+        dueOn: '2026-11-13',
+        milestone: 'EARLY',
+      },
+    ],
+    moreCount: 0,
+  };
+
+  it('builds the text from the payload dates and the given day, in pt-PT', () => {
+    expect(
+      pushCopy('HEALTH_REMINDER', payload, 'pt-PT', { todayIso: '2026-11-06' }),
+    ).toEqual({
+      title: 'Bolinhas: cuidados de saúde',
+      body: 'Vacina (Raiva) — hoje; a seguir: desparasitação interna (Milbemax) — dia 13/11',
+    });
+  });
+
+  it('in English, and "yesterday" for a catch-up run', () => {
+    expect(
+      pushCopy('HEALTH_REMINDER', payload, 'en', { todayIso: '2026-11-07' }),
+    ).toEqual({
+      title: 'Bolinhas: health care',
+      body: 'Vaccine (Raiva) — yesterday; coming up: internal deworming (Milbemax) — on 13/11',
+    });
+  });
+
+  it('falls back to the generic copy for a malformed payload', () => {
+    expect(pushCopy('HEALTH_REMINDER', { animalName: 'Mia' }, 'pt-PT')).toEqual(
+      {
+        title: 'Lembrete de saúde',
+        body: 'Lembrete de saúde de Mia',
+      },
+    );
+  });
+});

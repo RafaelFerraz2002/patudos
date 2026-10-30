@@ -4,6 +4,8 @@ import { CLOCK, systemClock } from '../common/clock.js';
 import { HealthBookletController } from './health-booklet.controller.js';
 import { HealthBookletRepository } from './health-booklet.repository.js';
 import { HealthBookletService } from './health-booklet.service.js';
+import { HealthRemindersCron } from './health-reminders.cron.js';
+import { HealthRemindersService } from './health-reminders.service.js';
 import { MyHealthController } from './my-health.controller.js';
 
 /**
@@ -16,6 +18,8 @@ import { MyHealthController } from './my-health.controller.js';
   providers: [
     HealthBookletService,
     HealthBookletRepository,
+    HealthRemindersService,
+    HealthRemindersCron,
     { provide: CLOCK, useValue: systemClock },
   ],
 })

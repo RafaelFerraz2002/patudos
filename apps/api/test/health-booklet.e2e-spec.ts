@@ -11,6 +11,7 @@ import {
 } from '@patudos/shared';
 import request from 'supertest';
 import { flushBackgroundJobs } from '../src/common/after-response.js';
+import { HealthRemindersService } from '../src/health-booklet/health-reminders.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import {
@@ -622,6 +623,37 @@ describe('health booklet (e2e)', () => {
         .send(vaccine())
         .expect(422);
       expect(res.body.code).toBe('HEALTH_ENTRY_LIMIT');
+    });
+  });
+
+  describe('reminders with PUSH_ENABLED=false', () => {
+    it('stores the inbox row without calling Expo (pushedAt null)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      await http()
+        .post('/v1/me/devices')
+        .set(owner.auth)
+        .send({
+          expoPushToken: `ExponentPushToken[off-${owner.user.id.slice(0, 8)}]`,
+          platform: 'android',
+        })
+        .expect(201);
+      const day = addDaysIso(today(), 400 + Math.floor(Math.random() * 2800));
+      await addEntry(
+        owner.auth,
+        animal.id,
+        vaccine({ date: today(), nextDueAt: day }),
+      );
+      const result = await app.get(HealthRemindersService).runForDay(day);
+      expect(result.notifications).toBeGreaterThanOrEqual(1);
+      const rows = await prisma.notification.findMany({
+        where: { userId: owner.user.id, type: 'HEALTH_REMINDER' },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.pushedAt).toBeNull();
+      expect(rows[0]!.payload).toMatchObject({
+        animalId: animal.id,
+        moreCount: 0,
+      });
     });
   });
 

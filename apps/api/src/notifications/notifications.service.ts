@@ -27,7 +27,7 @@ const PROXIMITY_TYPES = ['ALERT_NEARBY', 'FOUND_NEARBY'] as const;
 type ProximityType = (typeof PROXIMITY_TYPES)[number];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-interface NewNotification {
+export interface StoredNotification {
   id: string;
   userId: string;
   type: NotificationType;
@@ -156,6 +156,35 @@ export class NotificationsService {
     return { notified: rows.length };
   }
 
+  /**
+   * Stores a notification inside the caller's transaction, without pushing: the caller pushes it
+   * with `pushStored` after the COMMIT (a push for a rolled-back row would be a lie).
+   */
+  async store(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    type: NotificationType,
+    payload: Record<string, unknown>,
+  ): Promise<StoredNotification> {
+    const row = await tx.notification.create({
+      data: { userId, type, payload: payload as Prisma.InputJsonObject },
+      select: { id: true },
+    });
+    return { id: row.id, userId, type, payload };
+  }
+
+  /**
+   * Pushes notifications already stored (see `store`), honouring PUSH_ENABLED and each user's
+   * language. `todayIso` is the day the text is written for (HEALTH_REMINDER: the run's day).
+   * Returns how many notifications were pushed (`pushedAt` stamped).
+   */
+  pushStored(
+    notifications: StoredNotification[],
+    options: { todayIso?: string } = {},
+  ): Promise<number> {
+    return this.deliver(notifications, options);
+  }
+
   async list(
     userId: string,
     query: CursorQueryDto,
@@ -203,8 +232,11 @@ export class NotificationsService {
   }
 
   /** Pushes stored notifications to their recipients' devices, in each user's language. */
-  private async deliver(notifications: NewNotification[]): Promise<void> {
-    if (!this.push.enabled || notifications.length === 0) return;
+  private async deliver(
+    notifications: StoredNotification[],
+    options: { todayIso?: string } = {},
+  ): Promise<number> {
+    if (!this.push.enabled || notifications.length === 0) return 0;
     const userIds = [...new Set(notifications.map((n) => n.userId))];
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds } },
@@ -224,7 +256,12 @@ export class NotificationsService {
         .map((d) => d.expoPushToken)
         .filter((t) => PushService.isValidToken(t));
       if (!user || tokens.length === 0) continue;
-      const copy = pushCopy(n.type, n.payload, toPushLocale(user.locale));
+      const copy = pushCopy(
+        n.type,
+        n.payload,
+        toPushLocale(user.locale),
+        options,
+      );
       for (const to of tokens) {
         messages.push({
           to,
@@ -234,12 +271,13 @@ export class NotificationsService {
       }
       pushedIds.push(n.id);
     }
-    if (messages.length === 0) return;
+    if (messages.length === 0) return 0;
     const accepted = await this.push.send(messages);
-    if (accepted === 0) return;
+    if (accepted === 0) return 0;
     await this.prisma.notification.updateMany({
       where: { id: { in: pushedIds } },
       data: { pushedAt: new Date() },
     });
+    return pushedIds.length;
   }
 }
