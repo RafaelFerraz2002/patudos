@@ -82,17 +82,27 @@ export class HealthBookletRepository {
   /**
    * Milestones to remind on `todayIso` (Lisbon) — the rule of `reminderMilestones` (shared):
    * DUE when nextDueAt is today or yesterday, EARLY when nextDueAt − 7 is, and not yet sent for
-   * this nextDueAt (the marks). Only pending entries of ACTIVE owners with reminders on. Sorted
-   * by animal, then DUE first, then nextDueAt, then id.
+   * this nextDueAt (the marks). Only pending entries of ACTIVE owners with reminders on, and
+   * never for an animal that is lost right now (ACTIVE alert, decision 175). Sorted by animal,
+   * then DUE first, then nextDueAt, then id. `animalId` re-reads one animal inside the run's
+   * transaction (decision 176).
    */
-  async dueForReminders(todayIso: string): Promise<DueReminderRow[]> {
+  async dueForReminders(
+    todayIso: string,
+    opts: { db?: Db; animalId?: string } = {},
+  ): Promise<DueReminderRow[]> {
+    const db = opts.db ?? this.prisma;
     const today = Prisma.sql`${todayIso}::date`;
     const catchup = HEALTH_REMINDER_CATCHUP_DAYS;
     const early = HEALTH_EARLY_REMINDER_DAYS;
-    const rows = await this.prisma.$queryRaw<
+    const owners = Prisma.sql`u.status = 'ACTIVE' AND u."healthReminders" = true`;
+    const scope = opts.animalId
+      ? Prisma.sql`${owners} AND e."animalId" = ${opts.animalId}::uuid`
+      : owners;
+    const rows = await db.$queryRaw<
       (Omit<DueReminderRow, 'dueOn'> & { dueOn: Date })[]
     >`
-      WITH latest AS (${latestInSeries(Prisma.sql`u.status = 'ACTIVE' AND u."healthReminders" = true`)}),
+      WITH latest AS (${latestInSeries(scope)}),
       due AS (
         SELECT e.id, e."animalId", e.type, e.title, e."nextDueAt",
           CASE
@@ -109,6 +119,10 @@ export class HealthBookletRepository {
         due.type::text AS type, due.title, due."nextDueAt" AS "dueOn", due.milestone
       FROM due JOIN "Animal" a ON a.id = due."animalId"
       WHERE due.milestone IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "LostAlert" la
+          WHERE la."animalId" = due."animalId" AND la.status = 'ACTIVE'
+        )
       ORDER BY due."animalId", (due.milestone = 'DUE') DESC, due."nextDueAt" ASC, due.id ASC`;
     return rows.map((r) => ({ ...r, dueOn: dbDateToIso(r.dueOn) }));
   }
@@ -130,24 +144,34 @@ export class HealthBookletRepository {
     return rows[0]?.id ?? null;
   }
 
-  /** Stamps the marks of the reminded milestones (= the entry's current nextDueAt). */
+  /**
+   * Stamps the marks of the reminded milestones with the date that was reminded (`dueOn`), and
+   * only while it is still the entry's nextDueAt: a date changed meanwhile stays armed (176).
+   */
   async markReminded(
     db: Db,
-    rows: Pick<DueReminderRow, 'entryId' | 'milestone'>[],
+    rows: Pick<DueReminderRow, 'entryId' | 'milestone' | 'dueOn'>[],
   ): Promise<void> {
-    const ids = (m: HealthReminderMilestone) =>
-      rows.filter((r) => r.milestone === m).map((r) => r.entryId);
-    const due = ids('DUE');
-    const early = ids('EARLY');
-    if (due.length) {
+    const of = (m: HealthReminderMilestone) => {
+      const picked = rows.filter((r) => r.milestone === m);
+      return {
+        ids: picked.map((r) => r.entryId),
+        days: picked.map((r) => r.dueOn),
+      };
+    };
+    const due = of('DUE');
+    const early = of('EARLY');
+    if (due.ids.length) {
       await db.$executeRaw`
-        UPDATE "HealthEntry" SET "dueRemindedFor" = "nextDueAt"
-        WHERE id = ANY(${due}::uuid[])`;
+        UPDATE "HealthEntry" e SET "dueRemindedFor" = v.day
+        FROM unnest(${due.ids}::uuid[], ${due.days}::date[]) AS v(id, day)
+        WHERE e.id = v.id AND e."nextDueAt" = v.day`;
     }
-    if (early.length) {
+    if (early.ids.length) {
       await db.$executeRaw`
-        UPDATE "HealthEntry" SET "earlyRemindedFor" = "nextDueAt"
-        WHERE id = ANY(${early}::uuid[])`;
+        UPDATE "HealthEntry" e SET "earlyRemindedFor" = v.day
+        FROM unnest(${early.ids}::uuid[], ${early.days}::date[]) AS v(id, day)
+        WHERE e.id = v.id AND e."nextDueAt" = v.day`;
     }
   }
 

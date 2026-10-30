@@ -8,10 +8,16 @@ import {
 } from '@patudos/shared';
 import { type ExpoPushMessage, type ExpoPushTicket } from 'expo-server-sdk';
 import request from 'supertest';
+import { type HealthBookletRepository } from '../src/health-booklet/health-booklet.repository.js';
 import { type HealthRemindersService } from '../src/health-booklet/health-reminders.service.js';
 import { type ExpoClient } from '../src/notifications/push.service.js';
 import { type PrismaService } from '../src/prisma/prisma.service.js';
-import { createTestAnimal, registerUser, type TestUser } from './helpers.js';
+import {
+  createTestAlert,
+  createTestAnimal,
+  registerUser,
+  type TestUser,
+} from './helpers.js';
 
 /**
  * Daily health reminders through HealthRemindersService.runForDay with fixed days, the real
@@ -23,6 +29,7 @@ describe('health reminders (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let reminders: HealthRemindersService;
+  let repo: HealthBookletRepository;
   let sent: ExpoPushMessage[];
   const http = () => request(app.getHttpServer());
   const today = () => lisbonTodayIso(new Date());
@@ -38,7 +45,10 @@ describe('health reminders (e2e)', () => {
     const { PushService } =
       await import('../src/notifications/push.service.js');
     const { PrismaService } = await import('../src/prisma/prisma.service.js');
+    const { HealthBookletRepository } =
+      await import('../src/health-booklet/health-booklet.repository.js');
     app = await createTestApp();
+    repo = app.get(HealthBookletRepository);
     prisma = app.get(PrismaService);
     reminders = app.get(HealthRemindersService);
 
@@ -58,6 +68,9 @@ describe('health reminders (e2e)', () => {
   });
   beforeEach(() => {
     sent = [];
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
   afterAll(async () => {
     await app.close();
@@ -148,6 +161,11 @@ describe('health reminders (e2e)', () => {
       type: 'HEALTH_REMINDER',
       animalId: pet.id,
       notificationId: rows[0]!.id,
+    });
+    // Its own Android channel and normal priority: muting it never mutes lost-animal alerts.
+    expect(pushes[0]).toMatchObject({
+      channelId: 'health',
+      priority: 'normal',
     });
     const log = await prisma.healthReminderLog.findFirstOrThrow({
       where: { animalId: pet.id },
@@ -305,6 +323,88 @@ describe('health reminders (e2e)', () => {
     await reminders.runForDay(E);
     expect(await inbox(other.user.id)).toEqual([]);
     expect(pushesTo(other.token)).toEqual([]);
+  });
+
+  it('nothing for an animal that is lost right now (ACTIVE alert); its siblings still', async () => {
+    const user = await owner();
+    const lost = await animal(user, 'Bolinhas');
+    const home = await animal(user, 'Mia');
+    const D = freshDay();
+    const a = await entry(user, lost.id, { title: 'Raiva', nextDueAt: D });
+    await entry(user, home.id, { title: 'Raiva', nextDueAt: D });
+    await createTestAlert(app, user.auth, lost.id);
+    await reminders.runForDay(D);
+    const rows = await inbox(user.user.id);
+    expect(
+      rows.map((r) => (r.payload as { animalId: string }).animalId),
+    ).toEqual([home.id]);
+    expect(pushesTo(user.token).map((m) => m.title)).toEqual([
+      'Mia: cuidados de saúde',
+    ]);
+    expect(await marks(a.id)).toEqual({
+      dueRemindedFor: null,
+      earlyRemindedFor: null,
+    });
+    expect(
+      await prisma.healthReminderLog.count({ where: { animalId: lost.id } }),
+    ).toBe(0);
+  });
+
+  it('re-reads each animal when its turn comes: a date moved mid-run is not reminded', async () => {
+    const user = await owner();
+    const pet = await animal(user);
+    const D = freshDay();
+    const a = await entry(user, pet.id, { title: 'Raiva', nextDueAt: D });
+    const moved = addDaysIso(D, 14);
+    // The owner postpones it after the run's first read, before its turn.
+    const read = repo.dueForReminders.bind(repo);
+    vi.spyOn(repo, 'dueForReminders').mockImplementationOnce(
+      async (...args) => {
+        const rows = await read(...args);
+        await prisma.healthEntry.update({
+          where: { id: a.id },
+          data: { nextDueAt: new Date(`${moved}T00:00:00.000Z`) },
+        });
+        return rows;
+      },
+    );
+    await reminders.runForDay(D);
+    expect(await inbox(user.user.id)).toEqual([]);
+    expect(pushesTo(user.token)).toEqual([]);
+
+    await reminders.runForDay(moved);
+    const rows = await inbox(user.user.id);
+    expect(rows).toHaveLength(1);
+    expect(
+      (rows[0]!.payload as unknown as HealthReminderPayload).items[0]!.dueOn,
+    ).toBe(moved);
+  });
+
+  it('marks only the date it reminded: a change at the last moment re-arms the new one', async () => {
+    const user = await owner();
+    const pet = await animal(user);
+    const D = freshDay();
+    const a = await entry(user, pet.id, { title: 'Raiva', nextDueAt: D });
+    const moved = addDaysIso(D, 14);
+    // The change lands between the per-animal read and the marks.
+    const claim = repo.claimDay.bind(repo);
+    vi.spyOn(repo, 'claimDay').mockImplementationOnce(async (...args) => {
+      await prisma.healthEntry.update({
+        where: { id: a.id },
+        data: { nextDueAt: new Date(`${moved}T00:00:00.000Z`) },
+      });
+      return claim(...args);
+    });
+    await reminders.runForDay(D);
+    expect(await inbox(user.user.id)).toHaveLength(1);
+    expect((await marks(a.id)).dueRemindedFor).toBeNull();
+
+    await reminders.runForDay(moved);
+    const rows = await inbox(user.user.id);
+    expect(rows).toHaveLength(2);
+    expect(
+      (rows[1]!.payload as unknown as HealthReminderPayload).items[0]!.dueOn,
+    ).toBe(moved);
   });
 
   it('two animals of the same owner: one push each', async () => {

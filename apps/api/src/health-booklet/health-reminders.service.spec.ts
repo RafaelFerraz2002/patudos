@@ -26,14 +26,19 @@ function row(over: Partial<DueReminderRow>): DueReminderRow {
 
 function setup(
   rows: DueReminderRow[],
-  opts: { claimed?: string[]; failOn?: string } = {},
+  opts: { claimed?: string[]; failOn?: string; reread?: DueReminderRow[] } = {},
 ) {
   const tx = { tx: true };
   const marked: string[][] = [];
   const stored: { userId: string; payload: Record<string, unknown> }[] = [];
   const pushed: string[] = [];
   const repo = {
-    dueForReminders: vi.fn(async () => rows),
+    dueForReminders: vi.fn(
+      async (_day: string, o: { animalId?: string } = {}) =>
+        o.animalId
+          ? (opts.reread ?? rows).filter((r) => r.animalId === o.animalId)
+          : rows,
+    ),
     claimDay: vi.fn(async (_db: unknown, animalId: string) =>
       opts.claimed?.includes(animalId) ? null : `log-${animalId}`,
     ),
@@ -173,6 +178,26 @@ describe('HealthRemindersService.runForDay', () => {
     expect(result).toMatchObject({ animals: 2, notifications: 1 });
     expect(stored.map((s) => s.payload.animalId)).toEqual([uuid(101)]);
     expect(repo.pruneLogs).toHaveBeenCalledWith(DAY, 30);
+  });
+
+  it("builds each animal's notification from a re-read inside its transaction", async () => {
+    // Between the first read and Bolinhas's turn, Raiva was postponed and Mia's dose recorded.
+    const { service, repo, stored, marked } = setup(
+      [row({}), row({ entryId: uuid(4), animalId: uuid(101) })],
+      { reread: [row({ entryId: uuid(2), title: 'Tosse' })] },
+    );
+    const result = await service.runForDay(DAY);
+    expect(repo.dueForReminders).toHaveBeenCalledWith(DAY, {
+      db: { tx: true },
+      animalId: uuid(100),
+    });
+    expect(result).toMatchObject({ animals: 2, notifications: 1 });
+    expect(stored.map((s) => s.payload.items)).toEqual([
+      [expect.objectContaining({ entryId: uuid(2), title: 'Tosse' })],
+    ]);
+    expect(marked).toEqual([[uuid(2)]]);
+    // Nothing left for Mia: no claim, so a later run today can still remind her.
+    expect(repo.claimDay).toHaveBeenCalledTimes(1);
   });
 
   it('nothing due: no transaction, still prunes old logs', async () => {

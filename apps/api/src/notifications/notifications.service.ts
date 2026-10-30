@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type NotificationType } from '@patudos/shared';
+import {
+  HEALTH_REMINDER_ANDROID_CHANNEL,
+  type NotificationType,
+} from '@patudos/shared';
 import { type LatLng, metresToKm1 } from '../common/geo.js';
 import {
   type CursorQueryDto,
@@ -26,6 +29,15 @@ import { type PushMessage, PushService } from './push.service.js';
 const PROXIMITY_TYPES = ['ALERT_NEARBY', 'FOUND_NEARBY'] as const;
 type ProximityType = (typeof PROXIMITY_TYPES)[number];
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How loud a push is: routine care gets its own quieter channel (decision 174). */
+function deliveryOf(
+  type: NotificationType,
+): Pick<PushMessage, 'channelId' | 'priority'> {
+  return type === 'HEALTH_REMINDER'
+    ? { channelId: HEALTH_REMINDER_ANDROID_CHANNEL, priority: 'normal' }
+    : {};
+}
 
 export interface StoredNotification {
   id: string;
@@ -266,6 +278,7 @@ export class NotificationsService {
         messages.push({
           to,
           ...copy,
+          ...deliveryOf(n.type),
           data: { ...n.payload, notificationId: n.id, type: n.type },
         });
       }

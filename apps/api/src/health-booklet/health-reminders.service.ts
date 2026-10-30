@@ -14,7 +14,7 @@ import {
 export const HEALTH_REMINDER_LOG_RETENTION_DAYS = 30;
 
 export interface HealthReminderRunResult {
-  /** Animals with something due today. */
+  /** Animals with something due when the run started. */
   animals: number;
   /** HEALTH_REMINDER rows written. */
   notifications: number;
@@ -29,8 +29,10 @@ const milestoneRank = (r: DueReminderRow) => (r.milestone === 'DUE' ? 0 : 1);
 /**
  * Daily health reminders (decisions 146–149): at most one notification per animal per day,
  * listing every milestone that falls today or yesterday (DUE first). Idempotent across restarts
- * and instances: per animal, one transaction claims (animal, day) in HealthReminderLog — a unique
- * index — stamps the entries' marks and stores the notification; the push goes after the COMMIT.
+ * and instances: per animal, one transaction re-reads what is due for it now (pushes of earlier
+ * animals may have taken a while: an edit, "Registar como feito" or reminders turned off in the
+ * meantime count — decision 176), claims (animal, day) in HealthReminderLog — a unique index —,
+ * stamps the entries' marks and stores the notification; the push goes after the COMMIT.
  */
 @Injectable()
 export class HealthRemindersService {
@@ -43,24 +45,29 @@ export class HealthRemindersService {
   ) {}
 
   async runForDay(todayIso: string): Promise<HealthReminderRunResult> {
-    const groups = new Map<string, DueReminderRow[]>();
-    for (const row of await this.repo.dueForReminders(todayIso)) {
-      groups.set(row.animalId, [...(groups.get(row.animalId) ?? []), row]);
-    }
+    // Which animals to visit, in order; what each one gets is re-read in its own transaction.
+    const animalIds = new Set(
+      (await this.repo.dueForReminders(todayIso)).map((r) => r.animalId),
+    );
     const result: HealthReminderRunResult = {
-      animals: groups.size,
+      animals: animalIds.size,
       notifications: 0,
       pushed: 0,
       skippedLogged: 0,
     };
 
-    for (const [animalId, unsorted] of groups) {
-      // Stable: keeps the repository's (nextDueAt, id) order within each milestone.
-      const rows = [...unsorted].sort(
-        (a, b) => milestoneRank(a) - milestoneRank(b),
-      );
+    for (const animalId of animalIds) {
       try {
         const stored = await this.prisma.$transaction(async (tx) => {
+          const fresh = await this.repo.dueForReminders(todayIso, {
+            db: tx,
+            animalId,
+          });
+          if (fresh.length === 0) return 'nothing' as const;
+          // Stable: keeps the repository's (nextDueAt, id) order within each milestone.
+          const rows = [...fresh].sort(
+            (a, b) => milestoneRank(a) - milestoneRank(b),
+          );
           const logId = await this.repo.claimDay(tx, animalId, todayIso);
           if (!logId) return null;
           await this.repo.markReminded(tx, rows);
@@ -73,6 +80,7 @@ export class HealthRemindersService {
           await this.repo.attachNotification(tx, logId, notification.id);
           return notification;
         });
+        if (stored === 'nothing') continue;
         if (!stored) {
           result.skippedLogged += 1;
           continue;

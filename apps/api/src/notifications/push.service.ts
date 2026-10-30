@@ -13,6 +13,10 @@ export interface PushMessage {
   title: string;
   body: string;
   data: Record<string, unknown>;
+  /** Android channel; omitted = the app's default (HIGH importance) channel. */
+  channelId?: string;
+  /** Omitted = 'high' (lost-animal alerts, chat, matches). */
+  priority?: 'normal' | 'high';
 }
 
 export interface StoredTicket {
@@ -80,7 +84,8 @@ export class PushService {
       body: m.body,
       data: m.data,
       sound: 'default',
-      priority: 'high',
+      priority: m.priority ?? 'high',
+      ...(m.channelId ? { channelId: m.channelId } : {}),
     }));
     const dead: string[] = [];
     for (const chunk of this.client.chunkPushNotifications(expoMessages)) {

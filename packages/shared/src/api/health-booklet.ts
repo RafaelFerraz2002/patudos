@@ -22,6 +22,12 @@ export const HEALTH_REMINDER_CATCHUP_DAYS = 1;
 export const HEALTH_REMINDER_MAX_ITEMS = 5;
 /** "Próximos 30 dias" group in the app. */
 export const HEALTH_SOON_DAYS = 30;
+/**
+ * Android notification channel of HEALTH_REMINDER pushes (default importance, sent with normal
+ * priority): routine care is never as loud as a lost animal, and muting it in the phone's
+ * settings leaves the lost-animal alerts of the default channel on (decision 174).
+ */
+export const HEALTH_REMINDER_ANDROID_CHANNEL = 'health';
 /** Types with a single series per animal (`seriesKey` is empty). */
 export const HEALTH_SERIES_BY_TYPE_ONLY = [
   'DEWORMING_INTERNAL',
