@@ -3,7 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { Circle, MapContainer, Marker, TileLayer, Tooltip } from 'react-leaflet';
-import { SIGHTING_FILL_MAX, sightingFillOpacities } from '@/lib/map-style';
+import { SIGHTING_COLOR, sightingFillOpacities, sightingOutlineOpacity } from '@/lib/map-style';
 import { markerIconDefault, OSM_ATTRIBUTION, OSM_TILES } from './leaflet-icon';
 
 export interface MapPoint {
@@ -21,7 +21,6 @@ export interface AlertMapProps {
 
 /** Radius drawn around approximate sightings (the API fuzzes them by ~100–300 m). */
 const SIGHTING_RADIUS_M = 300;
-const SIGHTING_COLOR = '#c2410c';
 
 export default function AlertMapClient({
   lastSeen,
@@ -54,13 +53,13 @@ export default function AlertMapClient({
             key={s.id}
             center={[s.lat, s.lng]}
             radius={SIGHTING_RADIUS_M}
-            // Light fill so overlapping circles keep the streets readable; the outline fades
-            // with the fill so the newest sighting stands out.
+            // Light fill so overlapping circles keep the streets readable; the fill fades with age
+            // and the outline only a little, so older sightings stay visible (3:1 on the map).
             pathOptions={{
               color: SIGHTING_COLOR,
               fillColor: SIGHTING_COLOR,
               fillOpacity: fills[i],
-              opacity: fills[i]! / SIGHTING_FILL_MAX,
+              opacity: sightingOutlineOpacity(fills[i]!),
               weight: 2,
             }}
           >
