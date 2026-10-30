@@ -2,14 +2,7 @@ import { type Post } from '@patudos/shared';
 import { type UseInfiniteQueryResult } from '@tanstack/react-query';
 import { type ReactElement, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  FlatList,
-  type FlatListProps,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { StateView } from '@/components/ui/StateView';
 import { PostCard } from '@/features/posts/PostCard';
 import { spacing, useTheme } from '@/theme';
@@ -22,12 +15,10 @@ interface Props {
   /** Sticky content above the posts (radius chips, for instance). */
   header?: ReactElement;
   showDistance?: boolean;
-  /** Scroll events (the feed hides its "+" button while scrolling down). */
-  onScroll?: FlatListProps<Post>['onScroll'];
 }
 
 /** Infinite list of PostCards with pull-to-refresh, end-reached paging and all three states. */
-export function PostList({ query, empty, header, showDistance, onScroll }: Props) {
+export function PostList({ query, empty, header, showDistance }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const posts = flattenPosts(query.data);
@@ -76,8 +67,6 @@ export function PostList({ query, empty, header, showDistance, onScroll }: Props
       contentContainerStyle={posts.length === 0 ? styles.emptyContent : styles.content}
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
-      onScroll={onScroll}
-      scrollEventThrottle={32}
       refreshControl={
         <RefreshControl
           refreshing={query.isRefetching && !query.isFetchingNextPage}
