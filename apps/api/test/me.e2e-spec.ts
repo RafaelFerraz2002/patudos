@@ -1,5 +1,10 @@
 import { type INestApplication } from '@nestjs/common';
-import { addDaysIso, lisbonTodayIso, privateUserSchema } from '@patudos/shared';
+import {
+  addDaysIso,
+  LEGAL_VERSION,
+  lisbonTodayIso,
+  privateUserSchema,
+} from '@patudos/shared';
 import request from 'supertest';
 import { createTestApp } from './create-app.js';
 import { createTestAnimal, registerUser, TEST_PASSWORD } from './helpers.js';
@@ -107,6 +112,8 @@ describe('me (e2e)', () => {
     expect(res.body.animals).toEqual([]);
     expect(res.body.exportedAt).toBeDefined();
     expect(res.body.user.healthReminders).toBe(true);
+    expect(res.body.user.termsVersion).toBe(LEGAL_VERSION);
+    expect(Date.parse(res.body.user.termsAcceptedAt)).not.toBeNaN();
   });
 
   it('GET /me/export includes each animal health booklet, oldest first', async () => {

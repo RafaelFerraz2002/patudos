@@ -317,6 +317,8 @@ export class UsersService {
         role: user.role,
         accountType: user.accountType,
         healthReminders: user.healthReminders,
+        termsAcceptedAt: user.termsAcceptedAt,
+        termsVersion: user.termsVersion,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         avatar: user.avatarPhoto ? photoUrls(user.avatarPhoto) : null,

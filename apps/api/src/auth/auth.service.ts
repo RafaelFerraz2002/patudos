@@ -53,6 +53,8 @@ export class AuthService {
         passwordHash: await this.passwords.hash(dto.password),
         displayName: dto.displayName,
         locale: dto.locale ?? 'pt-PT',
+        termsAcceptedAt: new Date(),
+        termsVersion: dto.termsVersion,
       },
       include: this.users.privateInclude,
     });

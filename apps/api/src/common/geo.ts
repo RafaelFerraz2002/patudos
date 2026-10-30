@@ -1,4 +1,9 @@
 import { createHash, createHmac } from 'node:crypto';
+import {
+  ALERT_ZONE_FUZZ,
+  POINT_FUZZ,
+  POST_LOCATION_FUZZ,
+} from '@patudos/shared';
 
 /**
  * Pure geographic helpers. The exact point where a post was made is never stored:
@@ -14,8 +19,9 @@ export interface LatLng {
   lng: number;
 }
 
-export const FUZZ_MIN_M = 100;
-export const FUZZ_MAX_M = 300;
+/** Parameters live in the shared package, next to the bounds the privacy policy states. */
+export const FUZZ_MIN_M = POINT_FUZZ.minM;
+export const FUZZ_MAX_M = POINT_FUZZ.maxM;
 const EARTH_RADIUS_M = 6_371_000;
 const DEG = Math.PI / 180;
 
@@ -62,7 +68,7 @@ const METRES_PER_DEG_LAT = 111_320;
 export function fuzzDeterministic(
   point: LatLng,
   seed: string,
-  opts: DeterministicFuzzOptions = { minM: 150, maxM: 250, gridM: 100 },
+  opts: DeterministicFuzzOptions = ALERT_ZONE_FUZZ,
 ): LatLng {
   const digest = createHash('sha256').update(seed).digest();
   const u0 = digest.readUInt32BE(0) / 2 ** 32;
@@ -96,7 +102,7 @@ export interface PostFuzzOptions {
  * cell ends up at least ~195 m from where it really was (and at most ~1.1 km): with a 300 m
  * minimum a point near a corner could land right next to itself.
  */
-export const POST_FUZZ: PostFuzzOptions = { cellM: 500, minM: 550, maxM: 750 };
+export const POST_FUZZ: PostFuzzOptions = POST_LOCATION_FUZZ;
 
 /**
  * Deterministic fuzz for post locations. The input is reduced to the centre of its `cellM`

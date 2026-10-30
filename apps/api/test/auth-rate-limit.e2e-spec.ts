@@ -1,4 +1,5 @@
 import { type INestApplication } from '@nestjs/common';
+import { LEGAL_VERSION } from '@patudos/shared';
 import request from 'supertest';
 import { TEST_PASSWORD, uniqueEmail } from './helpers.js';
 
@@ -30,7 +31,12 @@ describe('auth rate limits (e2e)', () => {
     const res = await http()
       .post('/v1/auth/register')
       .set(headers)
-      .send({ email, password: TEST_PASSWORD, displayName: 'Limits' })
+      .send({
+        email,
+        password: TEST_PASSWORD,
+        displayName: 'Limits',
+        termsVersion: LEGAL_VERSION,
+      })
       .expect(201);
     return {
       email,

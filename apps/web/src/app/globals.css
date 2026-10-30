@@ -12,6 +12,12 @@
   /* "Verificado" (the app's `verified` token): 4.5:1 or more on --bg and --surface. */
   --verified: #1d4ed8;
   --verified-on: #ffffff;
+  /* Draft banner of the legal pages (amber) and owner placeholders (yellow): 11:1 or more. */
+  --warning-bg: #fef3c7;
+  --warning-border: #b45309;
+  --warning-text: #451a03;
+  --placeholder-bg: #fde047;
+  --placeholder-text: #1c1917;
   --radius: 14px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -28,6 +34,9 @@
     --border-strong: #8a7769;
     --verified: #93c5fd;
     --verified-on: #1a1411;
+    --warning-bg: #422006; /* #fde68a on it: 11.7:1 */
+    --warning-border: #f59e0b;
+    --warning-text: #fde68a;
   }
 }
 
@@ -699,4 +708,232 @@ fieldset:focus-visible {
   .photos:has(li:nth-child(3)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* ---------- legal pages (/privacidade, /termos) ---------- */
+
+.legal {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.legal h1 {
+  margin: 16px 0 4px;
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+.legal h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.legal ul,
+.legal ol {
+  padding-left: 1.4em;
+}
+
+.legal li + li {
+  margin-top: 4px;
+}
+
+/* Amber warning tokens (light fill in light mode, dark fill in dark mode), 11:1 or more. */
+.legal-draft {
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px solid var(--warning-border);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-weight: 800;
+}
+
+.legal-meta {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.legal-toc {
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.legal-toc h2 {
+  font-size: 1.05rem;
+}
+
+.legal-toc ol {
+  margin: 0;
+}
+
+/* 44 px targets for the contents links, even on two lines. */
+.legal-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.legal-toc li + li {
+  margin-top: 0;
+}
+
+.legal-section {
+  margin: 32px 0 0;
+  /* Anchors (#apagar-conta) leave a little room above the heading. */
+  scroll-margin-top: 16px;
+}
+
+/* The account deletion section (the Play deletion link points here). */
+.legal-section--highlight {
+  padding: 16px;
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+}
+
+.legal-callout {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 4px solid var(--primary);
+  border-radius: 4px;
+}
+
+.legal-section--highlight .legal-callout {
+  background: var(--bg);
+}
+
+/* Owner placeholders: impossible to mistake for final text. */
+.legal mark {
+  padding: 0 2px;
+  background: var(--placeholder-bg);
+  color: var(--placeholder-text); /* 15:1; the same loud yellow in both schemes */
+  font-weight: 700;
+}
+
+/* Wide tables scroll inside this box on narrow screens, never the page. */
+.legal-table {
+  max-width: 100%;
+  margin: 16px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.legal-table table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  overflow-wrap: normal;
+}
+
+.legal-table caption {
+  padding: 12px 12px 4px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.legal-table:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Phones: one card per row, each cell under its column name, so "Fundamento" and "Durante quanto
+   tempo" are never cut off at the edge (the roles in LegalDocument keep the table semantics). */
+@media (max-width: 600px) {
+  .legal-table table {
+    min-width: 0;
+  }
+
+  .legal-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .legal-table tbody,
+  .legal-table tr,
+  .legal-table td {
+    display: block;
+  }
+
+  .legal-table tr {
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .legal-table td {
+    padding: 4px 12px;
+    border-top: 0;
+  }
+
+  .legal-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* The first column names the row: shown as the card title, without its label. */
+  .legal-table td:first-child {
+    font-weight: 700;
+  }
+
+  .legal-table td:first-child::before {
+    content: none;
+  }
+}
+
+/* ---------- site footer ---------- */
+
+.site-footer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 44 px targets. */
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.site-footer p {
+  margin: 4px 0 0;
 }

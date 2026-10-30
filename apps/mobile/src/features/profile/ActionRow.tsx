@@ -10,9 +10,12 @@ interface Props {
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** Replaces the chevron, e.g. `open-outline` for rows that leave the app. */
+  trailingIcon?: keyof typeof Ionicons.glyphMap;
+  testID?: string;
 }
 
-/** Full-width list row used for the profile actions (icon + label + chevron). */
+/** Full-width list row used for the profile actions (icon + label + chevron or `trailingIcon`). */
 export function ActionRow({
   icon,
   label,
@@ -21,12 +24,15 @@ export function ActionRow({
   loading,
   disabled,
   accessibilityHint,
+  trailingIcon = 'chevron-forward',
+  testID,
 }: Props) {
   const { colors } = useTheme();
   const color = tone === 'danger' ? colors.danger : colors.text;
   const inactive = disabled || loading;
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
@@ -47,12 +53,7 @@ export function ActionRow({
       {loading ? (
         <ActivityIndicator color={color} />
       ) : (
-        <Ionicons
-          name="chevron-forward"
-          size={20}
-          color={colors.muted}
-          accessibilityElementsHidden
-        />
+        <Ionicons name={trailingIcon} size={20} color={colors.muted} accessibilityElementsHidden />
       )}
     </Pressable>
   );

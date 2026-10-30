@@ -2,6 +2,7 @@ import {
   adminOrganizationPageSchema,
   adminOrganizationSchema,
   type AdminOrganizationActionBody,
+  adminStatsSchema,
   type ORGANIZATION_VERIFICATION_STATUS,
   type REPORT_STATUSES,
   reportPageSchema,
@@ -16,6 +17,12 @@ export type OrganizationStatus = (typeof ORGANIZATION_VERIFICATION_STATUS)[numbe
 export interface AdminReportsParams {
   status: ReportStatus;
   cursor?: string;
+}
+
+export interface AdminStatsParams {
+  /** Lisbon calendar days, both included (`YYYY-MM-DD`). */
+  from: string;
+  to: string;
 }
 
 /** Report review — every endpoint requires the ADMIN role (403 FORBIDDEN otherwise). */
@@ -44,4 +51,9 @@ export const adminApi = {
       body,
       schema: adminOrganizationSchema,
     }),
+  /** Counts only (decision 192): alerts, sightings, found rate, active alerts and zones. */
+  stats: ({ from, to }: AdminStatsParams) => {
+    const query = new URLSearchParams({ from, to });
+    return authedFetch(`/v1/admin/stats?${query.toString()}`, { schema: adminStatsSchema });
+  },
 };

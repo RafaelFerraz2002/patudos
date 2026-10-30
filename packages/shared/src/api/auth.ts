@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LOCALES } from '../enums.js';
+import { LEGAL_VERSIONS } from '../legal.js';
 
 export const emailSchema = z
   .email()
@@ -18,6 +19,8 @@ export const registerBodySchema = z.object({
   password: passwordSchema,
   displayName: displayNameSchema,
   locale: z.enum(LOCALES).optional(),
+  /** The terms/privacy version shown at registration (decision 186); any of LEGAL_VERSIONS. */
+  termsVersion: z.enum(LEGAL_VERSIONS),
 });
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 

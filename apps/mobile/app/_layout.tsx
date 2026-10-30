@@ -11,6 +11,7 @@ import { clearCacheOnSignOut } from '@/api/session-cache';
 import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
 import { setStoredLocale } from '@/i18n/locale-storage';
+import { scrubBreadcrumb } from '@/lib/sentry-scrub';
 import { useStackScreenOptions } from '@/navigation/stack-options';
 import { PushBootstrap } from '@/notifications/PushBootstrap';
 import { PushPromptHost } from '@/notifications/PushPromptHost';
@@ -31,6 +32,8 @@ if (sentryDsn) {
     // Errors only: no performance tracing, no user data (RGPD).
     tracesSampleRate: 0,
     sendDefaultPii: false,
+    // Only navigation and HTTP breadcrumbs, without query strings: no location, no screen text.
+    beforeBreadcrumb: scrubBreadcrumb,
   });
 }
 

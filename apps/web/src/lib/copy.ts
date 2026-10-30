@@ -116,4 +116,17 @@ export const copy = {
     copyFailed: 'Não foi possível copiar. A ligação é: {{url}}',
     newWindow: '(abre numa nova janela)',
   },
+  footer: {
+    label: 'Informação legal',
+    privacy: 'Política de privacidade',
+    terms: 'Termos de utilização',
+    deleteAccount: 'Apagar conta',
+    copyright: '© Patudos',
+  },
+  legal: {
+    draftBanner: 'Rascunho — rever com jurista antes de publicar',
+    updated: 'Última atualização: {{date}}',
+    version: 'Versão {{version}}',
+    contents: 'Nesta página',
+  },
 } as const;

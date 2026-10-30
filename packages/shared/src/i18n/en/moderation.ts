@@ -122,6 +122,57 @@ export const moderation: DeepStringify<typeof ptModeration> = {
       generic: 'Could not complete the action. Please try again.',
     },
   },
+  stats: {
+    title: 'Statistics',
+    entry: 'Statistics',
+    range: { '7': '7 days', '30': '30 days', '90': '90 days' },
+    rangeLabel: 'Statistics period',
+    rangeDates: '{{from}} to {{to}} (Lisbon days)',
+    caption: 'Counts of the current data: what was deleted (accounts, pets) no longer counts.',
+    staleError: 'Could not refresh: these numbers may be out of date.',
+    sections: {
+      alerts: 'Alerts created in the period',
+      activity: 'Activity in the period',
+      now: 'Now',
+      other: 'Other',
+    },
+    hints: {
+      alerts:
+        'Current state of the alerts created between these dates. Alerts still active count as not found, so a short period gives a lower percentage.',
+      activity: 'What happened between these dates, on alerts created at any time.',
+    },
+    alerts: {
+      created: 'Alerts created',
+      found: 'Found',
+      cancelled: 'Cancelled',
+      stillActive: 'Still active',
+      foundRate: 'Found (% of created)',
+      foundRateValue: '{{rate}} ({{found}} of {{created}})',
+      medianToFound: 'Median time until found',
+      foundInRange: 'Alerts closed as found',
+      notifiedMedian: 'People notified per alert (median)',
+    },
+    sightings: {
+      created: 'Sightings',
+      perAlertMean: 'Sightings per alert, so far (mean)',
+      perAlertMedian: 'Sightings per alert, so far (median; counts alerts with none)',
+    },
+    now: {
+      activeAlerts: 'Active alerts',
+      activeZones: 'Active alert zones',
+    },
+    other: {
+      users: 'New accounts',
+      foundReports: 'Found animals reported',
+      qrScans: 'QR collar scans',
+    },
+    units: {
+      hours: '{{value}} h',
+      days: '{{value}} days',
+    },
+    noData: 'no data',
+    loadError: 'Could not load the statistics',
+  },
   time: {
     justNow: 'just now',
     minutes_one: '{{count}} minute ago',

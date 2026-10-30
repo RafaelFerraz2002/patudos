@@ -2,6 +2,7 @@ import { type INestApplication } from '@nestjs/common';
 import {
   apiErrorSchema,
   authTokensSchema,
+  LEGAL_VERSION,
   privateUserSchema,
 } from '@patudos/shared';
 import request from 'supertest';
@@ -34,6 +35,7 @@ describe('auth (e2e)', () => {
         email: `  ${email.toUpperCase()} `,
         password: TEST_PASSWORD,
         displayName: ' Ana ',
+        termsVersion: LEGAL_VERSION,
       })
       .expect(201);
     const user = privateUserSchema.parse(res.body.user);
@@ -48,19 +50,77 @@ describe('auth (e2e)', () => {
     const { email } = await registerUser(app);
     const dup = await http()
       .post('/v1/auth/register')
-      .send({ email, password: TEST_PASSWORD, displayName: 'X Y' })
+      .send({
+        email,
+        password: TEST_PASSWORD,
+        displayName: 'X Y',
+        termsVersion: LEGAL_VERSION,
+      })
       .expect(409);
     expect(apiErrorSchema.parse(dup.body).code).toBe('EMAIL_TAKEN');
 
     const weak = await http()
       .post('/v1/auth/register')
-      .send({ email: 'nope', password: 'short', displayName: 'A' })
+      .send({
+        email: 'nope',
+        password: 'short',
+        displayName: 'A',
+        termsVersion: LEGAL_VERSION,
+      })
       .expect(422);
     const body = apiErrorSchema.parse(weak.body);
     expect(body.code).toBe('VALIDATION_ERROR');
     expect(
       (body.details as { field: string }[]).map((d) => d.field).sort(),
     ).toEqual(['displayName', 'email', 'password']);
+  });
+
+  it('requires a known termsVersion and records the acceptance (decision 186)', async () => {
+    const base = { password: TEST_PASSWORD, displayName: 'Termos' };
+    const missing = await http()
+      .post('/v1/auth/register')
+      .send({ ...base, email: uniqueEmail('terms') })
+      .expect(422);
+    const missingBody = apiErrorSchema.parse(missing.body);
+    expect(missingBody.code).toBe('VALIDATION_ERROR');
+    // The ValidationPipe reports class-validator messages (here: IsIn's).
+    const isIn = [
+      expect.stringContaining('must be one of the following values'),
+    ];
+    expect(missingBody.details).toEqual([
+      { field: 'termsVersion', constraints: isIn },
+    ]);
+
+    const unknown = await http()
+      .post('/v1/auth/register')
+      .send({
+        ...base,
+        email: uniqueEmail('terms'),
+        termsVersion: '1999-01-01',
+      })
+      .expect(422);
+    expect(unknown.body.details).toEqual([
+      { field: 'termsVersion', constraints: isIn },
+    ]);
+
+    const before = Date.now();
+    const email = uniqueEmail('terms');
+    const ok = await http()
+      .post('/v1/auth/register')
+      .send({ ...base, email, termsVersion: LEGAL_VERSION })
+      .expect(201);
+    expect(ok.body.user.termsVersion).toBeUndefined();
+    const row = await app.get(PrismaService).user.findUniqueOrThrow({
+      where: { email },
+      select: { termsAcceptedAt: true, termsVersion: true },
+    });
+    expect(row.termsVersion).toBe(LEGAL_VERSION);
+    expect(row.termsAcceptedAt!.getTime()).toBeGreaterThanOrEqual(
+      before - 1000,
+    );
+    expect(row.termsAcceptedAt!.getTime()).toBeLessThanOrEqual(
+      Date.now() + 1000,
+    );
   });
 
   it('logs in with the right password and rejects the wrong one with the same generic error', async () => {

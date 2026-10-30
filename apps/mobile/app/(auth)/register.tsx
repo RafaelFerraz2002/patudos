@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, type TextInput } from 'react-native';
+import { StyleSheet, Text, type TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { FormScreen } from '@/components/ui/FormScreen';
+import { LegalLinks } from '@/components/ui/LegalLinks';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { TextLink } from '@/components/ui/TextLink';
@@ -37,9 +38,9 @@ export default function RegisterScreen() {
       locale: detectLocale(i18n.language),
     });
     if (result.errors) return form.setErrors(result.errors);
-    const { email, password, displayName, locale } = result.data;
+    const { email, password, displayName, locale, termsVersion } = result.data;
     register.mutate(
-      { email, password, displayName, locale },
+      { email, password, displayName, locale, termsVersion },
       {
         onSuccess: () => goToProfile(router, redirect),
         onError: (err) => {
@@ -61,6 +62,7 @@ export default function RegisterScreen() {
           label={t('auth.fields.displayName')}
           value={form.values.displayName}
           onChangeText={form.bind('displayName')}
+          testID="register-name"
           error={form.errors.displayName ? t(form.errors.displayName) : null}
           autoCapitalize="words"
           autoComplete="name"
@@ -75,6 +77,7 @@ export default function RegisterScreen() {
           label={t('auth.fields.email')}
           value={form.values.email}
           onChangeText={form.bind('email')}
+          testID="register-email"
           error={form.errors.email ? t(form.errors.email) : null}
           keyboardType="email-address"
           inputMode="email"
@@ -91,6 +94,7 @@ export default function RegisterScreen() {
           label={t('auth.fields.password')}
           value={form.values.password}
           onChangeText={form.bind('password')}
+          testID="register-password"
           error={form.errors.password ? t(form.errors.password) : null}
           helper={t('auth.validation.min8')}
           secureTextEntry
@@ -106,6 +110,7 @@ export default function RegisterScreen() {
           label={t('auth.fields.confirmPassword')}
           value={form.values.confirmPassword}
           onChangeText={form.bind('confirmPassword')}
+          testID="register-confirm"
           error={form.errors.confirmPassword ? t(form.errors.confirmPassword) : null}
           secureTextEntry
           autoCapitalize="none"
@@ -114,10 +119,19 @@ export default function RegisterScreen() {
           returnKeyType="done"
           onSubmitEditing={submit}
         />
-        <Text style={[styles.privacy, { color: colors.muted }]}>
-          {t('auth.register.privacyNote')}
-        </Text>
-        <Button label={t('auth.register.submit')} onPress={submit} loading={register.isPending} />
+        {/* Accepting = creating the account (decision 186): no checkbox, the note sits by the button. */}
+        <View style={styles.legal}>
+          <Text style={[styles.terms, { color: colors.muted }]}>
+            {t('auth.register.termsNote')}
+          </Text>
+          <LegalLinks />
+        </View>
+        <Button
+          testID="register-submit"
+          label={t('auth.register.submit')}
+          onPress={submit}
+          loading={register.isPending}
+        />
         <TextLink
           prefix={t('auth.register.hasAccount')}
           label={t('auth.register.login')}
@@ -130,6 +144,7 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  privacy: { fontSize: 13, lineHeight: 18 },
+  legal: { gap: spacing.xs },
+  terms: { fontSize: 13, lineHeight: 18 },
   link: { marginTop: spacing.xs },
 });

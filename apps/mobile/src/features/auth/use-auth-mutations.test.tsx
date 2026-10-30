@@ -1,4 +1,4 @@
-import type { AuthTokens, PrivateUser } from '@patudos/shared';
+import { type AuthTokens, LEGAL_VERSION, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
@@ -95,7 +95,12 @@ describe('useRegister', () => {
     api.register.mockResolvedValue({ user, tokens });
     const { result } = await renderHook(() => useRegister(), { wrapper });
 
-    const body = { email: 'ana@example.com', password: 'secret123', displayName: 'Ana' };
+    const body = {
+      email: 'ana@example.com',
+      password: 'secret123',
+      displayName: 'Ana',
+      termsVersion: LEGAL_VERSION,
+    };
     await act(async () => {
       result.current.mutate(body);
     });

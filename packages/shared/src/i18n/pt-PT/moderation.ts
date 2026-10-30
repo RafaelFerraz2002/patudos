@@ -120,6 +120,57 @@ export const moderation = {
       generic: 'Não foi possível concluir a ação. Tenta outra vez.',
     },
   },
+  stats: {
+    title: 'Estatísticas',
+    entry: 'Estatísticas',
+    range: { '7': '7 dias', '30': '30 dias', '90': '90 dias' },
+    rangeLabel: 'Período das estatísticas',
+    rangeDates: 'De {{from}} a {{to}} (dias de Lisboa)',
+    caption: 'Contagens dos dados atuais: o que foi apagado (contas, animais) deixa de contar.',
+    staleError: 'Não foi possível atualizar: estes números podem estar desatualizados.',
+    sections: {
+      alerts: 'Alertas criados no período',
+      activity: 'Atividade no período',
+      now: 'Agora',
+      other: 'Outros',
+    },
+    hints: {
+      alerts:
+        'Estado de hoje dos alertas criados entre estas datas. Os ainda ativos contam como não encontrados, por isso um período curto dá uma percentagem mais baixa.',
+      activity: 'O que aconteceu entre estas datas, em alertas criados em qualquer data.',
+    },
+    alerts: {
+      created: 'Alertas criados',
+      found: 'Encontrados',
+      cancelled: 'Cancelados',
+      stillActive: 'Ainda ativos',
+      foundRate: 'Encontrados (% dos criados)',
+      foundRateValue: '{{rate}} ({{found}} de {{created}})',
+      medianToFound: 'Tempo mediano até ser encontrado',
+      foundInRange: 'Alertas fechados como encontrados',
+      notifiedMedian: 'Pessoas avisadas por alerta (mediana)',
+    },
+    sightings: {
+      created: 'Avistamentos',
+      perAlertMean: 'Avistamentos por alerta, até hoje (média)',
+      perAlertMedian: 'Avistamentos por alerta, até hoje (mediana; conta os alertas sem nenhum)',
+    },
+    now: {
+      activeAlerts: 'Alertas ativos',
+      activeZones: 'Zonas de alerta ativas',
+    },
+    other: {
+      users: 'Contas novas',
+      foundReports: 'Animais encontrados registados',
+      qrScans: 'Leituras da coleira QR',
+    },
+    units: {
+      hours: '{{value}} h',
+      days: '{{value}} dias',
+    },
+    noData: 'sem dados',
+    loadError: 'Não foi possível carregar as estatísticas',
+  },
   time: {
     justNow: 'agora mesmo',
     minutes_one: 'há {{count}} minuto',

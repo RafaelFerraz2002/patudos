@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
+import { LegalLinks } from '@/components/ui/LegalLinks';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
@@ -18,6 +19,7 @@ import { Avatar } from '@/features/profile/Avatar';
 import { exportErrorKey, useExportData } from '@/features/profile/use-export-data';
 import { usePendingOutboxGuard } from '@/features/profile/use-pending-outbox-guard';
 import { useEndSession } from '@/features/profile/use-profile-mutations';
+import { legalUrl, openLegal } from '@/lib/legal-links';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function ProfileScreen() {
@@ -54,6 +56,8 @@ function SignedOutProfile() {
           variant="secondary"
           onPress={() => router.push('/(auth)/register')}
         />
+        {/* Reachable without an account (the Play reviewer opens the app signed out). */}
+        <LegalLinks />
       </View>
     </Screen>
   );
@@ -170,6 +174,32 @@ function OrganizationQueueEntry() {
   );
 }
 
+/** "Política de privacidade" · "Termos de utilização" (web pages; hidden without a web origin). */
+function LegalRows() {
+  const { t } = useTranslation();
+  if (!legalUrl('privacy')) return null;
+  return (
+    <>
+      <ActionRow
+        testID="profile-privacy"
+        icon="shield-outline"
+        trailingIcon="open-outline"
+        label={t('legal.privacy')}
+        accessibilityHint={t('legal.opensBrowser')}
+        onPress={() => void openLegal('privacy')}
+      />
+      <ActionRow
+        testID="profile-terms"
+        icon="document-text-outline"
+        trailingIcon="open-outline"
+        label={t('legal.terms')}
+        accessibilityHint={t('legal.opensBrowser')}
+        onPress={() => void openLegal('terms')}
+      />
+    </>
+  );
+}
+
 function ProfileActions({ user }: { user: PrivateUser }) {
   const isAdmin = user.role === 'ADMIN';
   const { t } = useTranslation();
@@ -219,6 +249,15 @@ function ProfileActions({ user }: { user: PrivateUser }) {
         label={t('moderation.blocks.title')}
         onPress={() => router.push('/profile/blocks')}
       />
+      <LegalRows />
+      {isAdmin ? (
+        <ActionRow
+          testID="admin-stats"
+          icon="stats-chart-outline"
+          label={t('moderation.stats.entry')}
+          onPress={() => router.push('/admin/stats')}
+        />
+      ) : null}
       {isAdmin ? (
         <ActionRow
           icon="shield-checkmark-outline"
