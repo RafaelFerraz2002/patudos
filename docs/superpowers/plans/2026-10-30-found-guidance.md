@@ -69,8 +69,10 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 102–1
   gerado a partir dele (constantes, nunca input) e um teste unitário garante que cobre `ORGANIZATION_KINDS`. O
   filtro `kind` aplica-se ao tipo mapeado (`kind=SHELTER` inclui associações). Na UI, um item `ORG` mostra o tipo
   próprio da organização (`org.kind.ASSOCIATION` = "Associação"), um `OSM` o tipo do local (`places.kind.*`).
-- **R4 Sem duplicados óbvios** (105) — um local OSM a menos de **100 m** de uma organização pública da mesma família
-  (`VET` | abrigo = `SHELTER`/`KENNEL`) é omitido: a clínica que se verificou na Patudos quase sempre também está no
+- **R4 Sem duplicados óbvios** (105, revisto em 134) — um local OSM a menos de **100 m** de uma organização pública
+  que o representa (`ORG_KINDS_HIDING_OSM`: `VET` só por `VET`; `SHELTER` por `SHELTER`/associação ou canil
+  municipal; `KENNEL` **só** por canil municipal — uma associação ao lado do canil nunca o esconde) é omitido; só
+  contam organizações que entram na própria lista (dentro do raio e do filtro `kind`): a clínica que se verificou na Patudos quase sempre também está no
   OSM, e duas linhas para a mesma porta confundem. A organização ganha (tem selo e perfil). A comparação usa o mesmo
   conjunto de organizações visíveis para quem pede (um utilizador que bloqueou a organização vê a linha OSM).
 - **R5 `GET /places/nearby` com `@Public()` + utilizador opcional, não `/public/places/nearby`** (106) — é o padrão
@@ -172,7 +174,7 @@ Notas da migração (`pnpm exec prisma migrate dev --name places --create-only`)
 - `api/places.ts` (novo):
   - `PLACES_RADIUS_KM = { min: 1, max: 50, default: 25 }`, `PLACES_LIMIT = { default: 5, max: 20 }`,
     `PLACES_GUIDANCE_RADIUS_KM = 50` (R6), `OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'`.
-  - `ORG_KIND_TO_PLACE_KIND` (R3) e `placeKindFamily(kind)` (`'VET' | 'SHELTER'`, para R4).
+  - `ORG_KIND_TO_PLACE_KIND` (R3) e `ORG_KINDS_HIDING_OSM` / `orgHidesOsmPlace(orgKind, osmKind)` (R4, decisão 134).
   - `nearbyPlacesQuerySchema` — `lat` [-90, 90], `lng` [-180, 180], `radiusKm` inteiro, `kind?`, `cursor?`, `limit`.
   - `placeOrgRefSchema = orgRefSchema.extend({ id: z.uuid(), logo: photoSchema.nullable(), verified: z.literal(true) })`.
   - `nearbyPlaceSchema` — `id` (do `Place` ou da `Organization`), `source`, `kind` (`PlaceKind` mapeado), `name`,
@@ -202,12 +204,13 @@ Implementação:
       FROM "Organization" o
       WHERE <publicOrgSql('o')> AND o.location IS NOT NULL
         AND o."userId"::text <> ALL(<hiddenUserIds>::text[])
+        AND <dentro do raio> AND <filtro kind no tipo mapeado>   -- 134
     ),
     hits AS (
       SELECT 'ORG'::text AS source, orgs.id, orgs.kind, orgs.location FROM orgs
       UNION ALL
       SELECT 'OSM', p.id, p.kind::text, p.location FROM "Place" p
-      WHERE NOT EXISTS (SELECT 1 FROM orgs WHERE <família igual> AND ST_DWithin(orgs.location, p.location, 100))
+      WHERE NOT EXISTS (SELECT 1 FROM orgs WHERE <orgs.kind representa p.kind> AND ST_DWithin(orgs.location, p.location, 100))
     ),
     d AS (
       SELECT source, id, kind, ST_Distance(location, q.geog) AS "distanceM",
@@ -382,7 +385,7 @@ acessibilidade levam o nome do local ("Ligar para {{name}}", "Direções para {{
 parcial, telefone com dois números e com 9 dígitos, site `ftp:`); `import-plan.spec.ts` (limiar de encolhimento,
 `--allow-shrink`, regiões); `place-cursor.spec.ts` (ida e volta, precisão, `source` inválido, malformado → 400);
 `PlacesThrottle` lido do ambiente.
-**Unitários (shared)**: `ORG_KIND_TO_PLACE_KIND` cobre `ORGANIZATION_KINDS`; `placeKindFamily`; `nearbyPlaceSchema`
+**Unitários (shared)**: `ORG_KIND_TO_PLACE_KIND` cobre `ORGANIZATION_KINDS`; `orgHidesOsmPlace`; `nearbyPlaceSchema`
 (`org` obrigatório só em `ORG`).
 
 **API e2e** — `test/places.e2e-spec.ts` (fixtures inseridas pelo `PlacesGeoRepository` numa zona sem outros testes,
@@ -392,7 +395,8 @@ ex. Bragança, raio pequeno):
    logótipo, `verified: true`) e item `OSM` com `org = null`.
 2. Desempate: local `VET` no mesmo ponto de uma associação verificada → os dois aparecem, `ORG` primeiro.
 3. Duplicados (R4): `VET` OSM a 50 m de uma organização `VET` verificada → omitido; a 150 m → presente; a 50 m de
-   uma organização `PENDING` → presente.
+   uma organização `PENDING` → presente; `KENNEL` OSM a 50 m de uma associação → presente; `SHELTER` OSM a 50 m de
+   um canil municipal → omitido; com `kind=SHELTER` o canil municipal já não o esconde; o gémeo fora do raio também não.
 4. Cursor: `limit=2` até ao fim sem repetições nem buracos; cursor malformado → 400 `INVALID_CURSOR`.
 5. Visibilidade: organizações `PENDING`, `REJECTED` e `VERIFIED` com utilizador suspenso ficam de fora; bloqueio
    (qualquer sentido) → fora para quem tem sessão e visível para anónimos.

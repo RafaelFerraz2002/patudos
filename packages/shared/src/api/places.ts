@@ -24,10 +24,21 @@ export const ORG_KIND_TO_PLACE_KIND = {
   MUNICIPAL_KENNEL: 'KENNEL',
 } as const satisfies Record<OrganizationKind, PlaceKind>;
 
-export type PlaceKindFamily = 'VET' | 'SHELTER';
-/** Vets apart, shelters and kennels together: an OSM place this close to an org is a duplicate. */
-export function placeKindFamily(kind: PlaceKind): PlaceKindFamily {
-  return kind === 'VET' ? 'VET' : 'SHELTER';
+/**
+ * Which (mapped) organization kinds stand for an OSM place of each kind when they are within
+ * the duplicate radius: the OSM row is then left out. A vet only for a vet; a generic shelter
+ * for a shelter/association or a municipal kennel (often the same kennel tagged without its
+ * official name); an official kennel only for a municipal kennel — an association next to the
+ * municipal kennel must never hide it.
+ */
+export const ORG_KINDS_HIDING_OSM = {
+  VET: ['VET'],
+  SHELTER: ['SHELTER', 'KENNEL'],
+  KENNEL: ['KENNEL'],
+} as const satisfies Record<PlaceKind, readonly PlaceKind[]>;
+
+export function orgHidesOsmPlace(orgKind: PlaceKind, osmKind: PlaceKind): boolean {
+  return (ORG_KINDS_HIDING_OSM[osmKind] as readonly PlaceKind[]).includes(orgKind);
 }
 
 /** `GET /places/nearby`. Whole-km radius, like every other nearby query. */

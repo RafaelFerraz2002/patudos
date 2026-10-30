@@ -7,7 +7,7 @@ import {
   ORG_KIND_TO_PLACE_KIND,
   PLACES_LIMIT,
   PLACES_RADIUS_KM,
-  placeKindFamily,
+  orgHidesOsmPlace,
 } from './places.js';
 
 const variant = { url: 'https://cdn.example.org/a.webp', width: 160, height: 160 };
@@ -65,11 +65,16 @@ describe('ORG_KIND_TO_PLACE_KIND', () => {
   });
 });
 
-describe('placeKindFamily', () => {
-  it('puts vets alone and shelters with kennels', () => {
-    expect(placeKindFamily('VET')).toBe('VET');
-    expect(placeKindFamily('SHELTER')).toBe('SHELTER');
-    expect(placeKindFamily('KENNEL')).toBe('SHELTER');
+describe('orgHidesOsmPlace', () => {
+  it('a vet only by a vet; a shelter by a shelter or a kennel; a kennel only by a kennel', () => {
+    expect(orgHidesOsmPlace('VET', 'VET')).toBe(true);
+    expect(orgHidesOsmPlace('SHELTER', 'VET')).toBe(false);
+    expect(orgHidesOsmPlace('SHELTER', 'SHELTER')).toBe(true);
+    expect(orgHidesOsmPlace('KENNEL', 'SHELTER')).toBe(true);
+    expect(orgHidesOsmPlace('KENNEL', 'KENNEL')).toBe(true);
+    // An association (mapped SHELTER) next to the municipal kennel never hides it.
+    expect(orgHidesOsmPlace('SHELTER', 'KENNEL')).toBe(false);
+    expect(orgHidesOsmPlace('VET', 'KENNEL')).toBe(false);
   });
 });
 

@@ -194,15 +194,38 @@ describe('places (e2e)', () => {
     expect(ids(await items(centre))).toEqual([org.id, vet]);
   });
 
-  it('an OSM place within 100 m of a public organization of the same family is left out', async () => {
+  it('an OSM place within 100 m of a public organization that can stand for it is left out', async () => {
     const centre = remoteSpot();
     const { org: vetOrg } = await verifiedOrg(centre, 'VET');
     const duplicate = await addPlace(offsetSpot(centre, 50), 'VET');
     const neighbour = await addPlace(offsetSpot(centre, 150), 'VET');
-    // A kennel next to an association: same family (shelters).
+    // A shelter next to an association: the association stands for it.
     const assocSpot = offsetSpot(centre, 0, 1500);
     const { org: assoc } = await verifiedOrg(assocSpot, 'ASSOCIATION');
-    const kennelDuplicate = await addPlace(offsetSpot(assocSpot, 50), 'KENNEL');
+    const shelterDuplicate = await addPlace(
+      offsetSpot(assocSpot, 50),
+      'SHELTER',
+    );
+    // The official kennel next to that association ("Amigos do Canil"): both are listed —
+    // only a municipal-kennel organization stands for an official kennel.
+    const kennelNextToAssoc = await addPlace(
+      offsetSpot(assocSpot, -50),
+      'KENNEL',
+    );
+    // A generic OSM shelter next to a verified municipal kennel is that kennel.
+    const kennelSpot = offsetSpot(centre, 1500, 1500);
+    const { org: kennelOrg } = await verifiedOrg(
+      kennelSpot,
+      'MUNICIPAL_KENNEL',
+    );
+    const shelterAtKennel = await addPlace(
+      offsetSpot(kennelSpot, 50),
+      'SHELTER',
+    );
+    const kennelAtKennel = await addPlace(
+      offsetSpot(kennelSpot, -50),
+      'KENNEL',
+    );
     // Next to an organization still under review: kept.
     const pendingSpot = offsetSpot(centre, 0, -1500);
     const pendingUser = await registerUser(app);
@@ -217,8 +240,29 @@ describe('places (e2e)', () => {
     expect(got).toContain(assoc.id);
     expect(got).toContain(neighbour);
     expect(got).toContain(nextToPending);
+    expect(got).toContain(kennelNextToAssoc);
+    expect(got).toContain(kennelOrg.id);
     expect(got).not.toContain(duplicate);
-    expect(got).not.toContain(kennelDuplicate);
+    expect(got).not.toContain(shelterDuplicate);
+    expect(got).not.toContain(shelterAtKennel);
+    expect(got).not.toContain(kennelAtKennel);
+  });
+
+  it('only organizations inside the kind filter and the radius hide an OSM place', async () => {
+    const centre = remoteSpot();
+    // kind=SHELTER: the municipal kennel is filtered out, so it cannot hide the shelter.
+    const { org: kennelOrg } = await verifiedOrg(centre, 'MUNICIPAL_KENNEL');
+    const shelter = await addPlace(offsetSpot(centre, 50), 'SHELTER');
+    expect(ids(await items(centre))).not.toContain(shelter);
+    const shelters = ids(await items(centre, { kind: 'SHELTER' }));
+    expect(shelters).toContain(shelter);
+    expect(shelters).not.toContain(kennelOrg.id);
+    // Radius edge: the organization twin at 5.04 km is outside radiusKm=5, the vet at 4.97 km
+    // inside — the vet is listed.
+    const far = remoteSpot();
+    await verifiedOrg(offsetSpot(far, 5040), 'VET');
+    const edgeVet = await addPlace(offsetSpot(far, 4970), 'VET');
+    expect(ids(await items(far, { radiusKm: 5 }))).toEqual([edgeVet]);
   });
 
   it('cursor: limit=2 walks the whole list without repeats or gaps; a malformed cursor is 400', async () => {
