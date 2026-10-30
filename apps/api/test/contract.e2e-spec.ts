@@ -5,6 +5,7 @@ import {
   alertPageSchema,
   alertSchema,
   alertZoneResponseSchema,
+  authProvidersSchema,
   authTokensSchema,
   breedSchema,
   commentPageSchema,
@@ -112,6 +113,8 @@ const CONTRACTS: Contract[] = [
   // The rest of the JSON responses the clients parse.
   c('post', '/v1/auth/login', '200', authResponseSchema),
   c('post', '/v1/auth/register', '201', authResponseSchema),
+  c('post', '/v1/auth/google', '200', authResponseSchema),
+  c('get', '/v1/auth/providers', '200', authProvidersSchema),
   c('post', '/v1/uploads', '201', createUploadResponseSchema),
   c('get', '/v1/photos/{id}', '200', photoSchema),
   c('get', '/v1/me/alert-zone', '200', alertZoneResponseSchema),

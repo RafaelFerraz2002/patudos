@@ -1,17 +1,33 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
+  ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Public } from '../common/auth/index.js';
 import { AuthThrottle, RefreshThrottle } from '../common/throttle.js';
 import { AuthService } from './auth.service.js';
 import {
+  AuthProvidersDto,
   AuthResponseDto,
   ForgotPasswordDto,
+  GoogleSignInDto,
   LoginDto,
   LogoutDto,
   RefreshDto,
@@ -37,6 +53,41 @@ export class AuthController {
   @ApiOkResponse({ type: AuthResponseDto })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto.email, dto.password);
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Sign in (or sign up) with a Google ID token',
+    description:
+      'Signs in the linked account; links an account with the same email only when Google is authoritative for it (Gmail, or verified Workspace); otherwise creates an account (needs termsVersion). Always 200 on success.',
+  })
+  @ApiOkResponse({ type: AuthResponseDto })
+  @ApiNotFoundResponse({
+    description: 'GOOGLE_SIGN_IN_DISABLED: GOOGLE_OAUTH_CLIENT_IDS is empty',
+  })
+  @ApiUnauthorizedResponse({ description: 'INVALID_GOOGLE_TOKEN' })
+  @ApiForbiddenResponse({
+    description: 'ACCOUNT_SUSPENDED, GOOGLE_EMAIL_UNVERIFIED (new account)',
+  })
+  @ApiConflictResponse({
+    description: 'GOOGLE_LINK_REQUIRES_PASSWORD, GOOGLE_ACCOUNT_CONFLICT',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'TERMS_REQUIRED (new account without termsVersion) or VALIDATION_ERROR',
+  })
+  google(@Body() dto: GoogleSignInDto) {
+    return this.auth.signInWithGoogle(dto);
+  }
+
+  @Get('providers')
+  @RefreshThrottle()
+  @Header('Cache-Control', 'public, max-age=300')
+  @ApiOperation({ summary: 'Optional sign-in methods this server accepts' })
+  @ApiOkResponse({ type: AuthProvidersDto })
+  providers(): AuthProvidersDto {
+    return this.auth.providers();
   }
 
   @Post('refresh')

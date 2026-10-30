@@ -1,17 +1,25 @@
 import { randomInt } from 'node:crypto';
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AUTH_ERROR_CODES } from '@patudos/shared';
+import { AUTH_ERROR_CODES, displayNameFromGoogle } from '@patudos/shared';
 import { AppError } from '../common/errors/app-error.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { type Env } from '../config/env.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
 import {
   type AuthResponseDto,
+  type GoogleSignInDto,
   type RegisterDto,
   type ResetPasswordDto,
 } from './dto/auth.dto.js';
+import {
+  GOOGLE_ID_TOKEN_VERIFIER,
+  type GoogleClaims,
+  type GoogleIdTokenVerifier,
+} from './google/google-id-token.verifier.js';
+import { decideGoogleSignIn } from './google/google-sign-in.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
 
@@ -29,6 +37,8 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly mail: MailService,
     config: ConfigService<Env, true>,
+    @Inject(GOOGLE_ID_TOKEN_VERIFIER)
+    private readonly google: GoogleIdTokenVerifier | null,
   ) {
     this.resetTtlMinutes = config.get('PASSWORD_RESET_TTL_MINUTES', {
       infer: true,
@@ -82,17 +92,112 @@ export class AuthService {
         'Invalid email or password',
       );
     }
-    if (user.status === 'SUSPENDED') {
-      throw new AppError(
-        AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
-        HttpStatus.FORBIDDEN,
-        'Account suspended',
-      );
+    assertNotSuspended(user);
+    return {
+      user: this.users.toPrivateDto(user),
+      tokens: await this.tokens.issue(user),
+    };
+  }
+
+  /** Whether the optional sign-in methods are on (`GET /auth/providers`, decision 234). */
+  providers(): { google: boolean } {
+    return { google: this.google !== null };
+  }
+
+  /**
+   * Verifies a Google ID token (404 when Google is off, 401 when the token does not pass) and
+   * returns its claims. Also used to confirm account deletion (decision 243).
+   */
+  async verifyGoogleToken(idToken: string): Promise<GoogleClaims> {
+    if (!this.google) throw googleSignInDisabled();
+    return this.google.verify(idToken);
+  }
+
+  /**
+   * `POST /auth/google` (decisions 233–254, order of decision 240): verify the token, then sign
+   * in the identity's user, link the account with the same email, or create one. Two taps or
+   * a concurrent registration of the email hit a unique index (P2002): resolved once more, the
+   * second request ends up signing in or linking.
+   */
+  async signInWithGoogle(dto: GoogleSignInDto): Promise<AuthResponseDto> {
+    const claims = await this.verifyGoogleToken(dto.idToken);
+    let user: PrivateUserRow;
+    try {
+      user = await this.resolveGoogleUser(claims, dto);
+    } catch (err) {
+      if (uniqueViolation(err) === null) throw err;
+      user = await this.resolveGoogleUser(claims, dto);
     }
     return {
       user: this.users.toPrivateDto(user),
       tokens: await this.tokens.issue(user),
     };
+  }
+
+  private async resolveGoogleUser(
+    claims: GoogleClaims,
+    dto: GoogleSignInDto,
+  ): Promise<PrivateUserRow> {
+    const identity = await this.prisma.authIdentity.findUnique({
+      where: { provider_subject: { provider: 'GOOGLE', subject: claims.sub } },
+      select: {
+        userId: true,
+        user: { include: this.users.privateInclude },
+      },
+    });
+    const byEmail = identity
+      ? null
+      : await this.prisma.user.findUnique({
+          where: { email: claims.email },
+          select: {
+            id: true,
+            status: true,
+            identities: {
+              where: { provider: 'GOOGLE' },
+              select: { subject: true },
+            },
+          },
+        });
+    const decision = decideGoogleSignIn({
+      claims,
+      byIdentity: identity,
+      byEmail: byEmail && {
+        userId: byEmail.id,
+        googleSubject: byEmail.identities[0]?.subject ?? null,
+      },
+      termsVersion: dto.termsVersion,
+    });
+
+    switch (decision.kind) {
+      case 'error':
+        throw googleSignInError(decision.code);
+      case 'login':
+        assertNotSuspended(identity!.user);
+        return identity!.user;
+      case 'link':
+        // A suspended account never gains an identity (decision 240).
+        assertNotSuspended(byEmail!);
+        return this.prisma.user.update({
+          where: { id: decision.userId },
+          data: {
+            identities: { create: { provider: 'GOOGLE', subject: claims.sub } },
+          },
+          include: this.users.privateInclude,
+        });
+      case 'create':
+        return this.prisma.user.create({
+          data: {
+            email: claims.email,
+            passwordHash: null,
+            displayName: displayNameFromGoogle(claims.name, claims.email),
+            locale: dto.locale ?? 'pt-PT',
+            termsAcceptedAt: new Date(),
+            termsVersion: decision.termsVersion,
+            identities: { create: { provider: 'GOOGLE', subject: claims.sub } },
+          },
+          include: this.users.privateInclude,
+        });
+    }
   }
 
   async refresh(refreshToken: string): Promise<AuthResponseDto> {
@@ -195,6 +300,51 @@ export class AuthService {
     if (!applied) throw invalidResetCode();
     await this.tokens.revokeAllForUser(user.id);
   }
+}
+
+type PrivateUserRow = Parameters<UsersService['toPrivateDto']>[0];
+
+function assertNotSuspended(user: { status: string }): void {
+  if (user.status === 'SUSPENDED') {
+    throw new AppError(
+      AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
+      HttpStatus.FORBIDDEN,
+      'Account suspended',
+    );
+  }
+}
+
+export function googleSignInDisabled(): AppError {
+  // 404, not 503: this server's configuration, not a transient failure (decision 234).
+  return new AppError(
+    AUTH_ERROR_CODES.GOOGLE_SIGN_IN_DISABLED,
+    HttpStatus.NOT_FOUND,
+    'Google sign-in is not enabled on this server',
+  );
+}
+
+const GOOGLE_SIGN_IN_ERRORS = {
+  GOOGLE_ACCOUNT_CONFLICT: [
+    HttpStatus.CONFLICT,
+    'This account is already linked to another Google account',
+  ],
+  GOOGLE_LINK_REQUIRES_PASSWORD: [
+    HttpStatus.CONFLICT,
+    'An account with this email exists; sign in with its password',
+  ],
+  GOOGLE_EMAIL_UNVERIFIED: [
+    HttpStatus.FORBIDDEN,
+    'The Google account email is not verified',
+  ],
+  TERMS_REQUIRED: [
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'A new account needs termsVersion',
+  ],
+} as const;
+
+function googleSignInError(code: keyof typeof GOOGLE_SIGN_IN_ERRORS): AppError {
+  const [status, message] = GOOGLE_SIGN_IN_ERRORS[code];
+  return new AppError(code, status, message);
 }
 
 function invalidResetCode() {

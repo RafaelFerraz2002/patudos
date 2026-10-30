@@ -77,6 +77,8 @@ services:
       GEO_FUZZ_SECRET: ${GEO_FUZZ_SECRET:-dev-only-geo-fuzz-secret-change-me}
       IP_HASH_SECRET: ${IP_HASH_SECRET:-dev-only-ip-hash-secret-change-me}
       PUSH_ENABLED: ${PUSH_ENABLED:-true}
+      # Google sign-in: the WEB OAuth client ID(s), comma-separated; empty = off (apps/api/.env.example)
+      GOOGLE_OAUTH_CLIENT_IDS: ${GOOGLE_OAUTH_CLIENT_IDS:-}
     ports:
       - '3000:3000'
     depends_on:

@@ -160,6 +160,17 @@ describe('auth (e2e)', () => {
     expect(noHash.body.code).toBe('INVALID_CREDENTIALS');
   });
 
+  it('without GOOGLE_OAUTH_CLIENT_IDS Google sign-in is off: 404 and providers google:false', async () => {
+    const res = await http()
+      .post('/v1/auth/google')
+      .send({ idToken: 'x'.repeat(40), termsVersion: LEGAL_VERSION })
+      .expect(404);
+    expect(apiErrorSchema.parse(res.body).code).toBe('GOOGLE_SIGN_IN_DISABLED');
+    const providers = await http().get('/v1/auth/providers').expect(200);
+    expect(providers.body).toEqual({ google: false });
+    expect(providers.headers['cache-control']).toBe('public, max-age=300');
+  });
+
   it('protects routes: no token → 401, bad token → 401, good token → 200', async () => {
     await http().get('/v1/me').expect(401);
     const bad = await http()
