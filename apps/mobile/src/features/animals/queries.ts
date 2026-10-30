@@ -2,6 +2,7 @@ import { type CreateAnimalBody, type Species, type UpdateAnimalBody } from '@pat
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Animal, animalsApi } from '@/api/animals';
 import { useSession } from '@/auth/session-store';
+import { healthKeys } from '@/features/health/keys';
 
 export const animalKeys = {
   all: ['animals'] as const,
@@ -77,6 +78,8 @@ export function useDeleteAnimal() {
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: animalKeys.detail(id) });
       void queryClient.invalidateQueries({ queryKey: animalKeys.mine() });
+      // Its booklet went with it ("Próximos cuidados" of every animal included).
+      void queryClient.invalidateQueries({ queryKey: healthKeys.all });
     },
   });
 }

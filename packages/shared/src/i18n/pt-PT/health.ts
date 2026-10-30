@@ -135,6 +135,9 @@ export const health = {
       notFuture: 'A data não pode ser no futuro.',
       tooFar: 'No máximo 10 anos depois da data do registo.',
       maxLength: 'Texto demasiado longo.',
+      weightFormat: 'Escreve o peso em kg, por exemplo 12,4.',
+      weightRange: 'O peso tem de estar entre 0,05 e 150 kg.',
+      dateRange: 'A data tem de ser de 2000 em diante.',
     },
   },
   upcoming: {

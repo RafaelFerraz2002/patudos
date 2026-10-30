@@ -135,6 +135,9 @@ export const health: DeepStringify<typeof ptHealth> = {
       notFuture: 'The date cannot be in the future.',
       tooFar: "At most 10 years after the entry's date.",
       maxLength: 'Text too long.',
+      weightFormat: 'Write the weight in kg, for example 12.4.',
+      weightRange: 'The weight must be between 0.05 and 150 kg.',
+      dateRange: 'The date must be in 2000 or later.',
     },
   },
   upcoming: {
