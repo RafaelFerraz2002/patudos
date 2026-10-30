@@ -46,6 +46,15 @@ describe('me (e2e)', () => {
       .set(auth)
       .send({ healthReminders: 'sim' })
       .expect(422);
+    // null is not "absent": a 422, never a 500 from the non-nullable column (same for locale).
+    for (const body of [{ healthReminders: null }, { locale: null }]) {
+      await http()
+        .patch('/v1/me')
+        .set(auth)
+        .send(body)
+        .expect(422)
+        .expect((r) => expect(r.body.code).toBe('VALIDATION_ERROR'));
+    }
     await http()
       .patch('/v1/me')
       .set(auth)

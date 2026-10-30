@@ -97,7 +97,8 @@ export class UpdateMeDto {
   phone?: string | null;
 
   @ApiPropertyOptional({ enum: LOCALES })
-  @IsOptional()
+  // Absent = unchanged; null is rejected (422), never handed to the non-nullable column (500).
+  @ValidateIf((_, v) => v !== undefined)
   @IsIn(LOCALES)
   locale?: Locale;
 
@@ -108,9 +109,10 @@ export class UpdateMeDto {
 
   @ApiPropertyOptional({
     description:
-      'Health booklet reminders. Off = no inbox row and no push (nothing is sent later for the days it was off)',
+      "Health booklet reminders. Off = no inbox row and no push; turned back on, only today's and yesterday's milestones are still sent",
   })
-  @IsOptional()
+  // Absent = unchanged; null is rejected like any non-boolean (422, not a 500 from Prisma).
+  @ValidateIf((_, v) => v !== undefined)
   // The raw JSON value: implicit conversion would turn any string (even 'false') into true.
   @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key])
   @IsBoolean()
