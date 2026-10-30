@@ -285,7 +285,7 @@ Com `EXPO_PUBLIC_WEB_URL` definido (§2) e o Metro reiniciado:
       ícone de abrir fora; com o TalkBack, "Abre no navegador".
 - [ ] **Sem `EXPO_PUBLIC_WEB_URL`**: a frase do registo fica, as ligações desaparecem (registo e Perfil).
 - [ ] **Estatísticas** (Ana, ADMIN): Perfil → **Estatísticas** (antes de **Moderação**) → 30 dias por omissão;
-      **7 dias** e **90 dias** mudam a linha "Dias de Lisboa, … a …" e os números; "—" onde não há dados; puxar para
+      **7 dias** e **90 dias** mudam a linha "De … a … (dias de Lisboa)" e os números; "—" onde não há dados; puxar para
       atualizar. Com o Rui (USER) a entrada não aparece.
 
 `apps/mobile/.maestro/admin-stats.yaml` cobre as estatísticas.

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/ui/Screen';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Notice } from '@/components/ui/Notice';
 import { StateView } from '@/components/ui/StateView';
 import { AdminGate } from '@/features/admin/AdminGate';
 import {
@@ -65,8 +66,16 @@ function StatsBody() {
         onChange={(key) => setDays(Number(key) as StatsPreset)}
         accessibilityLabel={t('moderation.stats.rangeLabel')}
       />
+      {stats.data && stats.isError ? (
+        <Notice kind="error" text={t('moderation.stats.staleError')} />
+      ) : null}
       {stats.data ? (
-        <StatsCards stats={stats.data} />
+        <View
+          style={stats.isPlaceholderData ? styles.stale : undefined}
+          accessibilityState={{ busy: stats.isPlaceholderData }}
+        >
+          <StatsCards stats={stats.data} />
+        </View>
       ) : stats.isError ? (
         <StateView
           kind="error"
@@ -87,6 +96,7 @@ function StatsCards({ stats }: { stats: AdminStats }) {
   const locale = i18n.language;
   const count = (n: number) => formatCount(n, locale);
   const duration = formatDuration(stats.alerts.medianHoursToFound, locale);
+  const rate = formatRate(stats.alerts.foundRate, locale);
   const k = 'moderation.stats';
 
   return (
@@ -101,20 +111,32 @@ function StatsCards({ stats }: { stats: AdminStats }) {
         <Text style={[styles.note, { color: colors.muted }]}>{t(`${k}.caption`)}</Text>
       </View>
 
-      <StatsCard title={t(`${k}.sections.alerts`)}>
+      <StatsCard title={t(`${k}.sections.alerts`)} hint={t(`${k}.hints.alerts`)}>
         <StatRow
           testID="stats-alerts-created"
           label={t(`${k}.alerts.created`)}
           value={count(stats.alerts.created)}
           strong
         />
-        <StatRow label={t(`${k}.alerts.found`)} value={count(stats.alerts.found)} />
-        <StatRow label={t(`${k}.alerts.cancelled`)} value={count(stats.alerts.cancelled)} />
-        <StatRow label={t(`${k}.alerts.stillActive`)} value={count(stats.alerts.stillActive)} />
+        <StatRow label={t(`${k}.alerts.found`)} value={count(stats.alerts.found)} nested />
+        <StatRow label={t(`${k}.alerts.cancelled`)} value={count(stats.alerts.cancelled)} nested />
+        <StatRow
+          label={t(`${k}.alerts.stillActive`)}
+          value={count(stats.alerts.stillActive)}
+          nested
+        />
         <StatRow
           testID="stats-found-rate"
           label={t(`${k}.alerts.foundRate`)}
-          value={formatRate(stats.alerts.foundRate, locale)}
+          value={
+            rate === null
+              ? null
+              : t(`${k}.alerts.foundRateValue`, {
+                  rate,
+                  found: count(stats.alerts.found),
+                  created: count(stats.alerts.created),
+                })
+          }
           strong
         />
         <StatRow
@@ -122,19 +144,9 @@ function StatsCards({ stats }: { stats: AdminStats }) {
           label={t(`${k}.alerts.medianToFound`)}
           value={duration ? t(`${k}.units.${duration.unit}`, { value: duration.value }) : null}
         />
-        <StatRow label={t(`${k}.alerts.foundInRange`)} value={count(stats.alerts.foundInRange)} />
         <StatRow
           label={t(`${k}.alerts.notifiedMedian`)}
           value={formatDecimal(stats.alerts.notifiedMedian, locale)}
-        />
-      </StatsCard>
-
-      <StatsCard title={t(`${k}.sections.sightings`)}>
-        <StatRow
-          testID="stats-sightings-created"
-          label={t(`${k}.sightings.created`)}
-          value={count(stats.sightings.created)}
-          strong
         />
         <StatRow
           testID="stats-sightings-mean"
@@ -144,6 +156,20 @@ function StatsCards({ stats }: { stats: AdminStats }) {
         <StatRow
           label={t(`${k}.sightings.perAlertMedian`)}
           value={formatDecimal(stats.sightings.perAlertMedian, locale)}
+        />
+      </StatsCard>
+
+      <StatsCard title={t(`${k}.sections.activity`)} hint={t(`${k}.hints.activity`)}>
+        <StatRow
+          testID="stats-sightings-created"
+          label={t(`${k}.sightings.created`)}
+          value={count(stats.sightings.created)}
+          strong
+        />
+        <StatRow
+          testID="stats-found-in-range"
+          label={t(`${k}.alerts.foundInRange`)}
+          value={count(stats.alerts.foundInRange)}
         />
       </StatsCard>
 
@@ -171,28 +197,42 @@ function StatsCards({ stats }: { stats: AdminStats }) {
   );
 }
 
-function StatsCard({ title, children }: { title: string; children: React.ReactNode }) {
+function StatsCard({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   const { colors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">
         {title}
       </Text>
+      {hint ? <Text style={[styles.hint, { color: colors.muted }]}>{hint}</Text> : null}
       {children}
     </View>
   );
 }
 
-/** One number; read as a single "label: value" element. `null` → "—" read as "sem dados". */
+/**
+ * One number; read as a single "label: value" element. `null` → "—" read as "sem dados".
+ * `nested`: a part of the row above (the states of the alerts created), indented.
+ */
 function StatRow({
   label,
   value,
   strong,
+  nested,
   testID,
 }: {
   label: string;
   value: string | null;
   strong?: boolean;
+  nested?: boolean;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -203,7 +243,7 @@ function StatRow({
       testID={testID}
       accessible
       accessibilityLabel={`${label}: ${value ?? noData}`}
-      style={[styles.row, { borderTopColor: colors.border }]}
+      style={[styles.row, nested && styles.nested, { borderTopColor: colors.border }]}
     >
       <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
       <Text
@@ -230,6 +270,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   cardTitle: { fontSize: 17, fontWeight: '700', marginBottom: spacing.xs },
+  hint: { fontSize: 13, lineHeight: 18, marginBottom: spacing.sm },
+  nested: { paddingLeft: spacing.lg },
+  stale: { opacity: 0.7 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

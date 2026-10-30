@@ -28,7 +28,7 @@ env:
     visible:
       id: stats-alerts-created
     timeout: 15000
-- assertVisible: 'Dias de Lisboa, .*'
+- assertVisible: 'De .* \(dias de Lisboa\)'
 - tapOn:
     id: stats-range-7
 - extendedWaitUntil:

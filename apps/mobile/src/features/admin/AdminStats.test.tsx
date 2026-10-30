@@ -1,10 +1,11 @@
-import { addDaysIso, type AdminStats, localTodayIso, type PrivateUser } from '@patudos/shared';
+import { addDaysIso, type AdminStats, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { adminApi } from '@/api/admin';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
 import AdminStatsScreen from '../../../app/admin/stats';
+import { statsRange } from './stats-queries';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -77,6 +78,7 @@ async function renderScreen() {
       <AdminStatsScreen />
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 describe('admin statistics screen', () => {
@@ -91,26 +93,37 @@ describe('admin statistics screen', () => {
     await renderScreen();
     expect(await screen.findByTestId('stats-alerts-created')).toBeTruthy();
     expect(label('stats-alerts-created')).toBe('Alertas criados: 12');
-    expect(label('stats-found-rate')).toBe('% encontrados: 8%');
-    expect(label('stats-median-hours')).toBe('Tempo mediano até encontrado: 18,5 h');
-    expect(label('stats-sightings-mean')).toBe('Por alerta (média): 3,7');
+    // The rate shows its base, so "8%" never reads as "the app reunites 8%" (DES-1).
+    expect(label('stats-found-rate')).toBe('Encontrados (% dos criados): 8% (1 de 12)');
+    expect(label('stats-median-hours')).toBe('Tempo mediano até ser encontrado: 18,5 h');
+    expect(label('stats-sightings-mean')).toBe('Avistamentos por alerta, até hoje (média): 3,7');
     expect(label('stats-active-alerts')).toBe('Alertas ativos: 2');
     expect(label('stats-active-zones')).toBe('Zonas de alerta ativas: 6');
-    expect(plain(label('stats-sightings-created'))).toBe('Avistamentos no período: 12 345');
-    expect(screen.getByText('Dias de Lisboa, 01/10/2026 a 30/10/2026')).toBeTruthy();
+    expect(plain(label('stats-sightings-created'))).toBe('Avistamentos: 12 345');
+    expect(label('stats-found-in-range')).toBe('Alertas fechados como encontrados: 1');
+    expect(screen.getByText('De 01/10/2026 a 30/10/2026 (dias de Lisboa)')).toBeTruthy();
     expect(
-      screen.getByText('Contagens dos dados atuais: contas apagadas não contam.'),
+      screen.getByText(
+        'Contagens dos dados atuais: o que foi apagado (contas, animais) deixa de contar.',
+      ),
     ).toBeTruthy();
-    for (const section of ['Alertas', 'Avistamentos', 'Agora', 'Outros']) {
+    for (const section of [
+      'Alertas criados no período',
+      'Atividade no período',
+      'Agora',
+      'Outros',
+    ]) {
       expect(screen.getByRole('header', { name: section })).toBeTruthy();
     }
+    expect(screen.getByText(/Os ainda ativos contam como não encontrados/)).toBeTruthy();
+    expect(screen.getByText(/em alertas criados em qualquer data/)).toBeTruthy();
   });
 
   it('long durations read in days', async () => {
     api.stats.mockResolvedValue(stats({ medianHoursToFound: 50 }));
     await renderScreen();
     await screen.findByTestId('stats-median-hours');
-    expect(label('stats-median-hours')).toBe('Tempo mediano até encontrado: 2,1 dias');
+    expect(label('stats-median-hours')).toBe('Tempo mediano até ser encontrado: 2,1 dias');
   });
 
   it('no data: "—" read as "sem dados", never 0', async () => {
@@ -119,8 +132,8 @@ describe('admin statistics screen', () => {
     );
     await renderScreen();
     await screen.findByTestId('stats-found-rate');
-    expect(label('stats-found-rate')).toBe('% encontrados: sem dados');
-    expect(label('stats-median-hours')).toBe('Tempo mediano até encontrado: sem dados');
+    expect(label('stats-found-rate')).toBe('Encontrados (% dos criados): sem dados');
+    expect(label('stats-median-hours')).toBe('Tempo mediano até ser encontrado: sem dados');
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByLabelText('sem dados').length).toBeGreaterThanOrEqual(2);
   });
@@ -134,11 +147,25 @@ describe('admin statistics screen', () => {
     expect(api.stats).toHaveBeenCalledTimes(2);
   });
 
+  it('a failed refresh keeps the numbers and says they may be stale', async () => {
+    api.stats.mockResolvedValueOnce(stats()).mockRejectedValue(new Error('boom'));
+    const client = await renderScreen();
+    await screen.findByTestId('stats-alerts-created');
+    // Same as a pull-to-refresh: refetch the query on screen.
+    void client.refetchQueries();
+    expect(
+      await screen.findByText(
+        'Não foi possível atualizar: estes números podem estar desatualizados.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('stats-alerts-created')).toBeTruthy();
+  });
+
   it('defaults to 30 days and switching to 7 days changes from/to', async () => {
     api.stats.mockResolvedValue(stats());
     await renderScreen();
     await screen.findByTestId('stats-alerts-created');
-    const today = localTodayIso(new Date());
+    const today = statsRange(30).to;
     expect(api.stats).toHaveBeenLastCalledWith({ from: addDaysIso(today, -29), to: today });
     expect(screen.getByTestId('stats-range-30').props.accessibilityState).toMatchObject({
       selected: true,

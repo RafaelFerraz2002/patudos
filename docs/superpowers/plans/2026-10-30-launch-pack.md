@@ -146,7 +146,7 @@ constraint }[]`:
   - `alerts.created` (coorte), `alerts.found` / `alerts.cancelled` / `alerts.stillActive` (estado atual da coorte);
   - `alerts.foundRate` = `found / created` (0–1, 3 casas; `null` com `created = 0`). O denominador são **todos** os
     alertas da coorte — também os cancelados e os ainda ativos: é a pergunta "de cada 100 alertas, quantos acabam
-    em reencontro marcado na app". A app mostra os três estados ao lado para se ler bem;
+    em reencontro marcado na app". A app mostra os três estados indentados por baixo de "Alertas criados", a taxa como "8% (1 de 13)" e diz que os ainda ativos contam como não encontrados (decisão 228);
   - `alerts.medianHoursToFound` = mediana de `resolvedAt − createdAt` em horas (1 casa) sobre os `FOUND` da coorte;
     `null` sem nenhum;
   - `alerts.foundInRange` (extra) = alertas `FOUND` com `resolvedAt` no intervalo, criados quando quer que seja — os
@@ -169,7 +169,7 @@ constraint }[]`:
   lento, primeiro um índice em `LostAlert("createdAt")`, nunca uma tabela de agregados.
 - **R15 Estatísticas = o que existe agora na BD** (196) — apagar uma conta apaga os seus alertas (cascata) e eles
   saem das estatísticas passadas. É o comportamento certo para o RGPD (nada fica guardado "para estatística" depois
-  do apagamento) e fica escrito na legenda do ecrã ("Contagens dos dados atuais: contas apagadas não contam").
+  do apagamento) e fica escrito na legenda do ecrã ("Contagens dos dados atuais: o que foi apagado (contas, animais) deixa de contar" — decisão 228).
 - **R16 Sem limite próprio, sem dados pessoais na resposta** (197) — `@Roles('ADMIN')` → 403 `FORBIDDEN` (o
   `RolesGuard` de sempre), anónimo → 401; o limite global por utilizador chega. O DTO tem só números, datas do
   intervalo e `generatedAt`; o e2e verifica o conjunto exato de chaves e que nenhum UUID aparece no corpo.
@@ -181,9 +181,12 @@ constraint }[]`:
   diferença (ler, criar N, ler: `+N`).
 - **R18 Ecrã `app/admin/stats.tsx`** (199) — entrada "Estatísticas" (`stats-chart-outline`) no bloco de admin do
   Perfil, antes de "Denúncias". `AdminGate` como as outras filas. `SegmentedControl` 7 / 30 / 90 dias (por omissão
-  30); `from = localTodayIso − (n − 1)`, `to = localTodayIso` (a data local do telemóvel, decisão 152; a tolerância
-  de +1 dia de R12 absorve a diferença). Chave `['admin', 'stats', days]`; puxar para atualizar. Cartões de números
-  (sem gráficos): "Alertas", "Avistamentos", "Agora", "Outros". Formatação em `features/admin/stats-format.ts`:
+  30); `to` = o mais tarde entre `localTodayIso` (decisão 152) e `lisbonTodayIso` (quando o motor o souber; decisão
+  228 — um telemóvel atrás de Lisboa não perde as primeiras horas do dia), `from = to − (n − 1)`; a tolerância de
+  +1 dia de R12 absorve um telemóvel adiantado). Chave `['admin', 'stats', days]`; puxar para atualizar. Cartões de números
+  (sem gráficos): "Alertas criados no período" (coorte, com uma dica), "Atividade no período" (avistamentos e
+  alertas fechados como encontrados, de qualquer data), "Agora", "Outros" (decisão 228). Mudar de chip mantém os
+  cartões esbatidos (`keepPreviousData`); uma atualização falhada mantém-nos com um aviso. Formatação em `features/admin/stats-format.ts`:
   inteiros com `Intl.NumberFormat(locale)`, percentagem com `style: 'percent'` sem casas, horas com 1 casa até
   48 h e depois dias ("18,5 h", "3,2 dias"), `null` → "—" com `accessibilityLabel` "sem dados".
 - **R19 Sentry da app: migalhas sem query strings nem texto do ecrã** (200) — o inventário encontrou uma fuga:
@@ -559,7 +562,7 @@ veterinário; lembretes por melhor esforço) · `moderacao` (denúncias, oculta�
 - `app/admin/stats.tsx` + `features/admin/stats-queries.ts` (`useAdminStats(days)`), `features/admin/stats-format.ts`,
   `api/admin.ts` += `stats({ from, to })` com `adminStatsSchema`. Estados: a carregar (`StateView loading`), erro
   com "Tentar outra vez", sem permissão (`AdminGate`); "vazio" não existe (zeros são dados) — com `alerts.created
-= 0` os campos derivados mostram "—". Legenda R15 e "Dias de Lisboa, {{from}} a {{to}}". `testID`s:
+= 0` os campos derivados mostram "—". Legenda R15 e "De {{from}} a {{to}} (dias de Lisboa)". `testID`s:
   `stats-range`, `stats-alerts-created`, `stats-found-rate`, `stats-median-hours`, `stats-sightings-mean`,
   `stats-active-alerts`, `stats-active-zones`.
 - `app/_layout.tsx`: `Sentry.init({ …, beforeBreadcrumb: scrubBreadcrumb })` (R19).
