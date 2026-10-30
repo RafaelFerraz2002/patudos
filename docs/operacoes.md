@@ -178,7 +178,10 @@ Testa a página pública `/a/[slug]` contra uma web e uma API a correr com o see
 Bolinhas lido pela API da dona (login `ana.silva@patudos.dev`): nome, dono/a, faixa do alerta ativo, formulário
 sem mapa até “Escolher no mapa”, “Encontrei este animal” (201 + leitura nova na caixa da dona), honeypot (204, sem
 leitura), link “Vi este animal” para o formulário do alerta, 404 para um token desconhecido e para o token antigo
-depois de a dona regenerar o código (o último teste regenera o código do Bolinhas na BD usada).
+depois de a dona regenerar o código (o último teste regenera o código do Bolinhas na BD usada). `org-page.spec.ts` testa `/o/associacao-patas-de-exemplo` (nome, selo, `tel:`, site com
+`rel="noopener noreferrer nofollow"`, "Como chegar", horário, mapa com um marcador, animais recolhidos, imagem OG,
+sem `noindex`) e confirma, com o NIF e o email lidos pela API de admin (`ana.silva@`), que nenhum aparece na página;
+`/o/canil-municipal-de-exemplo` (em análise) e um slug desconhecido dão 404.
 
 ```sh
 pnpm --filter web exec playwright install chromium   # uma vez

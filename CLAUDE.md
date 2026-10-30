@@ -8,7 +8,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 - Monorepo pnpm 10 workspaces (`node-linker=hoisted`, por causa do Metro) + Turborepo
 - `apps/api` NestJS 12 (ESM) + Prisma 7 (`@prisma/adapter-pg`) + PostgreSQL 16 (PostGIS + pgvector), class-validator, Swagger em `/docs`
 - `apps/mobile` Expo SDK 57 (dev build com FCM, não Expo Go) + Expo Router, TanStack Query, Zustand, react-native-maps
-- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]` e `/q/[token]` (`/p/[slug]`, perfil público: planeado, não implementado)
+- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]`, `/q/[token]` e `/o/[slug]` (organização verificada; `/p/[slug]`, perfil público: planeado, não implementado)
 - `packages/shared` schemas zod, enums, i18n (pt-PT/en), lógica pura de correspondência — compilado para `dist/` (turbo trata da ordem)
 - `packages/config` eslint flat config (ESLint 9), tsconfig base
 - TypeScript 6.0 em todo o repositório
@@ -90,7 +90,7 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
   - `focusManager` do TanStack Query ligado ao `AppState` (`src/api/focus-manager.ts`): os `refetchInterval` (chat 4 s/8 s, inbox 60 s) param em segundo plano.
   - Coleira QR (Fase 4): `app/animals/[id]/qr.tsx` (dono: PNG, partilhar/imprimir o PDF, regenerar com confirmação, inbox de leituras) e `app/q/[token].tsx` (o deep link `patudos://q/<token>` — App Link Android opcional para `https://<WEB_HOST>/q/*` com `WEB_HOST` em `app.config.ts`); autenticado mostra "Contactar dono" (usa o id da própria leitura, não o do animal — ver CLAUDE.md API), anónimo só o formulário "Encontrei este animal".
 - **Web**
-  - O browser nunca fala com a API: server components + route handlers com `API_URL`. Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`, `/api/qr/[token]/found`) validam com zod e reencaminham para `/v1/public/*`. Todas as chamadas à API (página, metadados, imagem OG, cartaz, formulários) levam o IP do visitante em `X-Forwarded-For` + `X-Patudos-Proxy-Secret` (`apiGet`/`apiPost`/`proxyHeaders` em `src/lib/api.ts`), com `PROXY_SHARED_SECRET` igual ao da API; `IP_FORWARD_ENABLED=false` deixa de ler o IP dos cabeçalhos de entrada quando não há proxy à frente da web.
+  - O browser nunca fala com a API: server components + route handlers com `API_URL`. A página de organização `/o/[slug]` (`src/lib/organizations.ts`: `getPublicOrganization`, `safeWebsite`) só existe para organizações públicas (404 caso contrário). Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`, `/api/qr/[token]/found`) validam com zod e reencaminham para `/v1/public/*`. Todas as chamadas à API (página, metadados, imagem OG, cartaz, formulários) levam o IP do visitante em `X-Forwarded-For` + `X-Patudos-Proxy-Secret` (`apiGet`/`apiPost`/`proxyHeaders` em `src/lib/api.ts`), com `PROXY_SHARED_SECRET` igual ao da API; `IP_FORWARD_ENABLED=false` deixa de ler o IP dos cabeçalhos de entrada quando não há proxy à frente da web.
   - Textos só da web em `src/lib/copy.ts` (pt-PT); o resto vem do i18n partilhado (`t('errors.X')`, não `common.errors.X` — o dicionário espalha `common`).
   - `agentRules: false` no `next.config.ts` impede o `next dev` de escrever `AGENTS.md`/`CLAUDE.md` em `apps/web`.
 - **Imagens**: nunca servir originais. Upload para bucket privado `incoming` → sharp remove EXIF/GPS e gera variantes WebP no bucket `public` → original apagado.

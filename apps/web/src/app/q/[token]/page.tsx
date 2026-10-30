@@ -3,6 +3,7 @@ import { PhotoStrip } from '@/components/PhotoStrip';
 import { QrFoundForm } from '@/components/QrFoundForm';
 import { ShareButtons } from '@/components/ShareButtons';
 import { StatusBadge } from '@/components/StatusBadge';
+import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { animalAttributes } from '@/lib/alerts';
 import { copy } from '@/lib/copy';
 import { interpolate, sexContext, t } from '@/lib/i18n';
@@ -63,7 +64,18 @@ export default async function QrPage({ params }: Props) {
 
       <h1>{animal.name}</h1>
       <p className="attributes">{animalAttributes(animal)}</p>
-      <p className="qr-owner">{interpolate(copy.qr.owner, { name: animal.owner.displayName })}</p>
+      {animal.owner.org ? (
+        // A verified organization owns the animal (a shelter's resident, say): link to its page.
+        <p className="qr-owner">
+          {copy.qr.ownerLabel}{' '}
+          <a href={`/o/${encodeURIComponent(animal.owner.org.publicSlug)}`}>
+            {animal.owner.org.name}
+          </a>{' '}
+          <VerifiedBadge />
+        </p>
+      ) : (
+        <p className="qr-owner">{interpolate(copy.qr.owner, { name: animal.owner.displayName })}</p>
+      )}
 
       <PhotoStrip photos={animal.photos} name={animal.name} />
 

@@ -164,7 +164,7 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Organizações** _(Fase 5)_: `GET|POST|PATCH|DELETE /me/organization` · `GET /organizations/nearby?lat&lng&radiusKm&kind` (por distância) · `GET /organizations/:slug` · `GET /organizations/:slug/found-reports` · `GET /public/organizations/:slug` (web) · `GET /admin/organizations?status=` · `GET|PATCH /admin/organizations/:id` (APPROVE | REJECT com motivo, também revoga) · `GET /map` aceita `types=ORG`
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
-Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
+Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque), _(Fase 5)_ `/o/[slug]` (organização verificada: contactos, horário, mapa com o ponto exato, “Animais recolhidos”, “Abrir na app”). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
 PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless.
 
 ## 7. Fases (fatias verticais: API + mobile + web + testes)
@@ -222,7 +222,7 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 ### Fase 5 — Contas de organização (especificação: `docs/superpowers/plans/2026-10-30-organizations.md`)
 
 - [x] Fatia A — API: modelo + migração, pedido/edição/retirar, fila admin (aprovar, rejeitar, revogar), perfil público, `nearby`, endpoint da web, selo em todos os `PublicUser`, "Está em" (`heldAt`), camada `ORG` do mapa, limite de encontrados para verificadas, export/apagar/suspensão/bloqueios, seed; e2e (`organizations*.e2e-spec.ts`, privacidade, contrato) e unitários (30-10-2026)
-- [ ] Fatia B — Web `/o/[slug]`
+- [x] Fatia B — Web `/o/[slug]`: página pública (logótipo ou iniciais, selo, tipo, contactos, horário, mapa Leaflet, "Como chegar" OSM, animais recolhidos, "Abrir na app"), metadados indexáveis e imagem OG; dono/a verificado/a ligado a `/o` na página da coleira; Vitest (`lib/organizations.test.ts`) e Playwright (`e2e/org-page.spec.ts`) (30-10-2026)
 - [ ] Fatia C — Mobile (selo, pedido e estado, perfil, mapa, fila admin)
 
 ### Fora do MVP (espaço reservado)
@@ -330,6 +330,9 @@ WebSockets para chat, cache/CDN de imagens.
 82. **Qualquer `PATCH` numa `REJECTED` reenvia, mesmo vazio** (fatia A) — "reenviar = editar" (decisão 68) sem exigir uma alteração: o admin pode ter rejeitado por engano e quem pediu só quer voltar à fila.
 83. **Slug = nome + sufixo aleatório** (fatia A) — `makePublicSlug(name)` dos animais (nome normalizado até 30 caracteres + 6 caracteres base36), por isso dois abrigos com o mesmo nome não colidem; o seed grava os slugs fixos da especificação sem sufixo. O seed volta a pôr o estado de revisão do ficheiro de dados (`VERIFIED`/`PENDING`) a cada execução.
 84. **"Animais recolhidos" só `OPEN`, também para a própria organização** (fatia A) — `GET /organizations/:slug/found-reports` é a lista pública do perfil; os encontrados fechados da organização continuam em `GET /me/found-reports`.
+85. **`/o/[slug]` sempre fresca e indexável** (fatia B, 30-10-2026) — a página e a imagem OG são `force-dynamic` (como `/q`, decisão 39): uma organização suspensa ou revogada tem de desaparecer logo, também da pré-visualização. Ao contrário de `/q`, não leva `noindex` (é a página pública de um serviço). O telefone e o email aparecem também como texto (no computador não há "Ligar"); "Como chegar" e "Site" abrem numa janela nova, e o site só é ligado se for `http(s)` (`safeWebsite`, mesmo depois da validação da API).
+86. **Ligações da web para `/o`** (fatia B) — a web só mostra encontrados na própria página da organização (a `/a` mostra avistamentos, não encontrados), por isso o "Está em <organização>" aparece aí como texto em cada animal recolhido `WITH_ME`. Na página da coleira `/q/[token]`, quando o dono do animal é uma organização verificada (`owner.org`, decisão 69), a linha "Dono/a" liga a `/o/<slug>` com o selo "Verificado".
+87. **Iniciais no lugar do logótipo** (fatia B) — sem logótipo, a página e a imagem OG mostram até duas iniciais das palavras do nome, saltando conectores ("de", "da", "e"…): "Associação Patas de Exemplo" → "AP". Token `--verified` na web com os valores do token `verified` da app (§8 da especificação).
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 

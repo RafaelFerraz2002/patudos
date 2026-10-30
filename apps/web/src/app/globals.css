@@ -9,6 +9,9 @@
   /* Control outlines (secondary buttons): 3:1 or more on --bg and --surface (WCAG 1.4.11),
      the app's borderStrong. --border is only for dividers and card edges. */
   --border-strong: #968476;
+  /* "Verificado" (the app's `verified` token): 4.5:1 or more on --bg and --surface. */
+  --verified: #1d4ed8;
+  --verified-on: #ffffff;
   --radius: 14px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -23,6 +26,8 @@
     --primary-text: #1a1411;
     --border: #3a2f28;
     --border-strong: #8a7769;
+    --verified: #93c5fd;
+    --verified-on: #1a1411;
   }
 }
 
@@ -84,6 +89,7 @@ main {
 }
 
 .button:focus-visible,
+a:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
@@ -285,6 +291,137 @@ fieldset:focus-visible {
 .qr-owner {
   margin: -8px 0 16px;
   font-weight: 600;
+}
+
+/* ---------- organization page ---------- */
+
+.org-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.org-logo {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--border);
+}
+
+.org-logo--initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--verified);
+  color: var(--verified-on);
+  font-size: 2.25rem;
+  font-weight: 800;
+}
+
+.org-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--verified);
+  font-weight: 700;
+}
+
+.org-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.org-hours {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-found__item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 12px 0;
+}
+
+.org-found__photo {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  border-radius: calc(var(--radius) - 4px);
+  object-fit: cover;
+  background: var(--border);
+}
+
+.org-found__photo--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.org-found__body {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .org-found__photo {
+    width: 80px;
+    height: 80px;
+  }
+
+  .org-logo {
+    width: 72px;
+    height: 72px;
+  }
+
+  .org-logo--initials {
+    font-size: 1.75rem;
+  }
+}
+
+.org-found__body p {
+  margin: 0 0 4px;
+}
+
+.org-found__title {
+  font-weight: 700;
+}
+
+.org-found__held {
+  color: var(--verified);
+  font-weight: 600;
+}
+
+.org-found__date {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.org-found__note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- forms ---------- */
