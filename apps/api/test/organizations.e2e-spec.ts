@@ -551,6 +551,34 @@ describe('organizations (e2e)', () => {
     );
   });
 
+  it('"Denunciar" on the profile: a USER report may name the organization id (its user id stays private)', async () => {
+    const a = await registerUser(app, { displayName: 'Conta Pessoal Org' });
+    const org = await createTestOrganization(app, a.auth);
+    const reporter = await registerUser(app);
+    const report = (targetId: string) =>
+      http()
+        .post('/v1/reports')
+        .set(reporter.auth)
+        .send({ targetType: 'USER', targetId, reason: 'SCAM' });
+
+    // Not public yet: there is no profile to report from.
+    await report(org.id).expect(404);
+    await approve(org.id);
+    const created = await report(org.id).expect(201);
+    // Stored against the account, so the queue, "suspend" and the duplicate check just work.
+    const row = await prisma.report.findUniqueOrThrow({
+      where: { id: created.body.id as string },
+    });
+    expect(row.targetId).toBe(a.user.id);
+    await report(a.user.id).expect(409);
+    // The organization itself cannot report its own profile.
+    await http()
+      .post('/v1/reports')
+      .set(a.auth)
+      .send({ targetType: 'USER', targetId: org.id, reason: 'SCAM' })
+      .expect(422);
+  });
+
   it('DELETE /me/organization: the account is PERSONAL again, the row and the logo are gone', async () => {
     const a = await registerUser(app);
     const logo = await createReadyPhotoRow(app, a.user.id);

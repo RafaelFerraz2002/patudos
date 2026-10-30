@@ -33,7 +33,8 @@ export class CreateReportDto implements CreateReportBody {
 
   @ApiProperty({
     format: 'uuid',
-    description: 'Id of the post/comment/user/animal',
+    description:
+      'Id of the post/comment/user/animal/…; USER also takes a public organization id (its profile)',
   })
   @IsUUID()
   targetId!: string;
