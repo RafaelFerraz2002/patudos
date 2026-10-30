@@ -11,6 +11,7 @@ import { clearCacheOnSignOut } from '@/api/session-cache';
 import { useSession } from '@/auth/session-store';
 import { i18n, initI18n } from '@/i18n';
 import { setStoredLocale } from '@/i18n/locale-storage';
+import { useStackScreenOptions } from '@/navigation/stack-options';
 import { PushBootstrap } from '@/notifications/PushBootstrap';
 import { PushPromptHost } from '@/notifications/PushPromptHost';
 import { OutboxBootstrap } from '@/offline/OutboxBootstrap';
@@ -60,6 +61,7 @@ export default function RootLayout() {
   }, [userLocale]);
   const scheme = useColorScheme();
   const { colors } = useTheme();
+  const stackOptions = useStackScreenOptions();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,
@@ -79,7 +81,7 @@ export default function RootLayout() {
       <PushBootstrap />
       <ThemeProvider value={navTheme}>
         <StatusBar style="auto" />
-        <Stack>
+        <Stack screenOptions={stackOptions}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
         <PushPromptHost />
