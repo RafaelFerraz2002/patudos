@@ -263,9 +263,9 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 ### Fase 5 — Pacote de lançamento (especificação: `docs/superpowers/plans/2026-10-30-launch-pack.md`)
 
 - [x] Fatia A — API + shared: `LEGAL_VERSION`/`LEGAL_VERSIONS`/`LEGAL_PATHS`, aceitação dos termos no registo (`User.termsAcceptedAt`/`termsVersion`, migração, `RegisterDto.termsVersion` obrigatório, export), módulo `admin-stats` (`GET /admin/stats`, um `$queryRaw` em `admin-stats.repository.ts`, `resolveStatsRange` partilhado, `adminStatsSchema`), i18n `auth.register.termsNote`, `legal.*`, `moderation.stats.*`; unitários (shared, serviço) e e2e (`admin-stats`, `auth`, `me`, contrato) (30-10-2026)
-- [ ] Fatia B — Web: `/privacidade`, `/termos`, rodapé
+- [ ] Fatia B — Web: `/privacidade`, `/termos`, rodapé (os textos já existem como dados em `apps/web/src/lib/legal/` — `privacy.ts`, `terms.ts`, `placeholders.ts`, `status.ts`, `text.ts`, com teste de conteúdo; falta desenhá-los: `LegalDocument.tsx`, páginas, `SiteFooter`, CSS, Playwright)
 - [ ] Fatia C — Mobile: ligações legais no registo e no Perfil, ecrã de estatísticas, Sentry limpo
-- [ ] Fatia D — `docs/lancamento.md`
+- [x] Fatia D — `docs/lancamento.md` (ficha pt-PT/en com contagens, classificação, público-alvo, Data safety pergunta a pergunta com evidência, capturas, teste fechado com a regra atual citada, TODOs do responsável), ponteiros em `docs/operacoes.md` (topo e §8 Sentry/G11) (30-10-2026)
 
 ### Fora do MVP (espaço reservado)
 
@@ -497,6 +497,12 @@ WebSockets para chat, cache/CDN de imagens.
 205.  **`timeZone` como `z.enum(['Europe/Lisbon'])`** (fatia A) — um `z.literal` não é comparado pelo teste de contrato OpenAPI ↔ zod; o tipo é o mesmo. `notifiedMedian` e `perAlertMedian` arredondam a 1 casa (medianas de inteiros só podem dar ,5).
 206.  **App já envia `termsVersion` antes da fatia C** (fatia A) — o `registerFormSchema` da app acrescenta `LEGAL_VERSION` por omissão e o ecrã de registo passa-o ao `mutate`, para o registo não partir entre fatias; a chave `auth.register.privacyNote` fica até a fatia C trocar o texto do ecrã por `termsNote`.
 207.  **Fixtures do e2e das estatísticas** (fatia A) — o ficheiro apaga no início as linhas datadas de 2024 (só ele escreve nesse ano), para poder correr outra vez com `E2E_KEEP_DB=1`; a leitura da coleira usa um animal sem alerta, porque um "Encontrei" num animal perdido também cria um avistamento `HAVE_IT` no alerta.
+208.  **Texto legal com ligações sem Markdown** (fatia D) — `LegalText` é uma string ou uma lista de pedaços (`string`, `{ href, text }`, `{ strong }`); `lib/legal/text.ts` (`documentTexts`, `documentLinks`, `placeholdersIn`) serve os testes e o componente. O teste `lib/legal/legal.test.ts` verifica secções e ordem, tabelas, ligações internas para âncoras que existem, subcontratantes, CNPD, marcadores = `LEGAL_PLACEHOLDERS` e que a secção `conservacao` só tem os prazos que o código/servidor cumprem (30 dias, 15 minutos, 14 dias).
+209.  **Dois marcadores a mais: `[PRAZO DA CÓPIA EXTERNA]` e `[PRAZO DO SENTRY]`** (fatia D) — a cópia de segurança fora do servidor não expira sozinha (G9) e o prazo do Sentry depende do plano (G11); a política não pode inventar esses prazos.
+210.  **Lacuna G14 — fotografias de conteúdo apagado** (fatia D, encontrada ao conferir o inventário) — apagar uma publicação ou um animal não apaga a linha `Photo` nem os ficheiros (só `DELETE /me` e `DELETE /photos/:id`, que a app não chama); as variantes continuam acessíveis pelo URL. A política di-lo na secção `conservacao` e em `apagar-conta`; a correção fica para o responsável (`docs/lancamento.md` §8).
+211.  **Data safety mais largo do que o inventário** (fatia D) — "IDs de utilizador" (id da conta) e "Interações com a app" (eventos do mapa do SDK do Google Maps) declarados por prudência: declarar a mais é corrigível, declarar a menos é infração.
+212.  **Termos com secção `alteracoes`** (fatia D) — o esboço da especificação só a tinha na política.
+213.  **A política afirma o estado de lançamento, não o de hoje, em três pontos** (fatia D) — Sentry da app sem localização nem nomes (depende da decisão 200, fatia C), Sentry na região UE e logs com no máximo 14 dias (configuração do servidor). Ficam como TODOs bloqueantes em `docs/lancamento.md` §8 (16 e 19), junto com `LEGAL_DRAFT`.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 

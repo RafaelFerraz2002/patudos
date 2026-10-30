@@ -2,6 +2,8 @@
 
 Como o código chega a `main`, o que a CI verifica, como se publica uma versão e como se opera o servidor.
 
+Publicar na Play Store (ficha, Data safety, capturas, teste fechado, TODOs do responsável): [lancamento.md](lancamento.md).
+
 ## 1. Fluxo de trabalho no Git
 
 - `main` está sempre verde e publicável. Todo o trabalho entra por pull request (`feat/…`, `fix/…`, `chore/…`).
@@ -285,6 +287,11 @@ p95 global 135 ms (alerta 89 ms, mapa 27 ms, cartaz 376 ms). O cartaz (pdfkit + 
    builds de release: segredo EAS `SENTRY_AUTH_TOKEN` + `SENTRY_ORG`/`SENTRY_PROJECT` e retirar
    `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`. O bundle JS só sai com os debug IDs que o Sentry precisa se houver um `apps/mobile/metro.config.js` com `getSentryExpoConfig` (de `@sentry/react-native/metro`) — hoje não existe (o Expo usa a configuração por omissão); criá-lo quando se ligar o upload.
 5. Alertas no Sentry: “new issue” e “regression” por email; um alerta de volume (> 20 eventos/h) na API.
+6. RGPD (lacuna G11 do pacote de lançamento; a política de privacidade já o afirma): organização criada na **região de
+   dados da UE** e, em cada um dos três projetos, **Settings → Security & Privacy → "Prevent Storing of IP
+   Addresses"** ligado. O prazo de retenção do plano vai para o marcador `[PRAZO DO SENTRY]` da política
+   (`apps/web/src/lib/legal/privacy.ts`). Sem isto, deixar os DSN vazios e tirar o Sentry da política e do Data
+   safety ([lancamento.md](lancamento.md) §8).
 
 ### Uptime
 

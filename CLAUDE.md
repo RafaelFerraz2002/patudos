@@ -52,6 +52,8 @@ Notas do emulador: nunca arrancar o Metro com `CI=1` (desliga o watch mode e as 
 
 **Operações** (CI, deploy, produção, backups, segredos do GitHub, Renovate/CodeRabbit, testes e2e/contrato/carga, Sentry e uptime): [docs/operacoes.md](docs/operacoes.md). Hooks locais (Husky): gitleaks + lint-staged no pre-commit, commitlint no commit-msg; `pnpm ci` corre lint + typecheck + testes.
 
+**Lançamento na Play Store** (ficha pt-PT/en, Data safety com evidência, capturas, teste fechado, TODOs do responsável): [docs/lancamento.md](docs/lancamento.md). Textos da política e dos termos em `apps/web/src/lib/legal/{privacy,terms}.ts` (dados, não JSX; exceção ao `copy.ts`); marcadores `[MAIÚSCULAS]` listados em `LEGAL_PLACEHOLDERS`. Cada dado pessoal novo atualiza primeiro o inventário (`docs/superpowers/plans/2026-10-30-launch-pack.md` §2) e depois a política e o Data safety.
+
 URLs locais: API `http://localhost:3000` (emulador Android: `http://10.0.2.2:3000`), Swagger `/docs`,
 web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / patudos-dev), Mailpit `http://localhost:8025`.
 
