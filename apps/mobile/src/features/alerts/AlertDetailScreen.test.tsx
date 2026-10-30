@@ -8,6 +8,10 @@ import { initI18n } from '@/i18n';
 import AlertDetailScreen from '../../../app/alerts/[id]/index';
 import { useHandledHaveIts } from './handled-have-it-store';
 
+// Renders the whole alert screen: the first test also pays for loading it, which takes over
+// the default 5 s on the CI runner.
+jest.setTimeout(20_000);
+
 const ALERT_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 const OWNER = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 const ME = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
