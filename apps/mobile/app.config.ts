@@ -24,6 +24,20 @@ const qrAppLinks = webHost
     ]
   : [];
 
+// Origin of the public web (EXPO_PUBLIC_WEB_URL, e.g. https://patudos.pt): the app links to the
+// privacy policy and terms there (src/lib/legal-links.ts; hidden when unset). Read at runtime by
+// Metro, but a store build without it would ship without a privacy policy link (decision 187).
+const webUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+if (!webUrl || !/^https?:\/\/[^/\s]/i.test(webUrl)) {
+  if (process.env.EAS_BUILD_PROFILE === 'production') {
+    throw new Error(
+      'EXPO_PUBLIC_WEB_URL must be set to the public web origin (e.g. https://patudos.pt) for a ' +
+        'production build: the app links to the privacy policy and terms there.',
+    );
+  }
+  console.warn('EXPO_PUBLIC_WEB_URL not set — the privacy policy and terms links are hidden');
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Patudos',

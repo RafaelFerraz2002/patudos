@@ -43,7 +43,6 @@ export const auth: DeepStringify<typeof ptAuth> = {
   register: {
     title: 'Create account',
     submit: 'Create account',
-    privacyNote: 'Your data stays in the EU and you can delete your account at any time.',
     termsNote:
       'By creating an account you accept the Terms of use and the Privacy policy. You can delete your account at any time.',
     hasAccount: 'Already have an account?',

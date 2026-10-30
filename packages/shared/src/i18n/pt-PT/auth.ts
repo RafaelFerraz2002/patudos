@@ -41,7 +41,6 @@ export const auth = {
   register: {
     title: 'Criar conta',
     submit: 'Criar conta',
-    privacyNote: 'Os teus dados ficam na UE e podes apagar a conta a qualquer momento.',
     termsNote:
       'Ao criar conta aceitas os Termos de utilização e a Política de privacidade. Podes apagar a conta a qualquer momento.',
     hasAccount: 'Já tens conta?',

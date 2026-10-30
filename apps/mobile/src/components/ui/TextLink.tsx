@@ -9,16 +9,27 @@ interface Props {
   disabled?: boolean;
   style?: ViewStyle;
   testID?: string;
+  /** Spoken after the label, e.g. "Abre no navegador" for links that leave the app. */
+  accessibilityHint?: string;
 }
 
 /** Inline navigation link with a full 44 pt touch target. */
-export function TextLink({ label, onPress, prefix, disabled, style, testID }: Props) {
+export function TextLink({
+  label,
+  onPress,
+  prefix,
+  disabled,
+  style,
+  testID,
+  accessibilityHint,
+}: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="link"
       accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
