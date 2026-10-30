@@ -351,7 +351,8 @@ Fora das páginas:
         acessíveis por quem já tiver o URL (chave UUID). A política di-lo; proposta: apagar as fotos órfãs com o
         conteúdo (ou um job diário).
 16. [ ] **Configuração que a política dá como feita** (sem isto o texto fica falso): logs com no máximo 14 dias
-        (`/etc/docker/daemon.json`, `docs/operacoes.md` §8 — G9); backups no servidor com
+        **por idade** (`journald` com `MaxRetentionSec`, `docs/operacoes.md` §8 — G9; uma rotação só por tamanho não
+        cumpre o prazo); backups no servidor com
         `BACKUP_RETENTION_DAYS=14`; HTTPS em todos os URLs de produção; Sentry na **região UE** com "Prevent Storing
         of IP Addresses" ligado nos três projetos (G11) — ou desligar o Sentry e tirá-lo da política e do Data
         safety.

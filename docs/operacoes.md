@@ -301,8 +301,8 @@ BD e o PostGIS; o compose de produção reinicia os contentores que falham o hea
 
 ### Logs
 
-`docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f api web` (pino em JSON na API). Para
-guardar mais do que o buffer do Docker, configurar o driver `local` com rotação no `/etc/docker/daemon.json`.
+`docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f api web` (pino em JSON na API). Os logs
+dos contentores vão para o `journald` do servidor (configuração abaixo); o `docker compose logs` continua a funcionar.
 
 **O que fica nos logs e por quanto tempo** (RGPD; auditoria 26-10-2026, CODE-03). Cada pedido HTTP da API regista
 só o método, o caminho **sem query string** (as consultas "perto de mim" e o mapa levam a posição GPS em `lat`/`lng`/`bbox`),
@@ -310,9 +310,28 @@ o id do pedido, o estado da resposta e um `ipHash` (o mesmo `hashIp` com `IP_HAS
 em claro, o `X-Forwarded-For`, o `X-Real-IP`, o `Authorization`, os cookies nem o `X-Patudos-Proxy-Secret`
 (`apps/api/src/common/logging.ts`, com teste unitário). O Caddy não tem `log` no `Caddyfile`, por isso não escreve
 access logs; se for ligado, usar `format filter` para retirar `request.remote_ip`, `request.headers` e a query.
-Retenção: manter no máximo **14 dias** de logs da API e da web — por exemplo, no `/etc/docker/daemon.json`,
-`{"log-driver": "local", "log-opts": {"max-size": "20m", "max-file": "5"}}` (ajustar ao volume de tráfego) — e não os
-enviar para serviços externos sem rever esta lista. Um pedido de apagamento de conta não precisa de tocar nos logs,
+Retenção: no máximo **14 dias** de logs da API e da web, **por idade** — é o que a política de privacidade promete.
+Uma rotação só por tamanho (`max-size`/`max-file`) não chega: com pouco tráfego, 100 MB de JSON são meses de pedidos
+(decisão 224). Configurar no servidor, uma vez:
+
+1. `/etc/docker/daemon.json` com `{"log-driver": "journald"}`, `sudo systemctl restart docker` e recriar os
+   contentores (`docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate`).
+2. `/etc/systemd/journald.conf.d/patudos.conf`:
+
+   ```ini
+   [Journal]
+   Storage=persistent
+   MaxFileSec=1day
+   MaxRetentionSec=12day
+   ```
+
+   e `sudo systemctl restart systemd-journald`. Com um ficheiro por dia e a limpeza feita em cada rotação diária,
+   nenhuma entrada passa dos 14 dias (12 + o dia do ficheiro + o dia até à limpeza seguinte).
+
+3. Verificar ao fim de uns dias: `journalctl -o short-iso CONTAINER_NAME=<nome do contentor da api> | head -1` —
+   a data da primeira linha não pode ter mais de 14 dias.
+
+Não enviar os logs para serviços externos sem rever esta lista. Um pedido de apagamento de conta não precisa de tocar nos logs,
 porque não guardam nada que identifique diretamente a pessoa.
 
 ## 9. Telemóvel real e builds EAS
