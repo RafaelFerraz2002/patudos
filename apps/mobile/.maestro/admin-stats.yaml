@@ -1,0 +1,43 @@
+# Admin statistics (launch pack, item 5): Ana (ADMIN) opens "Estatísticas" from the profile, sees
+# the counts for the default 30 days, switches to 7 days and still sees the found rate. Read-only:
+# the flow changes nothing in the database.
+# testIDs: admin-stats, stats-alerts-created, stats-range-7, stats-found-rate
+# Needs `pnpm seed` (Ana is the seed admin) and an API with GET /v1/admin/stats.
+appId: pt.patudos.app
+name: Admin opens the statistics and switches to 7 days
+env:
+  EMAIL: ana.silva@patudos.dev
+  PASSWORD: patudos123
+  DISPLAY_NAME: Ana Silva
+---
+- runFlow:
+    file: login.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      DISPLAY_NAME: ${DISPLAY_NAME}
+# Login lands on the profile tab; the admin entries are near the bottom.
+- scrollUntilVisible:
+    element:
+      id: admin-stats
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: admin-stats
+- extendedWaitUntil:
+    visible:
+      id: stats-alerts-created
+    timeout: 15000
+- assertVisible: 'Dias de Lisboa, .*'
+- tapOn:
+    id: stats-range-7
+- extendedWaitUntil:
+    visible:
+      id: stats-alerts-created
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: stats-found-rate
+    direction: DOWN
+- assertVisible:
+    id: stats-found-rate

@@ -252,6 +252,14 @@ function ProfileActions({ user }: { user: PrivateUser }) {
       <LegalRows />
       {isAdmin ? (
         <ActionRow
+          testID="admin-stats"
+          icon="stats-chart-outline"
+          label={t('moderation.stats.entry')}
+          onPress={() => router.push('/admin/stats')}
+        />
+      ) : null}
+      {isAdmin ? (
+        <ActionRow
           icon="shield-checkmark-outline"
           label={t('moderation.admin.title')}
           onPress={() => router.push('/admin/reports')}

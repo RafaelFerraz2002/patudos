@@ -13,3 +13,4 @@ executionOrder:
     - found-report
     - qr
     - health
+    - admin-stats

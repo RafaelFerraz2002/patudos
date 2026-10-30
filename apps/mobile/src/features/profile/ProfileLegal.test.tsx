@@ -109,3 +109,26 @@ describe('profile — legal links', () => {
     expect(screen.queryByTestId('legal-privacy')).toBeNull();
   });
 });
+
+describe('profile — admin statistics entry', () => {
+  it('only an ADMIN sees "Estatísticas", before the reports queue ("Moderação")', async () => {
+    useSession.setState({ status: 'signedIn', tokens, user: user('ADMIN') });
+    await renderProfile();
+    const stats = screen.getByTestId('admin-stats');
+    expect(screen.getByText('Estatísticas')).toBeTruthy();
+    const labels = screen
+      .getAllByRole('button')
+      .map((b) => b.props.accessibilityLabel as string | undefined);
+    expect(labels).toContain('Moderação');
+    expect(labels.indexOf('Estatísticas')).toBeLessThan(labels.indexOf('Moderação'));
+    await fireEvent.press(stats);
+    expect(mockPush).toHaveBeenCalledWith('/admin/stats');
+  });
+
+  it('a USER does not', async () => {
+    useSession.setState({ status: 'signedIn', tokens, user: user('USER') });
+    await renderProfile();
+    expect(screen.queryByTestId('admin-stats')).toBeNull();
+    expect(screen.queryByText('Estatísticas')).toBeNull();
+  });
+});
