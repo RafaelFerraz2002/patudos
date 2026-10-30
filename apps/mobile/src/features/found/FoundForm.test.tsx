@@ -43,8 +43,10 @@ jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
 }));
 
+// gcTime: Infinity, so no 5-minute cache timer keeps jest alive after the suite.
+const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 function wrapper({ children }: PropsWithChildren) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 /** Position of a text in the rendered tree (document order). */
@@ -59,10 +61,10 @@ beforeAll(() => {
 });
 
 describe('FoundForm (PROD-19)', () => {
-  it('starts with "Tira uma foto", then species, size, colours and the place', async () => {
+  it('starts with the photo ("Foto do animal"), then species, size, colours and the place', async () => {
     await render(<FoundForm />, { wrapper });
-    const order = ['Tira uma foto', 'Espécie', 'Porte', 'Cores', 'LOCATION PICKER'].map(position);
+    const order = ['Foto do animal', 'Espécie', 'Porte', 'Cores', 'LOCATION PICKER'].map(position);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(position('Tira uma foto')).toBeLessThan(position('Sexo'));
+    expect(position('Foto do animal')).toBeLessThan(position('Sexo'));
   });
 });

@@ -221,7 +221,7 @@ const found = {
     where: 'Onde o encontraste',
     foundAt: 'Quando o encontraste',
     note: 'Nota',
-    photos: 'Tira uma foto',
+    photos: 'Foto do animal',
     photosHint: 'É pela foto que o dono o reconhece. Até {{max}} fotos.',
     notePlaceholder: 'Coleira, feitio, se está ferido, zona onde o encontraste…',
     notePublicHint:
