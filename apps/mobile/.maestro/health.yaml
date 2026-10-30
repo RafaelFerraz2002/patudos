@@ -1,5 +1,5 @@
 # Health booklet ("Saúde"): Ana opens Bolinhas's "Saúde" tab (seeded: Milbemax overdue), adds a
-# vaccine with "Daqui a 1 mês", sees it in the history, then finds it in "Próximos cuidados" (from
+# vaccine with "+1 mês", sees it in the history, then finds it in "Próximos cuidados" (from
 # the profile card) and deletes it there, confirmation included — so the flow can run again
 # without touching the database (R19).
 # testIDs: animal-tab-health, health-tab, health-add, health-type-VACCINE, health-title,

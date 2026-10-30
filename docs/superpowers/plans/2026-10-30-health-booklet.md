@@ -59,10 +59,11 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 142–1
   `packages/shared/src/api/health.ts` é o seu contrato. Tudo o que é do boletim chama-se `health-booklet` em ficheiros
   (`apps/api/src/health-booklet/`, `packages/shared/src/api/health-booklet.ts`); as rotas HTTP continuam
   `/animals/:id/health` e `/me/health/upcoming` (H2) e o domínio i18n chama-se `health` (não colide com nada).
-- **R2 Histórico por `(date DESC, id DESC)`, com cursor próprio** (143) — o dono regista muitas vezes coisas
+- **R2 Histórico por `(date DESC, createdAt DESC, id DESC)`, com cursor próprio** (143, 177) — o dono regista muitas vezes coisas
   passadas (as vacinas do ano anterior, copiadas do boletim em papel): por `createdAt` a vacina de 2025 escrita hoje
   ficava no topo, acima da desparasitação de ontem. O histórico é "o que aconteceu, do mais recente para o mais
-  antigo", por isso a ordem é a data do acontecimento; `id` desempata dentro do mesmo dia. Exceção à regra
+  antigo", por isso a ordem é a data do acontecimento; dentro do mesmo dia, o escrito por último primeiro
+  (`createdAt`, como no "pendente"; o `id` aleatório punha o "Último peso" errado — 177), e o `id` no fim. Exceção à regra
   `(createdAt DESC, id DESC)` como a de `org-cursor.ts` (decisão 71): cursor opaco
   `health-booklet/health-cursor.ts` (base64url de `YYYY-MM-DD|id`; malformado → 400 `INVALID_CURSOR`). Os próximos
   usam `(nextDueAt ASC, id ASC)` com o mesmo codificador.
@@ -104,12 +105,18 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 142–1
   - Os dois marcos nunca se juntam no mesmo registo (ANTES em `D`/`D−1` implica `nextDueAt` daqui a 6–7 dias).
   - Um registo criado com `nextDueAt` daqui a menos de 6 dias não tem marco ANTES — o dono acabou de pensar nisso;
     tem o marco DIA.
+  - Nada para um animal com alerta de desaparecimento `ACTIVE` (175): os marcos desses dias passam; voltam a
+    aparecer só em "Próximos cuidados".
+  - A push sai no canal Android `health` (importância normal, prioridade `normal`): desligá-lo nas definições do
+    telemóvel não cala os alertas de animais perdidos do canal `default` (174).
 - **R6 Idempotência: marcas por registo + `HealthReminderLog(animalId, day)` único** (147) — cada registo guarda
   `earlyRemindedFor` e `dueRemindedFor`: a `nextDueAt` para a qual o marco já foi enviado. Mudar a `nextDueAt`
   "rearma" os marcos sem código extra (deixam de ser iguais). Por animal e por dia há uma linha
   `HealthReminderLog` com `@@unique([animalId, day])`. Para cada animal, numa transação:
-  `INSERT … ON CONFLICT DO NOTHING` do registo do dia (sem linha → outra instância ou outra execução já tratou este animal hoje:
-  salta) → marcas dos registos incluídos → linha `Notification`. A push sai **depois** do `COMMIT`. Se o processo
+  releitura do que é devido a esse animal agora (176: entre a primeira leitura e a vez dele o dono pode ter adiado,
+  registado como feito ou desligado os lembretes; sem nada → sem linha do dia) → `INSERT … ON CONFLICT DO NOTHING`
+  do registo do dia (sem linha → outra instância ou outra execução já tratou este animal hoje: salta) → marcas dos
+  registos incluídos (com a data lembrada e só se ainda for a `nextDueAt`) → linha `Notification`. A push sai **depois** do `COMMIT`. Se o processo
   morrer entre o `COMMIT` e a push, a notificação fica no inbox sem push (no máximo uma vez, nunca duas — o mesmo
   "melhor esforço" do resto das pushes). Linhas `HealthReminderLog` com mais de 30 dias são apagadas no fim de cada
   execução.
@@ -310,7 +317,7 @@ Notas da migração (`pnpm exec prisma migrate dev --name health_booklet --creat
 
 | Método e caminho                                   | Auth, limite             | Pedido → resposta                                                                           | Erros                                                   |
 | -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `GET /animals/:id/health?type=&type=&cursor&limit` | sessão                   | → `HealthEntryPageDto` (`date DESC, id DESC`); `type` repetível                             | 404 `ANIMAL_NOT_FOUND`, 400 `INVALID_CURSOR`, 422       |
+| `GET /animals/:id/health?type=&type=&cursor&limit` | sessão                   | → `HealthEntryPageDto` (`date DESC, createdAt DESC, id DESC`); `type` repetível             | 404 `ANIMAL_NOT_FOUND`, 400 `INVALID_CURSOR`, 422       |
 | `POST /animals/:id/health`                         | sessão, `HealthThrottle` | `CreateHealthEntryDto` → 201 `HealthEntryDto`                                               | 404, 422 `VALIDATION_ERROR` / `HEALTH_ENTRY_LIMIT`, 429 |
 | `GET /animals/:id/health/:entryId`                 | sessão                   | → `HealthEntryDto`                                                                          | 404 `ANIMAL_NOT_FOUND` / `HEALTH_ENTRY_NOT_FOUND`       |
 | `PATCH /animals/:id/health/:entryId`               | sessão, `HealthThrottle` | `UpdateHealthEntryDto` → `HealthEntryDto` (valida o registo fundido; recalcula `seriesKey`) | 404, 422, 429                                           |
@@ -453,15 +460,21 @@ Componentes e ecrãs:
 - `src/features/health/HealthTab.tsx` (`testID="health-tab"`):
   1. **Próximos** deste animal (`useUpcomingHealth(animal.id)`): até 5 linhas `UpcomingRow`; vazio → linha curta
      "Sem cuidados marcados" (não um `StateView` de ecrã inteiro — está dentro do separador, decisão 130).
-  2. **Peso**: "12,4 kg · 3 out. 2026" e "antes 12,1 kg" (se houver dois); sem peso → nada.
-  3. Botão **"Adicionar registo"** (`health-add`) → `/animals/[id]/health/new`.
+  2. **Peso**: "12,4 kg · 3 out. 2026" e "Anterior: 12,1 kg" (se houver dois); sem peso → nada.
+  3. Botão **"Adicionar registo"** (`health-add`) → `/animals/[id]/health/new`, e logo abaixo a linha
+     "Lembretes: ligados/desligados · Gerir" → `/health/upcoming` (onde está o interruptor, R7); ligados mas sem
+     permissão de notificações no telemóvel → "Lembretes: só na app (notificações desligadas no telemóvel)" (179).
   4. Filtro por tipo com `Chip`s: Tudo · Vacinas · Desparasitação (interna + externa) · Consultas · Medicação · Peso
      (`health-filter-<key>`).
   5. **Histórico** (`useHealthEntries`): `StateView` a carregar / erro com "Tentar outra vez" / vazio ("Ainda sem
-     registos" + porquê: "Regista vacinas, desparasitações e consultas e lembramos-te do próximo."), linhas
-     `HealthEntryRow` (ícone por tipo com `accessibilityLabel`, título ou peso, data, "Próximo: …" quando
-     `pending`), "Carregar mais" quando há `nextCursor`. Tocar numa linha abre a edição.
-  6. Linha "Lembretes: ligados/desligados · Gerir" → `/health/upcoming` (onde está o interruptor, R7).
+     registos" + porquê: "Regista vacinas, desparasitações e consultas e lembramos-te do próximo."; com um filtro
+     que não seja "Tudo", só a linha "Sem registos deste tipo."), linhas `HealthEntryRow` (ícone decorativo, título
+     ou peso, data, "Próximo: …" quando `pending`; em atraso o rótulo acessível também diz "Em atraso há N dias"),
+     "Carregar mais" quando há `nextCursor`. Tocar numa linha abre a edição.
+  6. Nos "Próximos" do separador: no máximo 5 e, se houver mais, "Ver todos os próximos cuidados" →
+     `/health/upcoming` (`health-upcoming-all`).
+  7. Aberto com `?tab=health` (push, cartão do Perfil), o ecrã desce até às abas e mantém-nas no topo enquanto o
+     conteúdo carrega, até o dono mexer na lista ou mudar de aba (178).
 - `src/features/health/UpcomingRow.tsx`: nome do animal (só na lista de todos), ícone, título, rótulo relativo
   ("Em atraso há 3 dias", "Hoje", "Amanhã", "Daqui a 5 dias", data) — `OVERDUE` com contorno e texto `danger` **e** a
   palavra "Em atraso" (nunca só cor); `TODAY` com destaque `primary`. Ação "Registar como feito"
@@ -472,8 +485,11 @@ Componentes e ecrãs:
   - Data (`DateField`, por omissão hoje, máximo hoje).
   - Título com o rótulo do tipo ("Vacina", "Produto", "Motivo da consulta", "Medicamento"), escondido em `WEIGHT`.
   - Peso (`health-weight`, `keyboardType="decimal-pad"`, sufixo "kg", aceita "4,35"), só em `WEIGHT`.
-  - Próxima data (`health-next-due`, escondida em `WEIGHT`): `Chip`s "Daqui a 1 mês" / "3 meses" / "1 ano" /
-    "Outra data" / "Sem data".
+  - Novo registo de vacina, consulta ou medicação: "Já marcado para este animal" com os títulos pendentes desse tipo
+    como `Chip`s (um toque copia o nome exato e fecha essa série; 180).
+  - Próxima data (`health-next-due`, escondida em `WEIGHT`): `Chip`s "+1 mês" / "+3 meses" / "+1 ano" /
+    "Outra data" / "Sem data" — contados a partir da Data do registo; a dica diz "Próximo: dd/MM/aaaa" ou, se essa
+    data já passou, "Próximo: dd/MM/aaaa — já passou" (180).
   - Notas (`TextArea`).
   - Erros por campo vindos de `healthEntryIssues` (local) e do 422 da API (mesmo formato).
   - "Guardar" (`health-save`, `loading` durante o pedido); sem rede → `Notice` "Sem rede" e mantém os valores (R15).
@@ -482,12 +498,14 @@ Componentes e ecrãs:
   - Depois de criar o primeiro registo com próxima data: momento `healthReminder` do `PushPromptHost` (R14).
   - 404 (registo apagado noutro telemóvel) → `StateView` "Este registo já não existe".
 - `app/health/upcoming.tsx` ("Próximos cuidados", `testID="health-upcoming"`): interruptor `Toggle` "Lembretes de
-  saúde" (`health-reminders-toggle`, com a linha "Às 9h, uma semana antes e no próprio dia."), depois a lista de todos
+  saúde" (`health-reminders-toggle`, com a linha "Por volta das 9h, uma semana antes e no próprio dia."; ligados e sem
+  permissão de notificações → aviso e "Ativar notificações"/"Abrir definições", 179), depois a lista de todos
   os animais agrupada em "Em atraso", "Hoje", "Próximos 30 dias", "Mais tarde", com `StateView` a carregar / erro /
   vazio ("Nada marcado. Quando registares uma vacina ou desparasitação com próxima data, aparece aqui.").
 - `app/(tabs)/profile.tsx`: `UpcomingCareCard` (`src/features/health/UpcomingCareCard.tsx`, `testID="profile-upcoming-care"`)
   depois de "Os meus animais" — até 3 itens `OVERDUE`/`TODAY`/`SOON` e "Ver todos" → `/health/upcoming`; sem itens
-  nesses grupos o cartão não aparece (a lista completa continua acessível pelo separador Saúde).
+  nesses grupos o cartão não aparece (a lista completa continua acessível pelo separador Saúde e pela linha
+  "Próximos cuidados" das ações do Perfil, sempre visível — 179).
 - Notificações:
   - `routeForNotification`: `HEALTH_REMINDER` → `/animals/${animalId}?tab=health` (sem `animalId` → `null`).
   - `notification-text.ts`: ramo `HEALTH_REMINDER` com `healthReminderText(payload, localTodayIso(now), t)` (título
@@ -513,7 +531,7 @@ Componentes e ecrãs:
   "Hoje", "Amanhã", "Daqui a {{count}} dia(s)"), `health.group.{overdue,today,soon,later}`.
 - `health.reminder.{title,bodyDue,bodySoon,more,and}` ("{{animalName}}: cuidados de saúde", "{{list}} — {{day}}",
   …, "e mais {{count}}", "e").
-- `health.list.*`, `health.weight.*` ("{{kg}} kg", "antes {{kg}} kg"), `health.form.*` (rótulos, `nextDue.*`,
+- `health.list.*`, `health.weight.*` ("{{kg}} kg", "Anterior: {{kg}} kg"), `health.form.*` (rótulos, `nextDue.*`,
   `save`, `delete`, `deleteConfirmTitle`, `deleteConfirmBody`, `notNeeded`, `offline`, `saveError`,
   `errors.{required,mustBeEmpty,range,decimals,afterDate,notFuture,tooFar,maxLength}`), `health.upcoming.*`
   (título, vazio, erro, `remindersToggle`, `remindersHint`, `markDone`, `seeAll`), `health.notFound`.
@@ -577,8 +595,9 @@ id que reescreve datas e limpa marcas (R18).
 1. CRUD de cada tipo; resposta só com os campos do DTO (sem `seriesKey`, marcas, `ownerId`).
 2. Validação por tipo (422 `VALIDATION_ERROR` com `details[].field`): os casos de R4, também num `PATCH` que só
    torna o registo fundido inválido (ex.: `nextDueAt` antes da `date` existente); `type` num `PATCH` é ignorado.
-3. Ordem e cursor: registos com datas fora de ordem de criação saem por `date DESC, id DESC`; `limit=2` até ao fim
-   sem repetições; filtro `type` repetido; cursor malformado → 400.
+3. Ordem e cursor: registos com datas fora de ordem de criação saem por `date DESC, createdAt DESC`; `limit=2` até
+   ao fim sem repetições; filtro `type` repetido; cursor malformado → 400; vários pesos no mesmo dia → o último
+   escrito primeiro, também entre páginas.
 4. Pendente (R3): segunda "Raiva" fecha a primeira; "raiva " com outro espaçamento/acento também; "Polivalente"
    não; nova desparasitação interna com outro produto fecha a anterior, a externa não; apagar a nova reabre a antiga;
    `PATCH nextDueAt: null` tira-a dos próximos.
@@ -633,7 +652,7 @@ o `AppModule`, cliente Expo falso; `HealthRemindersService.runForDay` chamado co
 
 **Maestro** — `apps/mobile/.maestro/health.yaml` (novo, R19): login da Ana → Bolinhas → `animal-tab-health` →
 `assertVisible` do Milbemax em atraso → `health-add` → `health-type-VACCINE` → título "Leptospirose Maestro" →
-`health-next-due` "Daqui a 1 mês" → `health-save` → "Agora não" opcional (pedido de push) → a linha aparece no
+`health-next-due` "+1 mês" → `health-save` → "Agora não" opcional (pedido de push) → a linha aparece no
 histórico → voltar ao Perfil → `profile-upcoming-care` → "Ver todos" → `health-upcoming` mostra
 "Leptospirose Maestro" → abrir → `health-delete` → `health-delete-confirm` → já não aparece. Correr os 6 fluxos no
 emulador; capturas do separador, do formulário e dos próximos no relatório da fatia B.
@@ -650,7 +669,7 @@ emulador; capturas do separador, do formulário e dos próximos no relatório da
 - `CLAUDE.md`:
   - API: "Boletim de saúde (item 4): `health-booklet` (o módulo `health` é a sonda) — só o dono
     (`AnimalsService.findOwnedOrThrow`, 404 a todos os outros), nunca em DTOs públicos; datas de calendário
-    `YYYY-MM-DD` (`common/calendar.ts`, `lisbonTodayIso`); histórico por `(date DESC, id DESC)` com
+    `YYYY-MM-DD` (`common/calendar.ts`, `lisbonTodayIso`); histórico por `(date DESC, createdAt DESC, id DESC)` com
     `health-cursor.ts`; "pendente" = mais recente da série (`seriesKey`, só em `health-booklet.repository.ts`);
     regras de validação só em `healthEntryIssues` (shared). Lembretes: `HealthRemindersCron` 09:00 Lisboa →
     `runForDay(day)` (marcos D−7 e D, hoje ou ontem; marcas por registo + `HealthReminderLog(animalId, day)` único;
