@@ -1,7 +1,9 @@
 import { type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
 import type { PropsWithChildren } from 'react';
+import { Linking } from 'react-native';
 import { meApi } from '@/api/auth';
 import { healthApi } from '@/api/health';
 import { useSession } from '@/auth/session-store';
@@ -80,6 +82,11 @@ beforeEach(() => {
     user: ME,
   });
   (meApi.get as jest.Mock).mockResolvedValue(ME);
+  (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
+    granted: true,
+    status: 'granted',
+    canAskAgain: true,
+  });
 });
 
 describe('"Próximos cuidados"', () => {
@@ -119,12 +126,32 @@ describe('"Próximos cuidados"', () => {
     await render(<UpcomingCareScreen />, { wrapper });
     const toggle = await screen.findByTestId('health-reminders-toggle');
     expect(toggle.props.value).toBe(true);
-    expect(screen.getByText('Às 9h, uma semana antes e no próprio dia.')).toBeTruthy();
+    expect(screen.getByText('Por volta das 9h, uma semana antes e no próprio dia.')).toBeTruthy();
+    expect(screen.queryByTestId('health-reminders-push-off')).toBeNull();
     await fireEvent(toggle, 'valueChange', false);
     await waitFor(() => expect(meApi.update).toHaveBeenCalledWith({ healthReminders: false }));
     await waitFor(() =>
       expect(screen.getByTestId('health-reminders-toggle').props.value).toBe(false),
     );
+  });
+
+  it("on, but the phone's notifications are off: says the pushes won't come, and how", async () => {
+    api.upcoming.mockResolvedValue(page(items));
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
+      granted: false,
+      status: 'denied',
+      canAskAgain: false,
+    });
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await render(<UpcomingCareScreen />, { wrapper });
+    expect(await screen.findByTestId('health-reminders-push-off')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'As notificações estão desligadas neste telemóvel: os lembretes só aparecem nas notificações da app.',
+      ),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByText('Abrir definições'));
+    expect(openSettings).toHaveBeenCalled();
   });
 
   it('a failed switch says so and goes back', async () => {

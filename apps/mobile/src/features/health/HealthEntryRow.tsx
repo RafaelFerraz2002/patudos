@@ -29,9 +29,18 @@ export function HealthEntryRow({ entry, today, onPress }: Props) {
       testID={`health-entry-${entry.id}`}
       accessibilityRole="button"
       accessibilityLabel={
-        next
-          ? t('health.list.rowNextA11y', { type, title: headline, date, next: nextDate })
-          : t('health.list.rowA11y', { type, title: headline, date })
+        // The red "Em atraso há N dias" is read too: this label replaces the texts below.
+        next && overdue
+          ? t('health.list.rowNextOverdueA11y', {
+              type,
+              title: headline,
+              date,
+              next: nextDate,
+              when: dueLabel(next, today, t),
+            })
+          : next
+            ? t('health.list.rowNextA11y', { type, title: headline, date, next: nextDate })
+            : t('health.list.rowA11y', { type, title: headline, date })
       }
       onPress={onPress}
       style={({ pressed }) => [
@@ -44,7 +53,8 @@ export function HealthEntryRow({ entry, today, onPress }: Props) {
           name={HEALTH_TYPE_ICON[entry.type]}
           size={22}
           color={colors.primary}
-          accessibilityLabel={t('health.typeIconLabel', { type })}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
         />
       </View>
       <View style={styles.text}>

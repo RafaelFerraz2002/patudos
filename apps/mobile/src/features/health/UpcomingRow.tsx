@@ -66,7 +66,8 @@ export function UpcomingRow({ item, today, showAnimal = false, onOpen, onMarkDon
           name={status === 'OVERDUE' ? 'alert-circle-outline' : HEALTH_TYPE_ICON[item.type]}
           size={24}
           color={status === 'OVERDUE' ? colors.danger : colors.primary}
-          accessibilityLabel={t('health.typeIconLabel', { type })}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
         />
         <View style={styles.text}>
           {showAnimal ? (

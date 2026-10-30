@@ -62,7 +62,8 @@ export function UpcomingCareCard() {
               name={overdue ? 'alert-circle-outline' : HEALTH_TYPE_ICON[item.type]}
               size={22}
               color={overdue ? colors.danger : colors.primary}
-              accessibilityLabel={t('health.typeIconLabel', { type })}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
             />
             <View style={styles.text}>
               <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
@@ -108,5 +109,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13 },
   when: { fontSize: 14, textAlign: 'right', maxWidth: '45%' },
   whenStrong: { fontWeight: '700' },
-  seeAll: { alignSelf: 'flex-start' },
+  // TextLink pads its text: line it up with the title and the icons.
+  seeAll: { alignSelf: 'flex-start', marginLeft: -spacing.sm },
 });

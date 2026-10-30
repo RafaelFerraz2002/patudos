@@ -2,6 +2,7 @@ import { type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
+import * as Notifications from 'expo-notifications';
 import { meApi } from '@/api/auth';
 import { healthApi } from '@/api/health';
 import { useSession } from '@/auth/session-store';
@@ -40,6 +41,7 @@ const api = healthApi as jest.Mocked<typeof healthApi>;
 const animal = { id: ANIMAL_ID, name: 'Bolinhas' };
 const ME = { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', healthReminders: true } as PrivateUser;
 const date = (iso: string) => formatCalendarDate(iso, 'pt-PT');
+const GRANTED = { granted: true, status: 'granted', canAskAgain: true };
 
 let client: QueryClient;
 function wrapper({ children }: PropsWithChildren) {
@@ -75,6 +77,7 @@ beforeEach(() => {
     user: ME,
   });
   (meApi.get as jest.Mock).mockResolvedValue(ME);
+  (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue(GRANTED);
 });
 
 describe('HealthTab — history', () => {
@@ -104,6 +107,34 @@ describe('HealthTab — history', () => {
     expect(
       screen.getByText('Regista vacinas, desparasitações e consultas e lembramos-te do próximo.'),
     ).toBeTruthy();
+  });
+
+  it('a filter with nothing in it: one short line, not "Ainda sem registos"', async () => {
+    api.upcoming.mockResolvedValue(page([]));
+    api.list.mockImplementation(async (_id, params) =>
+      params?.types?.length ? page([]) : page([healthEntry({ type: 'MEDICATION', title: 'X' })]),
+    );
+    await render(<HealthTab animal={animal} />, { wrapper });
+    await screen.findByText('X');
+    await fireEvent.press(screen.getByTestId('health-filter-vaccines'));
+    expect(await screen.findByText('Sem registos deste tipo.')).toBeTruthy();
+    expect(screen.queryByText('Ainda sem registos')).toBeNull();
+  });
+
+  it('an overdue row says so to screen readers too', async () => {
+    const milbemax = healthEntry({
+      type: 'DEWORMING_INTERNAL',
+      title: 'Milbemax',
+      date: day(-100),
+      nextDueAt: day(-10),
+      pending: true,
+    });
+    answer({ history: page([milbemax]) });
+    await render(<HealthTab animal={animal} />, { wrapper });
+    const row = await screen.findByTestId(`health-entry-${milbemax.id}`);
+    expect(row.props.accessibilityLabel).toBe(
+      `Desparasitação interna: Milbemax, ${date(day(-100))}. Próximo: ${date(day(-10))}, Em atraso há 10 dias`,
+    );
   });
 
   it('rows: title, type and date; "Próximo: …" only while pending; a weight in kg', async () => {
@@ -194,6 +225,10 @@ describe('HealthTab — upcoming, weight and reminders', () => {
     expect(screen.getByText('Hoje')).toBeTruthy();
     expect(screen.getByText('Amanhã')).toBeTruthy();
     expect(screen.queryByTestId(`health-upcoming-${items[5]!.id}`)).toBeNull();
+    // The 6th is not lost: a link to the full list.
+    await fireEvent.press(screen.getByTestId('health-upcoming-all'));
+    expect(mockPush).toHaveBeenCalledWith('/health/upcoming');
+    mockPush.mockClear();
     // The animal's own tab does not repeat its name on every row.
     expect(screen.queryByText('Bolinhas')).toBeNull();
 
@@ -213,7 +248,7 @@ describe('HealthTab — upcoming, weight and reminders', () => {
     });
     await render(<HealthTab animal={animal} />, { wrapper });
     expect(await screen.findByText(`12,4 kg · ${date(day(-7))}`)).toBeTruthy();
-    expect(screen.getByText('antes 12,1 kg')).toBeTruthy();
+    expect(screen.getByText('Anterior: 12,1 kg')).toBeTruthy();
   });
 
   it('no weight: no weight block', async () => {
@@ -229,6 +264,26 @@ describe('HealthTab — upcoming, weight and reminders', () => {
     expect(await screen.findByText('Lembretes: ligados')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('health-reminders-manage'));
     expect(mockPush).toHaveBeenCalledWith('/health/upcoming');
+  });
+
+  it('no "Ver todos" when every upcoming item is shown', async () => {
+    answer({ upcoming: page([upcomingItem()]) });
+    await render(<HealthTab animal={animal} />, { wrapper });
+    await screen.findByText('Amanhã');
+    expect(screen.queryByTestId('health-upcoming-all')).toBeNull();
+  });
+
+  it("reminders on but the phone's notifications off: only in the app", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
+      granted: false,
+      status: 'denied',
+      canAskAgain: false,
+    });
+    answer();
+    await render(<HealthTab animal={animal} />, { wrapper });
+    expect(
+      await screen.findByText('Lembretes: só na app (notificações desligadas no telemóvel)'),
+    ).toBeTruthy();
   });
 
   it('reminders off', async () => {

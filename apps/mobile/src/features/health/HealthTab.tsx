@@ -11,6 +11,7 @@ import { Chip } from '@/components/ui/Chip';
 import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
 import { formatCalendarDate, formatWeight } from '@/lib/format';
+import { usePushPermission } from '@/notifications/use-push-permission';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 import { HealthEntryRow } from './HealthEntryRow';
 import { HEALTH_FILTER_KEYS, HEALTH_FILTERS, type HealthFilter } from './labels';
@@ -26,7 +27,7 @@ interface Props {
 
 /**
  * "Saúde" tab of the owner's animal screen (R12): what is due next, the latest weight, "Adicionar
- * registo", the history filtered by type and the state of the reminders. Owner-only: the animal
+ * registo", the state of the reminders and the history filtered by type. Owner-only: the animal
  * screen only renders it for the owner, and the API answers 404 to anyone else.
  */
 export function HealthTab({ animal }: Props) {
@@ -57,8 +58,9 @@ export function HealthTab({ animal }: Props) {
           router.push({ pathname: '/animals/[id]/health/new', params: { id: animal.id } })
         }
       />
-      <History animalId={animal.id} today={today} onOpen={openForm} />
+      {/* Above the history: never at the end of a long, paginated list. */}
       <RemindersLine />
+      <History animalId={animal.id} today={today} onOpen={openForm} />
     </View>
   );
 }
@@ -85,8 +87,11 @@ function UpcomingSection({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const upcoming = useUpcomingHealth(animalId);
-  const items = (upcoming.data?.pages ?? []).flatMap((p) => p.items).slice(0, TAB_UPCOMING_MAX);
+  const all = (upcoming.data?.pages ?? []).flatMap((p) => p.items);
+  const items = all.slice(0, TAB_UPCOMING_MAX);
+  const truncated = all.length > TAB_UPCOMING_MAX || upcoming.hasNextPage;
 
   // Loading shows nothing here: the history below has the screen's one spinner.
   if (upcoming.isPending) return null;
@@ -103,15 +108,25 @@ function UpcomingSection({
       ) : items.length === 0 ? (
         <Text style={[styles.body, { color: colors.muted }]}>{t('health.list.noUpcoming')}</Text>
       ) : (
-        items.map((item) => (
-          <UpcomingRow
-            key={item.id}
-            item={item}
-            today={today}
-            onOpen={onOpen}
-            onMarkDone={onMarkDone}
-          />
-        ))
+        <>
+          {items.map((item) => (
+            <UpcomingRow
+              key={item.id}
+              item={item}
+              today={today}
+              onOpen={onOpen}
+              onMarkDone={onMarkDone}
+            />
+          ))}
+          {truncated ? (
+            <TextLink
+              testID="health-upcoming-all"
+              label={t('health.list.seeAllUpcoming')}
+              onPress={() => router.push('/health/upcoming')}
+              style={styles.seeAll}
+            />
+          ) : null}
+        </>
       )}
     </View>
   );
@@ -162,6 +177,7 @@ function History({
   onOpen: (entryId: string) => void;
 }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [filter, setFilter] = useState<HealthFilter>('all');
   const history = useHealthEntries(animalId, HEALTH_FILTERS[filter]);
   const entries = (history.data?.pages ?? []).flatMap((p) => p.items);
@@ -175,6 +191,7 @@ function History({
             key={key}
             testID={`health-filter-${key}`}
             label={t(`health.filter.${key}`)}
+            accessibilityHint={t('health.filter.label')}
             selected={filter === key}
             onPress={() => setFilter(key)}
           />
@@ -189,6 +206,11 @@ function History({
           actionLabel={t('health.list.retry')}
           onAction={() => void history.refetch()}
         />
+      ) : entries.length === 0 && filter !== 'all' ? (
+        // Only this type is missing: never "Ainda sem registos" over a booklet that has some.
+        <Text testID="health-empty-filtered" style={[styles.body, { color: colors.muted }]}>
+          {t('health.list.emptyFiltered')}
+        </Text>
       ) : entries.length === 0 ? (
         <StateView
           kind="empty"
@@ -221,20 +243,32 @@ function History({
   );
 }
 
-/** "Lembretes: ligados · Gerir" → "Próximos cuidados", where the switch is (R7). */
+/**
+ * "Lembretes: ligados · Gerir" → "Próximos cuidados", where the switch is (R7). On, but with the
+ * phone's notifications off, it says the reminders only reach the app's inbox.
+ */
 function RemindersLine() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
   const sessionUser = useSession((s) => s.user);
   const me = useMe();
+  const push = usePushPermission();
   const on = (me.data ?? sessionUser)?.healthReminders ?? true;
+  const appOnly = on && push.state !== 'loading' && push.state !== 'granted';
+  const text = t(
+    appOnly
+      ? 'health.list.remindersAppOnly'
+      : on
+        ? 'health.list.remindersOn'
+        : 'health.list.remindersOff',
+  );
 
   return (
     <Pressable
       testID="health-reminders-manage"
       accessibilityRole="button"
-      accessibilityLabel={`${t(on ? 'health.list.remindersOn' : 'health.list.remindersOff')}. ${t('health.list.manageA11y')}`}
+      accessibilityLabel={`${text}. ${t('health.list.manageA11y')}`}
       onPress={() => router.push('/health/upcoming')}
       style={({ pressed }) => [
         styles.reminders,
@@ -242,14 +276,12 @@ function RemindersLine() {
       ]}
     >
       <Ionicons
-        name={on ? 'notifications-outline' : 'notifications-off-outline'}
+        name={on && !appOnly ? 'notifications-outline' : 'notifications-off-outline'}
         size={22}
         color={colors.muted}
         accessibilityElementsHidden
       />
-      <Text style={[styles.remindersText, { color: colors.text }]}>
-        {t(on ? 'health.list.remindersOn' : 'health.list.remindersOff')}
-      </Text>
+      <Text style={[styles.remindersText, { color: colors.text }]}>{text}</Text>
       <Text style={[styles.manage, { color: colors.primary }]}>{t('health.list.manage')}</Text>
     </Pressable>
   );
@@ -283,6 +315,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
   },
-  remindersText: { flex: 1, fontSize: 15 },
+  remindersText: { flex: 1, fontSize: 15, paddingVertical: spacing.sm },
+  seeAll: { alignSelf: 'flex-start', marginLeft: -spacing.sm },
   manage: { fontSize: 15, fontWeight: '700' },
 });

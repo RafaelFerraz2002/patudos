@@ -1,7 +1,7 @@
 import { type HealthEntry, localTodayIso } from '@patudos/shared';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { Toggle } from '@/components/ui/Toggle';
 import { groupUpcoming } from '@/features/health/labels';
 import { useSetHealthReminders, useUpcomingHealth } from '@/features/health/queries';
 import { UpcomingRow } from '@/features/health/UpcomingRow';
+import { usePushPermission } from '@/notifications/use-push-permission';
 import { radius, spacing, useTheme } from '@/theme';
 
 /**
@@ -46,13 +47,17 @@ export default function UpcomingCareScreen() {
   );
 }
 
+/** The switch, and — while it is on but the phone blocks notifications — how to get the pushes. */
 function RemindersSwitch() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const sessionUser = useSession((s) => s.user);
   const me = useMe();
   const setReminders = useSetHealthReminders();
+  const push = usePushPermission();
   const on = (me.data ?? sessionUser)?.healthReminders ?? true;
+  const pushOff = on && push.state !== 'loading' && push.state !== 'granted';
+  const blocked = push.state === 'blocked';
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -74,6 +79,21 @@ function RemindersSwitch() {
           accessibilityHint={t('health.upcoming.remindersHint')}
         />
       </View>
+      {pushOff ? (
+        <View testID="health-reminders-push-off" style={styles.pushOff}>
+          <Text style={[styles.hint, { color: colors.text }]}>{t('health.upcoming.pushOff')}</Text>
+          <Button
+            testID="health-reminders-push-allow"
+            label={t(blocked ? 'health.upcoming.openSettings' : 'health.upcoming.pushAllow')}
+            variant="secondary"
+            loading={push.asking}
+            onPress={() => {
+              if (blocked) void Linking.openSettings();
+              else void push.allow();
+            }}
+          />
+        </View>
+      ) : null}
       {setReminders.isError ? (
         <Notice kind="error" text={t('health.upcoming.remindersError')} />
       ) : null}
@@ -164,6 +184,7 @@ const styles = StyleSheet.create({
   switchText: { flex: 1, gap: 2 },
   switchLabel: { fontSize: 16, fontWeight: '600' },
   hint: { fontSize: 14, lineHeight: 20 },
+  pushOff: { gap: spacing.sm },
   groups: { gap: spacing.lg },
   group: { gap: spacing.sm },
   groupTitle: { fontSize: 18, fontWeight: '700' },
