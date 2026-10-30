@@ -18,6 +18,7 @@ import { processImage } from '../src/media/image-processor.js';
 import { MediaService } from '../src/media/media.service.js';
 import { AlertZoneService } from '../src/notifications/alert-zone.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
+import { OrganizationsGeoRepository } from '../src/organizations/organizations.geo.repository.js';
 import { PostsService } from '../src/posts/posts.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { QrService } from '../src/qr/qr.service.js';
@@ -29,6 +30,11 @@ import {
   SEED_SIGHTINGS,
   SEED_ZONES,
 } from './data/seed-lost-found.js';
+import {
+  SEED_ORG_FOUND,
+  SEED_ORG_VERIFIER,
+  SEED_ORGANIZATIONS,
+} from './data/seed-organizations.js';
 import { SEED_QR_SCANS } from './data/seed-qr.js';
 import { SEED_FOLLOWS, SEED_POSTS } from './data/seed-social.js';
 import {
@@ -163,6 +169,11 @@ async function main() {
 
     const qrScans = await seedQr();
     console.log(`seed: ${qrScans} new QR scans`);
+
+    const orgs = await seedOrganizations(passwordHash);
+    console.log(
+      `seed: ${orgs.organizations} organizations (password "${SEED_PASSWORD}"), ${orgs.found} new found reports by them`,
+    );
   } finally {
     await app.close();
   }
@@ -573,6 +584,94 @@ async function main() {
     // main() closes the app (and the Prisma connection) under it.
     if (created > 0) await settleAfterResponse();
     return created;
+  }
+
+  /**
+   * Organization accounts (spec §10): upserted by email and slug, so re-running keeps the
+   * fixed slugs and resets the review state; found reports are skipped by (reporter, note).
+   * Runs after the lost & found seed so the association's dog matches the Bolinhas alert.
+   */
+  async function seedOrganizations(passwordHash: string) {
+    const geo = app.get(OrganizationsGeoRepository);
+    const foundService = app.get(FoundService);
+    const verifier = await prisma.user.findUniqueOrThrow({
+      where: { email: SEED_ORG_VERIFIER },
+      select: { id: true },
+    });
+    const orgUserIds = new Map<string, string>();
+
+    for (const o of SEED_ORGANIZATIONS) {
+      const user = await prisma.user.upsert({
+        where: { email: o.email },
+        create: {
+          email: o.email,
+          passwordHash,
+          displayName: o.displayName,
+          accountType: 'ORGANIZATION',
+        },
+        update: { displayName: o.displayName, accountType: 'ORGANIZATION' },
+      });
+      orgUserIds.set(o.email, user.id);
+      const verified = o.status === 'VERIFIED';
+      const data = {
+        kind: o.kind,
+        name: o.name,
+        description: o.description,
+        addressText: o.addressText,
+        phone: o.phone.replace(/\s+/g, ''),
+        website: o.website,
+        contactEmail: o.contactEmail,
+        openingHours: o.openingHours,
+        nif: o.nif,
+        verificationStatus: o.status,
+        rejectionReason: null,
+        verifiedAt: verified ? new Date() : null,
+        verifiedById: verified ? verifier.id : null,
+      };
+      await prisma.$transaction(async (tx) => {
+        const org = await tx.organization.upsert({
+          where: { userId: user.id },
+          create: { userId: user.id, publicSlug: o.publicSlug, ...data },
+          update: { publicSlug: o.publicSlug, ...data },
+          select: { id: true },
+        });
+        await geo.setLocation(tx, org.id, o.location);
+      });
+    }
+
+    let foundCreated = 0;
+    for (const f of SEED_ORG_FOUND) {
+      const reporterId = orgUserIds.get(f.orgEmail);
+      if (!reporterId)
+        throw new Error(`seed: unknown organization ${f.orgEmail}`);
+      const existing = await prisma.foundReport.findFirst({
+        where: { reporterId, note: f.note },
+        select: { id: true },
+      });
+      if (existing) continue;
+      const foundAt = new Date(Date.now() - f.hoursAgo * 3_600_000);
+      const { report } = await foundService.create(
+        reporterId,
+        {
+          species: f.species,
+          size: f.size,
+          colors: f.colors,
+          sex: f.sex,
+          custody: f.custody,
+          note: f.note,
+          location: f.location,
+          foundAt: foundAt.toISOString(),
+          photoIds: [],
+        },
+        null,
+      );
+      await prisma.foundReport.update({
+        where: { id: report.id },
+        data: { createdAt: foundAt },
+      });
+      foundCreated++;
+    }
+    return { organizations: SEED_ORGANIZATIONS.length, found: foundCreated };
   }
 
   async function createPhotos(

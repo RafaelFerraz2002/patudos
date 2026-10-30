@@ -82,7 +82,8 @@ exato o ponto público (aproximado) e a leitura do QR fica sem localização (de
 
 **Contas**
 
-- `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), createdAt
+- `User` id(uuid), email (citext, unique), passwordHash, displayName, avatarPhotoId?, phone?, role(USER|ADMIN), locale, status(ACTIVE|SUSPENDED), accountType(PERSONAL|ORGANIZATION — `ORGANIZATION` enquanto existir a linha `Organization`, decisão 67), createdAt
+- `Organization` id, userId (unique, cascade), kind(SHELTER|ASSOCIATION|VET|MUNICIPAL_KENNEL), name, publicSlug (unique, fixo), description?, addressText, location geography (exato e público, GiST `Organization_location_gist`), phone, website? (http(s)), contactEmail?, openingHours?, logoPhotoId? (SetNull), nif? (privado: a própria, admins, export), verificationStatus(PENDING|VERIFIED|REJECTED), rejectionReason?, submittedAt, verifiedAt?, verifiedById? (SetNull), createdAt, updatedAt — pública só `VERIFIED` com o utilizador `ACTIVE` (`organizations/org-visibility.ts`)
 - `AuthIdentity` userId, provider(GOOGLE|APPLE), subject — preparado, não usado
 - `RefreshToken` id, userId, familyId, tokenHash, expiresAt, revokedAt?, replacedById?
 - `PasswordResetCode` userId, codeHash, expiresAt, attempts, usedAt?
@@ -160,6 +161,7 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Mapa**: `GET /map?bbox=&species=&types=&since=` (bbox ≤ 2°×2°, máx. 500 itens + `truncated`; clustering no cliente com supercluster)
 - **Chat**: `POST /conversations` · `GET /conversations` · `GET /conversations/:id` · `GET|POST /conversations/:id/messages` · `PATCH /conversations/:id/sharing`
 - **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/qr/:token` · `POST /public/qr/:token/found`
+- **Organizações** _(Fase 5)_: `GET|POST|PATCH|DELETE /me/organization` · `GET /organizations/nearby?lat&lng&radiusKm&kind` (por distância) · `GET /organizations/:slug` · `GET /organizations/:slug/found-reports` · `GET /public/organizations/:slug` (web) · `GET /admin/organizations?status=` · `GET|PATCH /admin/organizations/:id` (APPROVE | REJECT com motivo, também revoga) · `GET /map` aceita `types=ORG`
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
 Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
@@ -216,6 +218,12 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Web `/q/[token]`: foto, nome, alerta em destaque, “Encontrei este animal” com localização opcional → push ao dono
 - [x] Mobile: ecrã “Coleira QR” + inbox de leituras do QR
 - [ ] Verificação completa da definição de “concluído” num emulador Android (pendente — ver Task 5 do plano)
+
+### Fase 5 — Contas de organização (especificação: `docs/superpowers/plans/2026-10-30-organizations.md`)
+
+- [x] Fatia A — API: modelo + migração, pedido/edição/retirar, fila admin (aprovar, rejeitar, revogar), perfil público, `nearby`, endpoint da web, selo em todos os `PublicUser`, "Está em" (`heldAt`), camada `ORG` do mapa, limite de encontrados para verificadas, export/apagar/suspensão/bloqueios, seed; e2e (`organizations*.e2e-spec.ts`, privacidade, contrato) e unitários (30-10-2026)
+- [ ] Fatia B — Web `/o/[slug]`
+- [ ] Fatia C — Mobile (selo, pedido e estado, perfil, mapa, fila admin)
 
 ### Fora do MVP (espaço reservado)
 
@@ -313,6 +321,15 @@ WebSockets para chat, cache/CDN de imagens.
 73. **Um admin não revê a própria organização** (403); pode revogar uma `VERIFIED` (ação `REJECT` com motivo → `REJECTED`, com notificação).
 74. **Bloqueios e organizações** — com sessão, bloqueio em qualquer sentido → 404 no perfil e fora do mapa/`nearby` (decisão 17); a página web `/o/[slug]` é anónima e mostra-a sempre. No mapa, os itens `ORG` têm limite próprio (`MAP_MAX_ORGS = 100`) e ignoram o filtro de espécie e o `since`.
 75. **Sem fluxo Maestro para organizações** — aprovar muda o estado do seed e o fluxo não seria repetível; cobre-se com e2e, Jest, Playwright e verificação manual no emulador.
+76. **A notificação `ORG_VERIFICATION` leva o nome** (fatia A, 30-10-2026) — o texto da push aprovada usa `{{name}}`, por isso o _payload_ é `{ organizationId, name, status, reason }` (a especificação listava só `organizationId`, `status`, `reason`). O nome é o da altura da decisão.
+77. **Retirar o pedido só apaga o logótipo se não for usado noutro sítio** (fatia A) — a mesma foto pode ser o avatar ou estar numa publicação, num animal, num alerta, num encontrado ou num avistamento; apagá-la levava-a de lá também (cascatas). Nesses casos só a ligação sai; caso contrário a `Photo` e os objetos S3 são apagados como no `deleteAccount`.
+78. **`GET /me` também leva `org`** (fatia A) — `privateUserSchema` estende `publicUserSchema`, por isso `org` (a referência do selo, só numa organização pública) também aparece no próprio perfil, com o nome e o avatar pessoais (decisão 69). A app sabe assim que está verificada sem pedir `/me/organization`.
+79. **O _preview_ das mensagens usa o nome público** (fatia A) — a notificação `MESSAGE` (`fromName`) é construída com `UsersService.toPublicDto`, como o resto: uma organização verificada escreve como a organização.
+80. **Camada `ORG` do mapa fora da ordem por data** (fatia A) — os itens `ORG` vêm numa consulta própria (até `MAP_MAX_ORGS` + 1) e são acrescentados depois dos alertas/encontrados/avistamentos (que continuam ordenados por data e limitados a 500); `at` = `verifiedAt`. Com `types=ORG` só, a consulta dos animais nem corre.
+81. **Escritas condicionais no estado lido** (fatia A) — a edição da própria organização grava com `WHERE verificationStatus = <lido>` e repete (até 3 vezes) se um admin decidir entretanto, para nunca apagar uma aprovação/rejeição nem deixar `VERIFIED` uma mudança de nome; a decisão do admin também é condicional e responde 409 `ORG_INVALID_TRANSITION` se o estado mudou entre a leitura e a escrita.
+82. **Qualquer `PATCH` numa `REJECTED` reenvia, mesmo vazio** (fatia A) — "reenviar = editar" (decisão 68) sem exigir uma alteração: o admin pode ter rejeitado por engano e quem pediu só quer voltar à fila.
+83. **Slug = nome + sufixo aleatório** (fatia A) — `makePublicSlug(name)` dos animais (nome normalizado até 30 caracteres + 6 caracteres base36), por isso dois abrigos com o mesmo nome não colidem; o seed grava os slugs fixos da especificação sem sufixo. O seed volta a pôr o estado de revisão do ficheiro de dados (`VERIFIED`/`PENDING`) a cada execução.
+84. **"Animais recolhidos" só `OPEN`, também para a própria organização** (fatia A) — `GET /organizations/:slug/found-reports` é a lista pública do perfil; os encontrados fechados da organização continuam em `GET /me/found-reports`.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
