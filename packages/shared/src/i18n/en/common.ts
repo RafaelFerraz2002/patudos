@@ -33,6 +33,11 @@ export const common: DeepStringify<typeof ptCommon> = {
   },
   feed: { emptyTitle: 'No posts yet', emptyBody: 'Follow animals to see their posts here.' },
   profile: { emptyTitle: 'No account yet', emptyBody: 'Create an account to add your pets.' },
+  legal: {
+    privacy: 'Privacy policy',
+    terms: 'Terms of use',
+    opensBrowser: 'Opens in the browser',
+  },
   errors: {
     VALIDATION_ERROR: 'Some fields are not valid.',
     UNAUTHORIZED: 'You need to sign in.',

@@ -38,6 +38,11 @@ export const common = {
     emptyTitle: 'Ainda não tens conta',
     emptyBody: 'Cria uma conta para adicionares os teus animais.',
   },
+  legal: {
+    privacy: 'Política de privacidade',
+    terms: 'Termos de utilização',
+    opensBrowser: 'Abre no navegador',
+  },
   errors: {
     VALIDATION_ERROR: 'Alguns campos não estão corretos.',
     UNAUTHORIZED: 'Precisas de iniciar sessão.',

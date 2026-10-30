@@ -21,3 +21,5 @@ export * from './api/places.js';
 export * from './api/place-format.js';
 export * from './api/health-booklet.js';
 export * from './api/health-booklet-rules.js';
+export * from './api/admin-stats.js';
+export * from './legal.js';
