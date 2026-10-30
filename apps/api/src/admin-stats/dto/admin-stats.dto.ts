@@ -13,7 +13,8 @@ export class AdminStatsQueryDto {
       'First Lisbon calendar day (inclusive, ≥ 2020-01-01). Default: `to` − 29 days',
   })
   @IsOptional()
-  @IsString()
+  // A repeated parameter (?from=a&from=b) arrives as an array: same stable code as a bad date.
+  @IsString({ message: 'format' })
   from?: string;
 
   @ApiPropertyOptional({
@@ -22,7 +23,8 @@ export class AdminStatsQueryDto {
       'Last Lisbon calendar day (inclusive, ≤ tomorrow; range ≤ 366 days). Default: today',
   })
   @IsOptional()
-  @IsString()
+  // A repeated parameter (?from=a&from=b) arrives as an array: same stable code as a bad date.
+  @IsString({ message: 'format' })
   to?: string;
 }
 

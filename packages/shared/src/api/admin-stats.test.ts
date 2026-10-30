@@ -30,6 +30,16 @@ describe('resolveStatsRange', () => {
     });
   });
 
+  it('only from = tomorrow (a phone ahead of Lisbon): one day, like an explicit to', () => {
+    const tomorrow = '2026-10-31';
+    expect(resolveStatsRange({ from: tomorrow }, TODAY)).toEqual({
+      range: { from: tomorrow, to: tomorrow, days: 1 },
+    });
+    expect(resolveStatsRange({ from: '2026-11-01' }, TODAY)).toEqual({
+      issues: [{ field: 'from', constraint: 'order' }],
+    });
+  });
+
   it('only to: the 30 days ending there', () => {
     expect(resolveStatsRange({ to: '2024-07-31' }, TODAY)).toEqual({
       range: { from: '2024-07-02', to: '2024-07-31', days: 30 },

@@ -110,6 +110,8 @@ describe('admin stats (e2e)', () => {
 
     it.each([
       ['from=ontem', 'from', 'format'],
+      ['from=2024-07-01&from=2024-07-02', 'from', 'format'],
+      ['to=2024-07-01&to=2024-07-02', 'to', 'format'],
       ['from=2024-02-30&to=2024-03-01', 'from', 'format'],
       ['to=2024-13-01', 'to', 'format'],
       ['from=2019-12-31&to=2020-01-05', 'from', 'min'],
@@ -438,6 +440,14 @@ describe('admin stats (e2e)', () => {
 
       const suspended = await stats();
       expect(suspended.now).toEqual(before.now);
+
+      // A suspended account's zone switched back on (script, future unsuspend) still notifies
+      // nobody, so it is not counted either (same predicate as the push fan-out).
+      await prisma.alertZone.update({
+        where: { userId: bad.user.id },
+        data: { enabled: true },
+      });
+      expect((await stats()).now).toEqual(before.now);
     });
   });
 });

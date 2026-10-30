@@ -37,7 +37,8 @@ const maxIso = (a: string, b: string) => (a > b ? a : b);
 
 /**
  * Inclusive calendar days in Lisbon (decision 193). No `from`/`to` → the 30 days ending today;
- * only `from` → up to today; only `to` → the 30 days ending there (never before 2020-01-01).
+ * only `from` → up to today (up to `from` when it is tomorrow, the same tolerance as `to`);
+ * only `to` → the 30 days ending there (never before 2020-01-01).
  * `todayIso` is Lisbon's day on the server; `to` may be tomorrow (an admin outside Portugal
  * near midnight), like the health booklet.
  */
@@ -49,14 +50,15 @@ export function resolveStatsRange(input: StatsRangeInput, todayIso: string): Sta
   if (hasTo && !isValidIsoDate(input.to)) issues.push({ field: 'to', constraint: 'format' });
   if (issues.length) return { issues };
 
-  const to = hasTo ? input.to! : todayIso;
+  const tomorrow = addDaysIso(todayIso, 1);
+  const to = hasTo ? input.to! : hasFrom && input.from === tomorrow ? tomorrow : todayIso;
   const from = hasFrom
     ? input.from!
     : maxIso(addDaysIso(to, -(STATS_DEFAULT_DAYS - 1)), STATS_MIN_DATE);
 
   if (hasFrom && from < STATS_MIN_DATE) issues.push({ field: 'from', constraint: 'min' });
   if (to < STATS_MIN_DATE) issues.push({ field: 'to', constraint: 'min' });
-  if (to > addDaysIso(todayIso, 1)) issues.push({ field: 'to', constraint: 'max' });
+  if (to > tomorrow) issues.push({ field: 'to', constraint: 'max' });
   if (issues.length) return { issues };
 
   const days = daysBetweenIso(from, to) + 1;

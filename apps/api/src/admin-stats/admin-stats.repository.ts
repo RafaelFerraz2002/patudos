@@ -68,8 +68,10 @@ export class AdminStatsRepository {
         (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY n) FROM s)::float8
           AS "sightingsPerAlertMedian",
         (SELECT count(*)::int FROM "LostAlert" WHERE status = 'ACTIVE') AS "activeAlertsNow",
-        (SELECT count(*)::int FROM "AlertZone" WHERE enabled AND location IS NOT NULL)
-          AS "activeAlertZonesNow",
+        -- Same predicate as the push fan-out (alert-zone.geo.repository usersCovering).
+        (SELECT count(*)::int FROM "AlertZone" z JOIN "User" u ON u.id = z."userId"
+           WHERE z.enabled AND z.location IS NOT NULL AND u.status <> 'SUSPENDED'
+        ) AS "activeAlertZonesNow",
         (SELECT count(*)::int FROM "User" u, b
            WHERE u."createdAt" >= b.lo AND u."createdAt" < b.hi
         ) AS "usersCreated",
