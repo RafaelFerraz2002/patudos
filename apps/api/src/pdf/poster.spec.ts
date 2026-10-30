@@ -2,7 +2,11 @@ import QRCode from 'qrcode';
 import sharp from 'sharp';
 import { type AlertRow } from '../alerts/alert.mapper.js';
 import { type StorageService } from '../storage/storage.service.js';
-import { formatPosterDate, PosterService } from './poster.service.js';
+import {
+  formatPosterDate,
+  formatPosterReward,
+  PosterService,
+} from './poster.service.js';
 
 const SHARE_URL = 'http://localhost:3001/a/bolinhas-abc123';
 const created = new Date('2026-09-20T10:00:00.000Z');
@@ -145,5 +149,25 @@ describe('formatPosterDate', () => {
     expect(formatPosterDate(new Date('2026-01-05T23:05:00.000Z'))).toBe(
       '05/01/2026 23:05',
     );
+  });
+});
+
+describe('formatPosterReward', () => {
+  /** Intl separates with (narrow) no-break spaces; compare with plain ones. */
+  const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+
+  it('uses a decimal comma and a trailing euro sign in pt-PT', () => {
+    expect(plain(formatPosterReward(5000, 'pt-PT'))).toBe('50,00 €');
+    expect(plain(formatPosterReward(5050, 'pt-PT'))).toBe('50,50 €');
+    expect(plain(formatPosterReward(150_000, 'pt-PT'))).toBe('1500,00 €');
+    expect(plain(formatPosterReward(1_500_000, 'pt-PT'))).toBe('15 000,00 €');
+  });
+
+  it('uses the British format in English', () => {
+    expect(formatPosterReward(5000, 'en')).toBe('€50.00');
+  });
+
+  it('only uses characters the standard PDF fonts can draw (no narrow no-break space)', () => {
+    expect(formatPosterReward(1_500_000, 'pt-PT')).not.toMatch(/\u202f/);
   });
 });

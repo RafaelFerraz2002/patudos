@@ -34,6 +34,25 @@ export function formatPosterDate(date: Date): string {
   return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
 }
 
+const rewardFormats = {
+  'pt-PT': new Intl.NumberFormat('pt-PT', {
+    style: 'currency',
+    currency: 'EUR',
+  }),
+  en: new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }),
+} as const;
+
+/**
+ * Reward as the poster's readers write money: "50,00 €" in pt-PT, "€50.00" in English. The
+ * standard PDF fonts (WinAnsi) have no narrow no-break space, so it becomes a plain one.
+ */
+export function formatPosterReward(
+  cents: number,
+  locale: PosterLocale,
+): string {
+  return rewardFormats[locale].format(cents / 100).replace(/\u202f/g, '\u00a0');
+}
+
 // A4 portrait in points, 36 pt margins.
 const PAGE = { width: 595.28, height: 841.89, margin: 36 };
 const CONTENT_W = PAGE.width - PAGE.margin * 2;
@@ -128,7 +147,7 @@ export class PosterService {
     const lastSeen = `${t.poster.lastSeen}: ${formatPosterDate(alert.lastSeenAt)}`;
     const reward =
       alert.rewardCents !== null && alert.rewardCents > 0
-        ? `${t.poster.reward}: ${(alert.rewardCents / 100).toFixed(2)} €`
+        ? `${t.poster.reward}: ${formatPosterReward(alert.rewardCents, locale)}`
         : null;
     doc.font('Helvetica').fontSize(12);
     const lineH = doc.currentLineHeight(true) + 2;
