@@ -5,6 +5,8 @@ import { ApiClientError, apiFetch, type ApiRequestOptions } from './client';
 
 const refreshResponseSchema = z.object({ tokens: authTokensSchema });
 
+const TRANSIENT_STATUSES = new Set([408, 429]);
+
 let refreshing: Promise<AuthTokens | null> | null = null;
 
 /** Single-flight refresh: concurrent 401s share one refresh call. */
@@ -22,8 +24,14 @@ export async function refreshTokens(): Promise<AuthTokens | null> {
       await useSession.getState().setTokens(res.tokens);
       return res.tokens;
     } catch (err) {
-      // Network blips keep the session; an explicit rejection means the session is dead.
-      if (err instanceof ApiClientError && err.statusCode >= 400 && err.statusCode < 500) {
+      // Network blips, timeouts (408) and rate limits (429, e.g. many users behind one CGNAT
+      // IP) keep the session; any other rejection of the refresh means the session is dead.
+      if (
+        err instanceof ApiClientError &&
+        err.statusCode >= 400 &&
+        err.statusCode < 500 &&
+        !TRANSIENT_STATUSES.has(err.statusCode)
+      ) {
         await useSession.getState().signOut();
       }
       return null;

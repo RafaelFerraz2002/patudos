@@ -147,6 +147,14 @@ describe('POST /api/alerts/[slug]/sightings', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('answers a future seenAt with the API code (SEEN_AT_IN_FUTURE), not a generic VALIDATION_ERROR', async () => {
+    const res = await POST(request({ ...validBody, seenAt: '2099-01-01T00:00:00.000Z' }), ctx);
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ statusCode: 422, code: 'SEEN_AT_IN_FUTURE' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('answers 502 UPSTREAM when the API cannot be reached', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 

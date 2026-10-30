@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ANIMAL_ERROR_CODES,
   type CursorPage,
@@ -14,6 +15,7 @@ import {
   decodeCursor,
   toPage,
 } from '../common/pagination/cursor.js';
+import { type Env } from '../config/env.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
@@ -26,7 +28,7 @@ import {
   type PostVisibility,
   type UpdatePostDto,
 } from './dto/post.dto.js';
-import { fuzzLatLng, type LatLng } from './geo.js';
+import { fuzzPostLocation, type LatLng } from './geo.js';
 import { postInclude, type PostRow, toPostDto } from './post.mapper.js';
 import { visibleWhere } from './post-visibility.js';
 
@@ -41,14 +43,19 @@ export function postNotFound(): AppError {
 @Injectable()
 export class PostsService {
   readonly include: ReturnType<typeof postInclude>;
+  private readonly fuzzSecret: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly storage: StorageService,
     private readonly blocks: BlocksService,
+    config: ConfigService<Env, true>,
   ) {
     this.include = postInclude(users);
+    this.fuzzSecret =
+      config.get('GEO_FUZZ_SECRET', { infer: true }) ??
+      config.get('JWT_ACCESS_SECRET', { infer: true });
   }
 
   // ---------- reads shared by every controller ----------
@@ -128,10 +135,21 @@ export class PostsService {
         visibility: dto.visibility,
         animalIds,
         photoIds,
-        location: dto.location ? fuzzLatLng(dto.location) : null,
+        location: dto.location
+          ? this.storedLocation(authorId, dto.location)
+          : null,
       }),
     );
     return this.get(id, authorId);
+  }
+
+  /**
+   * The only point ever stored for a post: deterministic per (author, 500 m cell), so N posts
+   * from home store one and the same point and averaging them gives nothing (CODE-01, PLAN §8
+   * decision 44). Public so the seed stores its posts the same way.
+   */
+  storedLocation(authorId: string, location: LatLng): LatLng {
+    return fuzzPostLocation(location, authorId, this.fuzzSecret);
   }
 
   /**
@@ -238,11 +256,24 @@ export class PostsService {
         where: { postId: id },
         select: { animalId: true },
       });
-      await tx.post.delete({ where: { id } });
-      await tx.animal.updateMany({
-        where: { id: { in: tagged.map((t) => t.animalId) } },
-        data: { postsCount: { decrement: 1 } },
+      // A post hidden by moderation already left postsCount (reports.service#hideTarget).
+      // The conditional delete re-checks hiddenAt under the row lock, so a hide racing with
+      // this delete cannot make both decrement.
+      const { count: visible } = await tx.post.deleteMany({
+        where: { id, hiddenAt: null },
       });
+      if (!visible) {
+        await tx.post.deleteMany({ where: { id } });
+        return;
+      }
+      if (tagged.length)
+        await tx.animal.updateMany({
+          where: {
+            id: { in: tagged.map((t) => t.animalId) },
+            postsCount: { gt: 0 },
+          },
+          data: { postsCount: { decrement: 1 } },
+        });
     });
   }
 
@@ -251,12 +282,13 @@ export class PostsService {
   async like(userId: string, postId: string): Promise<void> {
     await this.findVisibleOrThrow(postId, userId);
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.like.findUnique({
-        where: { userId_postId: { userId, postId } },
-        select: { userId: true },
+      // ON CONFLICT DO NOTHING: a double tap (two parallel requests) is idempotent instead of
+      // a P2002 500, and only the request that inserted the row bumps the counter.
+      const { count } = await tx.like.createMany({
+        data: [{ userId, postId }],
+        skipDuplicates: true,
       });
-      if (existing) return;
-      await tx.like.create({ data: { userId, postId } });
+      if (count === 0) return;
       await tx.post.update({
         where: { id: postId },
         data: { likesCount: { increment: 1 } },

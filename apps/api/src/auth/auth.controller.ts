@@ -7,7 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Public } from '../common/auth/index.js';
-import { AuthThrottle } from '../common/throttle.js';
+import { AuthThrottle, RefreshThrottle } from '../common/throttle.js';
 import { AuthService } from './auth.service.js';
 import {
   AuthResponseDto,
@@ -40,6 +40,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @RefreshThrottle()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AuthResponseDto })
   refresh(@Body() dto: RefreshDto) {
@@ -47,6 +48,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @RefreshThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
   async logout(@Body() dto: LogoutDto) {

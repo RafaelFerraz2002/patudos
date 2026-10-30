@@ -50,11 +50,13 @@ export class FollowsService {
       );
     }
     await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.follow.findUnique({
-        where: { userId_animalId: { userId, animalId } },
+      // ON CONFLICT DO NOTHING: parallel follows are idempotent instead of a P2002 500, and
+      // only the request that inserted the row bumps the counter.
+      const { count } = await tx.follow.createMany({
+        data: [{ userId, animalId }],
+        skipDuplicates: true,
       });
-      if (existing) return;
-      await tx.follow.create({ data: { userId, animalId } });
+      if (count === 0) return;
       await tx.animal.update({
         where: { id: animalId },
         data: { followersCount: { increment: 1 } },

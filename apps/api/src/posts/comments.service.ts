@@ -91,12 +91,19 @@ export class CommentsService {
       );
     }
     await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.comment.deleteMany({ where: { id: row.id } });
-      if (count > 0)
-        await tx.post.update({
-          where: { id: row.postId },
-          data: { commentsCount: { decrement: count } },
-        });
+      // A comment hidden by moderation already left commentsCount; the conditional delete
+      // re-checks hiddenAt under the row lock (same reasoning as PostsService#remove).
+      const { count: visible } = await tx.comment.deleteMany({
+        where: { id: row.id, hiddenAt: null },
+      });
+      if (!visible) {
+        await tx.comment.deleteMany({ where: { id: row.id } });
+        return;
+      }
+      await tx.post.updateMany({
+        where: { id: row.postId, commentsCount: { gt: 0 } },
+        data: { commentsCount: { decrement: 1 } },
+      });
     });
   }
 }

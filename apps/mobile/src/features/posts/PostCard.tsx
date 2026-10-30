@@ -26,7 +26,7 @@ interface Props {
   post: Post;
   /** `feed` truncates the caption and opens the detail on tap; `detail` shows everything. */
   variant: 'feed' | 'detail';
-  /** Shows "≈ 1,2 km" when the post carries a distance (nearby feed). */
+  /** Shows "≈ 2 km" when the post carries a distance (nearby feed: whole km, minimum 1). */
   showDistance?: boolean;
   /** Detail screen: leave after the post was deleted. */
   onDeleted?: () => void;

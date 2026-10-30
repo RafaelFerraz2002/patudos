@@ -3,6 +3,8 @@ import { ApiClientError } from '@/api/client';
 import {
   type AlertFieldErrors,
   alertIssuesToErrors,
+  isSeenAtCode,
+  seenAtCodeMessage,
   type SightingFieldErrors,
   sightingIssuesToErrors,
 } from './form-mapping';
@@ -52,7 +54,10 @@ export function describeAlertError(err: unknown, t: Translate): DescribedError<A
   return { fieldErrors: {}, message: codeMessage(err, 'alerts.form', t) };
 }
 
-/** `POST /alerts/:id/sightings` failure → field errors and/or a message. */
+/**
+ * `POST /alerts/:id/sightings` failure → field errors and/or a message. `SEEN_AT_IN_FUTURE` /
+ * `SEEN_AT_BEFORE_LOSS` go under the date field, with the text the form's own check shows.
+ */
 export function describeSightingError(
   err: unknown,
   t: Translate,
@@ -63,6 +68,9 @@ export function describeSightingError(
   if (err.code === COMMON_ERROR_CODES.VALIDATION_ERROR) {
     const fieldErrors = sightingIssuesToErrors(fieldDetails(err.details));
     if (Object.keys(fieldErrors).length > 0) return { fieldErrors, message: null };
+  }
+  if (isSeenAtCode(err.code)) {
+    return { fieldErrors: { seenAt: seenAtCodeMessage(err.code) }, message: null };
   }
   return { fieldErrors: {}, message: codeMessage(err, 'sightings.form', t) };
 }

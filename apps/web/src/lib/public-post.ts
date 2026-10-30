@@ -1,4 +1,4 @@
-import { publicSightingCreatedSchema } from '@patudos/shared';
+import { ALERT_ERROR_CODES, publicSightingCreatedSchema } from '@patudos/shared';
 import type { ZodType } from 'zod';
 import { apiPost, ApiRequestError, visitorIp } from './api';
 
@@ -8,6 +8,15 @@ function validationError(details: { field: string; constraints: string[] }[]) {
     { status: 422 },
   );
 }
+
+/**
+ * Zod refines whose message is an API error code (`seenAt` bounds): answered with that code,
+ * like the API would, so the form shows the same message whichever side caught it.
+ */
+const CODED_ISSUES = new Set<string>([
+  ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE,
+  ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS,
+]);
 
 /**
  * Shared body of the anonymous form route handlers: validate with the shared zod schema,
@@ -30,6 +39,11 @@ export async function forwardPublicPost(
 
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
+    const { issues } = parsed.error;
+    if (issues.every((issue) => CODED_ISSUES.has(issue.message))) {
+      const code = issues[0]!.message;
+      return Response.json({ statusCode: 422, code, message: code }, { status: 422 });
+    }
     const byField = new Map<string, string[]>();
     for (const issue of parsed.error.issues) {
       const field = issue.path.join('.') || 'body';

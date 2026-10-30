@@ -1,10 +1,13 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 /**
  * Pure geographic helpers. The exact point where a post was made is never stored:
- * `fuzzLatLng` moves it 100–300 m in a random direction before it reaches the DB.
- * Public lost & found points use `fuzzDeterministic` instead, so republishing the same
- * point never yields fresh samples that could be averaged back to the original.
+ * `fuzzPostLocation` reduces it to its 500 m cell and moves it 550–750 m from the cell centre
+ * with an offset derived from the author, the cell and GEO_FUZZ_SECRET, so posts from home
+ * share one stored point and give no samples to average. The alert zone uses
+ * `fuzzDeterministic` with a per-user seed for the same reason. `fuzzLatLng` (random per
+ * write) is kept for sightings and found reports, whose points come from different people
+ * and places.
  */
 export interface LatLng {
   lat: number;
@@ -66,14 +69,61 @@ export function fuzzDeterministic(
   const u1 = digest.readUInt32BE(4) / 2 ** 32;
   const bearing = u0 * 2 * Math.PI;
   const distance = opts.minM + u1 * (opts.maxM - opts.minM);
-  const moved = offset(point, distance, bearing);
+  return snapToGrid(offset(point, distance, bearing), opts.gridM);
+}
 
-  const latStep = opts.gridM / METRES_PER_DEG_LAT;
-  const lat = clamp(Math.round(moved.lat / latStep) * latStep, -90, 90);
+/** Snaps `point` to the nearest node of a `gridM`-metre grid (lng step depends on lat). */
+export function snapToGrid(point: LatLng, gridM: number): LatLng {
+  const latStep = gridM / METRES_PER_DEG_LAT;
+  const lat = clamp(Math.round(point.lat / latStep) * latStep, -90, 90);
   const lngStep =
-    opts.gridM / (METRES_PER_DEG_LAT * Math.max(Math.cos(lat * DEG), 1e-9));
-  const lng = wrapLng(Math.round(moved.lng / lngStep) * lngStep);
+    gridM / (METRES_PER_DEG_LAT * Math.max(Math.cos(lat * DEG), 1e-9));
+  const lng = wrapLng(Math.round(point.lng / lngStep) * lngStep);
   return { lat, lng };
+}
+
+export interface PostFuzzOptions {
+  /** Cell size in metres: every point of one cell gives the same output. */
+  cellM: number;
+  /** Minimum offset in metres from the cell centre. */
+  minM: number;
+  /** Maximum offset in metres from the cell centre. */
+  maxM: number;
+}
+
+/**
+ * 500 m cells. The offset starts beyond the cell half-diagonal (~354 m), so any point of the
+ * cell ends up at least ~195 m from where it really was (and at most ~1.1 km): with a 300 m
+ * minimum a point near a corner could land right next to itself.
+ */
+export const POST_FUZZ: PostFuzzOptions = { cellM: 500, minM: 550, maxM: 750 };
+
+/**
+ * Deterministic fuzz for post locations. The input is reduced to the centre of its `cellM`
+ * cell and moved by a bearing and distance (minM..maxM) taken from
+ * `HMAC-SHA256(secret, authorId + cell)`. There is no second snap; the result is only rounded
+ * to 5 decimals (~1 m). Every post of one author from one cell stores exactly the same point,
+ * so averaging them gives nothing; GPS jitter that crosses into a neighbouring cell gives that
+ * cell's centre plus its own offset, which reveals no more than the cell. Each cell has its own
+ * offset (knowing one real place of the author does not reveal the others), and different
+ * authors or secrets get different offsets. `secret` is GEO_FUZZ_SECRET.
+ */
+export function fuzzPostLocation(
+  point: LatLng,
+  authorId: string,
+  secret: string,
+  opts: PostFuzzOptions = POST_FUZZ,
+): LatLng {
+  const centre = snapToGrid(point, opts.cellM);
+  const cellKey = `${centre.lat.toFixed(6)},${centre.lng.toFixed(6)}`;
+  const digest = createHmac('sha256', secret)
+    .update(`post:${authorId}:${cellKey}`)
+    .digest();
+  const bearing = (digest.readUInt32BE(0) / 2 ** 32) * 2 * Math.PI;
+  const distance =
+    opts.minM + (digest.readUInt32BE(4) / 2 ** 32) * (opts.maxM - opts.minM);
+  const out = offset(centre, distance, bearing);
+  return { lat: round5(out.lat), lng: round5(out.lng) };
 }
 
 /** Great-circle distance in metres (haversine). */
@@ -89,6 +139,18 @@ export function haversineM(a: LatLng, b: LatLng): number {
 /** Metres → kilometres rounded to one decimal (what the nearby feed returns). */
 export function metresToKm1(metres: number): number {
   return Math.round(metres / 100) / 10;
+}
+
+/**
+ * Metres → whole kilometres, never below 1 (the "Perto de ti" feed): a sub-km distance
+ * would let a caller measure the stored point precisely from a few query points.
+ */
+export function metresToWholeKm(metres: number): number {
+  return Math.max(1, Math.round(metres / 1000));
+}
+
+function round5(v: number): number {
+  return Math.round(v * 1e5) / 1e5;
 }
 
 function clamp(v: number, min: number, max: number): number {

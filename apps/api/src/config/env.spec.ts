@@ -18,6 +18,20 @@ describe('validateEnv', () => {
     expect(env.CORS_ORIGINS).toEqual([]);
     expect(env.S3_FORCE_PATH_STYLE).toBe(true);
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
+    expect(env.REFRESH_REUSE_GRACE_SECONDS).toBe(30);
+    expect(env.THROTTLE_AUTH_LIMIT).toBe(10);
+    expect(env.THROTTLE_REFRESH_LIMIT).toBe(60);
+    expect(env.THROTTLE_ACCOUNT_DELETE_LIMIT).toBe(5);
+  });
+
+  it('accepts 0 for REFRESH_REUSE_GRACE_SECONDS (window off) but not negatives', () => {
+    expect(
+      validateEnv({ ...valid, REFRESH_REUSE_GRACE_SECONDS: '0' })
+        .REFRESH_REUSE_GRACE_SECONDS,
+    ).toBe(0);
+    expect(() =>
+      validateEnv({ ...valid, REFRESH_REUSE_GRACE_SECONDS: '-1' }),
+    ).toThrow(/REFRESH_REUSE_GRACE_SECONDS/);
   });
 
   it('applies the lost & found defaults', () => {

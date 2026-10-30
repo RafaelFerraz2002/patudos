@@ -67,6 +67,10 @@ async function setup(prepare: () => Prepared<Field> = () => ({ body: { ok: true 
       fallbackMessage: 'generic',
       prepare,
       onSuccess,
+      codeFields: {
+        SEEN_AT_IN_FUTURE: { field: 'seenAt', message: 'future message' },
+        SEEN_AT_BEFORE_LOSS: { field: 'seenAt', message: 'before loss message' },
+      },
     }),
   );
   hook.result.current.statusRef.current = statusEl;
@@ -148,6 +152,19 @@ describe('usePublicForm', () => {
     fetchMock.mockResolvedValueOnce(new Response('oops', { status: 500 }));
     await submit();
     expect(hook.result.current.status?.text).toBe('generic');
+  });
+
+  it('shows field-specific API codes under their field (codeFields)', async () => {
+    fetchMock.mockResolvedValue(
+      json(422, { statusCode: 422, code: 'SEEN_AT_BEFORE_LOSS', message: 'too early' }),
+    );
+    const { hook, submit } = await setup();
+    await submit();
+
+    // The form's own message for the code (the one its client-side check shows too).
+    expect(hook.result.current.fieldErrors).toEqual({ seenAt: 'before loss message' });
+    expect(hook.result.current.status).toEqual({ ok: false, text: copy.form.fixErrors });
+    expect(document.activeElement?.id).toBe('sighting-seenAt');
   });
 
   it('resets the form, calls onSuccess and focuses the thanks message', async () => {

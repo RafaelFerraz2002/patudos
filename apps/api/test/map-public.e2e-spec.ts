@@ -432,6 +432,50 @@ describe('map & public alert endpoints (e2e)', () => {
         .expect(404);
     });
 
+    it('bounds the anonymous seenAt like the app (SEEN_AT_IN_FUTURE / SEEN_AT_BEFORE_LOSS); have-it is stamped now', async () => {
+      const lastSeenAt = Date.now() - 3 * 86_400_000;
+      const dog = await lostDog(remoteSpot(), 'Relógio', {
+        lastSeenAt: new Date(lastSeenAt).toISOString(),
+      });
+      const url = publicUrl(dog.alert.publicSlug);
+      const location = { lat: 41.16, lng: -8.63 };
+      const future = await http()
+        .post(`${url}/sightings`)
+        .send({ seenAt: '2099-01-01T00:00:00.000Z', location })
+        .expect(422);
+      expect(future.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE);
+      const before = await http()
+        .post(`${url}/sightings`)
+        .send({
+          seenAt: new Date(lastSeenAt - 8 * 86_400_000).toISOString(),
+          location,
+        })
+        .expect(422);
+      expect(before.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS);
+      expect(
+        await prisma.sighting.count({ where: { alertId: dog.alert.id } }),
+      ).toBe(0);
+
+      await http()
+        .post(`${url}/sightings`)
+        .send({ seenAt: minutesAgo(5), location })
+        .expect(201);
+      // "Encontrei este animal" has no client date: the server's clock is always in range.
+      await http()
+        .post(`${url}/have-it`)
+        .send({ note: 'Está aqui comigo' })
+        .expect(201);
+      const rows = await prisma.sighting.findMany({
+        where: { alertId: dog.alert.id },
+        select: { kind: true, seenAt: true },
+      });
+      expect(rows.map((r) => r.kind).sort()).toEqual(['HAVE_IT', 'SEEN']);
+      for (const r of rows) {
+        expect(r.seenAt.getTime()).toBeLessThanOrEqual(Date.now());
+        expect(r.seenAt.getTime()).toBeGreaterThan(lastSeenAt);
+      }
+    });
+
     it('POST /public/alerts/:slug/have-it notifies the owner; the phone is only shown to them', async () => {
       const spot = remoteSpot();
       const dog = await lostDog(spot);

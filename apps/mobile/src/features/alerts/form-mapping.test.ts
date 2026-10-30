@@ -4,6 +4,7 @@ import {
   eurosToCents,
   formatEuros,
   presetToIso,
+  sightingIssuesToErrors,
   validateAlertForm,
   validateSightingForm,
 } from './form-mapping';
@@ -201,9 +202,51 @@ describe('validateSightingForm', () => {
     });
   });
 
-  it('rejects a sighting in the future', () => {
+  it('rejects a sighting more than 5 min in the future, with the API code message', () => {
     expect(
       validateSightingForm({ ...sighting, seenAt: '2026-09-26T15:00:00.000Z' }, NOW),
-    ).toMatchObject({ ok: false, errors: { seenAt: { key: 'sightings.form.errors.seenAt' } } });
+    ).toMatchObject({
+      ok: false,
+      errors: { seenAt: { key: 'sightings.form.errors.SEEN_AT_IN_FUTURE' } },
+    });
+    // Clock-skew tolerance, like the API.
+    expect(
+      validateSightingForm({ ...sighting, seenAt: '2026-09-26T12:04:00.000Z' }, NOW),
+    ).toMatchObject({ ok: true });
+  });
+
+  it('applies the API lower bound: at most 7 days before the alert lastSeenAt', () => {
+    const lastSeenAt = '2026-09-25T12:00:00.000Z';
+    // Six days before the reported loss: the owner published late — accepted.
+    expect(
+      validateSightingForm({ ...sighting, seenAt: '2026-09-19T12:00:00.000Z' }, NOW, lastSeenAt),
+    ).toMatchObject({ ok: true });
+    expect(
+      validateSightingForm({ ...sighting, seenAt: '2026-09-18T11:59:00.000Z' }, NOW, lastSeenAt),
+    ).toEqual({
+      ok: false,
+      errors: { seenAt: { key: 'sightings.form.errors.SEEN_AT_BEFORE_LOSS' } },
+    });
+    // Without the alert date only the future bound applies.
+    expect(
+      validateSightingForm({ ...sighting, seenAt: '2026-01-01T00:00:00.000Z' }, NOW),
+    ).toMatchObject({ ok: true });
+  });
+});
+
+describe('sightingIssuesToErrors', () => {
+  it('keeps the SEEN_AT_* code of a zod refine on the date field', () => {
+    expect(
+      sightingIssuesToErrors([
+        { path: ['seenAt'], message: 'SEEN_AT_IN_FUTURE' },
+        { path: ['location', 'lat'], message: 'Too big' },
+      ]),
+    ).toEqual({
+      seenAt: { key: 'sightings.form.errors.SEEN_AT_IN_FUTURE' },
+      location: { key: 'sightings.form.errors.location' },
+    });
+    expect(sightingIssuesToErrors([{ path: ['seenAt'], message: 'Invalid ISO datetime' }])).toEqual(
+      { seenAt: { key: 'sightings.form.errors.seenAt' } },
+    );
   });
 });

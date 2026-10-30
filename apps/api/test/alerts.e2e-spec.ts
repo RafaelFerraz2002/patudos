@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import {
+  ALERT_ERROR_CODES,
   alertPageSchema,
   alertSchema,
   markAlertFoundResponseSchema,
@@ -27,6 +28,7 @@ import {
   makeAdmin,
   minutesAgo,
   registerUser,
+  TEST_PASSWORD,
   type TestUser,
   uploadTestPhoto,
 } from './helpers.js';
@@ -763,6 +765,58 @@ describe('alerts & sightings (e2e)', () => {
   // ---------- sightings ----------
 
   describe('sightings', () => {
+    it('deleting the reporter account erases their note and exact point; the sighting stays on the public point', async () => {
+      const { owner, animal } = await ownerWithAnimal('Apagado');
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const witness = await registerUser(app);
+      const exact = north(PORTO, 600);
+      const created = await createTestSighting(app, witness.auth, alert.id, {
+        location: exact,
+        note: 'Moro no 3.º esquerdo, ligue 912345678',
+      });
+      const keeper = await registerUser(app);
+      const kept = await createTestSighting(app, keeper.auth, alert.id, {
+        location: exact,
+        note: 'Outra testemunha',
+      });
+
+      await http()
+        .delete('/v1/me')
+        .set(witness.auth)
+        .send({ password: TEST_PASSWORD })
+        .expect(204);
+
+      const row = await prisma.sighting.findUniqueOrThrow({
+        where: { id: created.id },
+      });
+      expect(row).toMatchObject({
+        reporterId: null,
+        note: null,
+        contactPhone: null,
+        ipHash: null,
+      });
+      const [geo] = await prisma.$queryRaw<{ same: boolean }[]>`
+        SELECT ST_Equals(location::geometry, "publicLocation"::geometry) AS same
+        FROM "Sighting" WHERE id = ${created.id}::uuid`;
+      expect(geo!.same).toBe(true);
+
+      const own = sightingPageSchema.parse(
+        (
+          await http()
+            .get(`/v1/alerts/${alert.id}/sightings`)
+            .set(owner.auth)
+            .expect(200)
+        ).body,
+      );
+      const erased = own.items.find((i) => i.id === created.id)!;
+      expect(erased).toMatchObject({ note: null, reporter: null });
+      expect(haversineM(erased.location, exact)).toBeGreaterThan(50);
+      // Other people's sightings keep everything.
+      const other = own.items.find((i) => i.id === kept.id)!;
+      expect(other.note).toBe('Outra testemunha');
+      expect(haversineM(other.location, exact)).toBeLessThan(1);
+    });
+
     it('the owner cannot report a sighting on their own alert (422)', async () => {
       const { owner, animal } = await ownerWithAnimal();
       const alert = await createTestAlert(app, owner.auth, animal.id);
@@ -772,6 +826,49 @@ describe('alerts & sightings (e2e)', () => {
         .send({ seenAt: minutesAgo(5), location: PORTO })
         .expect(422);
       expect(res.body.code).toBe('CANNOT_SIGHT_OWN_ALERT');
+    });
+
+    it('bounds seenAt: at most 5 min ahead (SEEN_AT_IN_FUTURE) and not over 7 days before lastSeenAt (SEEN_AT_BEFORE_LOSS)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const lastSeenAt = Date.now() - 3 * 86_400_000;
+      const alert = await createTestAlert(app, owner.auth, animal.id, {
+        lastSeenAt: new Date(lastSeenAt).toISOString(),
+      });
+      const sighter = await registerUser(app);
+      const post = (seenAt: Date | string) =>
+        http()
+          .post(`/v1/alerts/${alert.id}/sightings`)
+          .set(sighter.auth)
+          .send({
+            seenAt: typeof seenAt === 'string' ? seenAt : seenAt.toISOString(),
+            location: PORTO,
+          });
+
+      for (const future of [
+        new Date(Date.now() + 10 * 60_000),
+        '2099-01-01T00:00:00.000Z',
+      ]) {
+        const res = await post(future).expect(422);
+        expect(res.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_IN_FUTURE);
+      }
+      for (const before of [
+        new Date(lastSeenAt - 8 * 86_400_000),
+        '1970-01-01T00:00:00.000Z',
+      ]) {
+        const res = await post(before).expect(422);
+        expect(res.body.code).toBe(ALERT_ERROR_CODES.SEEN_AT_BEFORE_LOSS);
+      }
+      expect(
+        await prisma.sighting.count({ where: { alertId: alert.id } }),
+      ).toBe(0);
+
+      // Inside the tolerances: clock skew ahead, and days before the reported loss (the owner
+      // published late; the alert form defaults lastSeenAt to "now").
+      await post(new Date(Date.now() + 2 * 60_000)).expect(201);
+      await post(new Date(lastSeenAt - 6 * 86_400_000)).expect(201);
+      expect(
+        await prisma.sighting.count({ where: { alertId: alert.id } }),
+      ).toBe(2);
     });
 
     it('creates a sighting with a photo; the owner sees the exact point, everyone else a fuzzed one', async () => {

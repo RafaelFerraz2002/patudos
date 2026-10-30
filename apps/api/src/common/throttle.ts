@@ -18,8 +18,17 @@ export const perHour = (envName: string, fallback: number) =>
     },
   });
 
-/** Stricter per-IP limit for auth endpoints. */
+/** Stricter per-IP limit for auth endpoints (login, register, password reset). */
 export const AuthThrottle = () => perMinute('THROTTLE_AUTH_LIMIT', 10);
+/**
+ * Per-IP limit for POST /auth/refresh and /auth/logout. Higher than AuthThrottle: many users
+ * share one public IP (mobile CGNAT, school Wi-Fi) and the refresh token is an opaque 32-byte
+ * secret, so there is nothing to brute-force here.
+ */
+export const RefreshThrottle = () => perMinute('THROTTLE_REFRESH_LIMIT', 60);
+/** DELETE /me checks the password: keep it from becoming a password oracle (per user). */
+export const AccountDeleteThrottle = () =>
+  perHour('THROTTLE_ACCOUNT_DELETE_LIMIT', 5);
 
 // --- Lost & found ---
 export const AlertsThrottle = () => perHour('THROTTLE_ALERTS_LIMIT', 10);

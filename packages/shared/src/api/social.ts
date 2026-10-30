@@ -40,7 +40,7 @@ export const postSchema = z.object({
   commentsCount: z.number().int(),
   /** False for anonymous callers. */
   likedByMe: z.boolean(),
-  /** Only on the nearby feed; rounded to 0.1 km. */
+  /** Only on the nearby feed; whole km, at least 1. */
   distanceKm: z.number().nullable().optional(),
   createdAt: z.iso.datetime(),
 });
@@ -77,8 +77,10 @@ export const createCommentBodySchema = z.object({
 export const nearbyFeedQuerySchema = cursorQuerySchema.extend({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
+  /** Whole km only: a decimal radius would turn the radius filter into a distance oracle. */
   radiusKm: z.coerce
     .number()
+    .int()
     .min(NEARBY_RADIUS_KM.min)
     .max(NEARBY_RADIUS_KM.max)
     .default(NEARBY_RADIUS_KM.default),

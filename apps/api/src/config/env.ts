@@ -29,6 +29,10 @@ const baseSchema = z.object({
   THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(120),
   /** Rate limit for auth endpoints (requests per minute per IP). */
   THROTTLE_AUTH_LIMIT: z.coerce.number().int().positive().default(10),
+  /** POST /auth/refresh and /auth/logout (requests per minute per IP; shared CGNAT IPs). */
+  THROTTLE_REFRESH_LIMIT: z.coerce.number().int().positive().default(60),
+  /** DELETE /me, which checks the password (requests per hour per user). */
+  THROTTLE_ACCOUNT_DELETE_LIMIT: z.coerce.number().int().positive().default(5),
   /** Rate limit for POST /reports (requests per minute per user). */
   THROTTLE_REPORT_LIMIT: z.coerce.number().int().positive().default(10),
   /** Rate limits for creating posts / comments (requests per minute per user). */
@@ -60,6 +64,12 @@ const baseSchema = z.object({
     .positive()
     .default(15 * 60),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  /**
+   * Seconds after a rotation during which presenting the token that was just rotated answers
+   * 401 without revoking its family (a lost response being retried, or parallel refreshes).
+   * Later reuse is treated as theft and revokes the family. 0 disables the window.
+   */
+  REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(15),
 
   // --- Object storage (S3 compatible) ---

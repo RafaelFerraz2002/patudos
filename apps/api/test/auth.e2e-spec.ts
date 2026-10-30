@@ -5,6 +5,7 @@ import {
   privateUserSchema,
 } from '@patudos/shared';
 import request from 'supertest';
+import { hashToken } from '../src/auth/token.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './create-app.js';
 import {
@@ -94,6 +95,7 @@ describe('auth (e2e)', () => {
   });
 
   it('rotates refresh tokens and revokes the whole family when an old one is reused', async () => {
+    const prisma = app.get(PrismaService);
     const { tokens } = await registerUser(app);
 
     const first = await http()
@@ -107,7 +109,11 @@ describe('auth (e2e)', () => {
       .set('Authorization', `Bearer ${second.accessToken}`)
       .expect(200);
 
-    // Replay of the already-rotated token → theft suspected → family revoked.
+    // Past the window, a replay of a rotated token → theft suspected → family revoked.
+    await prisma.refreshToken.update({
+      where: { tokenHash: hashToken(tokens.refreshToken) },
+      data: { revokedAt: new Date(Date.now() - 31_000) },
+    });
     const replay = await http()
       .post('/v1/auth/refresh')
       .send({ refreshToken: tokens.refreshToken })
@@ -117,6 +123,133 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/refresh')
       .send({ refreshToken: second.refreshToken })
       .expect(401);
+  });
+
+  it('a refresh whose response was lost can be retried with the old token inside the grace window', async () => {
+    const { tokens } = await registerUser(app);
+
+    // The server rotates T0 → T1, but the response never reaches the app (mobile timeout).
+    const lost = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+
+    // The app still only has T0 and retries: it gets a usable session back (200, not a 401
+    // that would sign it out), on the same family.
+    const retried = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    expect(retried.refreshToken).not.toBe(lost.refreshToken);
+    await http()
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${retried.accessToken}`)
+      .expect(200);
+
+    // A second lost response is recoverable too (the window counts from the first rotation).
+    const again = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    const next = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: again.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+
+    // The replacements nobody received are dead: whoever presents one holds a copy of T0's
+    // lineage that the client abandoned → theft → the whole family is revoked.
+    const stale = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: lost.refreshToken })
+      .expect(401);
+    expect(stale.body.code).toBe('INVALID_REFRESH_TOKEN');
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: next.refreshToken })
+      .expect(401);
+  });
+
+  it('inside the grace window, replaying a token whose replacement was already used revokes the family', async () => {
+    const { tokens } = await registerUser(app);
+    const second = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    // The client did receive T1 and used it: T0 has no business coming back.
+    const third = authTokensSchema.parse(
+      (
+        await http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: second.refreshToken })
+          .expect(200)
+      ).body.tokens,
+    );
+    const replay = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: tokens.refreshToken })
+      .expect(401);
+    expect(replay.body.code).toBe('INVALID_REFRESH_TOKEN');
+    // Not a lost response (the client moved on): reuse → the live branch dies with the family.
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: third.refreshToken })
+      .expect(401);
+  });
+
+  it('rotates atomically: parallel refreshes with the same token leave exactly one live token', async () => {
+    const prisma = app.get(PrismaService);
+    const { tokens, user } = await registerUser(app);
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        http()
+          .post('/v1/auth/refresh')
+          .send({ refreshToken: tokens.refreshToken }),
+      ),
+    );
+    const ok = results.filter((r) => r.status === 200);
+    const rejected = results.filter((r) => r.status !== 200);
+    expect(ok.length).toBeGreaterThanOrEqual(1);
+    for (const r of rejected) {
+      expect(r.status).toBe(401);
+      expect(r.body.code).toBe('INVALID_REFRESH_TOKEN');
+    }
+
+    // A single live branch: requests that arrive after the winner committed fall in the grace
+    // window and each replaces the previous unused token, so only one token stays usable.
+    const live = await prisma.refreshToken.findMany({
+      where: { userId: user.id, revokedAt: null },
+      select: { tokenHash: true },
+    });
+    expect(live).toHaveLength(1);
+    const winner = ok
+      .map((r) => authTokensSchema.parse(r.body.tokens))
+      .find((t) => hashToken(t.refreshToken) === live[0]!.tokenHash);
+    expect(winner).toBeDefined();
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: winner!.refreshToken })
+      .expect(200);
   });
 
   it('logout revokes the refresh token', async () => {
@@ -186,6 +319,55 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/logout')
       .send({ refreshToken: other.tokens.refreshToken, expoPushToken: 'short' })
       .expect(422);
+  });
+
+  it('reserves each reset attempt before verifying, so parallel guesses cannot exceed 5', async () => {
+    const prisma = app.get(PrismaService);
+    const { email, user } = await registerUser(app);
+    await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+    const code = /\b(\d{6})\b/.exec(await latestMailText(email))?.[1];
+    expect(code).toBeDefined();
+    const wrong = (i: number) =>
+      String((Number(code) + 1 + i) % 1_000_000).padStart(6, '0');
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        http()
+          .post('/v1/auth/password/reset')
+          .send({ email, code: wrong(i), newPassword: 'brand-new-password' }),
+      ),
+    );
+    for (const r of results) {
+      expect(r.status).toBe(400);
+      expect(r.body.code).toBe('INVALID_RESET_CODE');
+    }
+    // Only 5 guesses were checked against the hash; the rest were refused up front.
+    const reset = await prisma.passwordResetCode.findFirstOrThrow({
+      where: { userId: user.id, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(reset.attempts).toBe(5);
+    // Out of attempts: even the right code is refused now.
+    await http()
+      .post('/v1/auth/password/reset')
+      .send({ email, code, newPassword: 'brand-new-password' })
+      .expect(400);
+  });
+
+  it('accepts the right reset code only once, even with parallel requests', async () => {
+    const { email } = await registerUser(app);
+    await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+    const code = /\b(\d{6})\b/.exec(await latestMailText(email))?.[1];
+    const results = await Promise.all(
+      ['first-new-password', 'second-new-password', 'third-new-password'].map(
+        (newPassword) =>
+          http()
+            .post('/v1/auth/password/reset')
+            .send({ email, code, newPassword }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 204)).toHaveLength(1);
+    expect(results.filter((r) => r.status === 400)).toHaveLength(2);
   });
 
   it('resets the password with the emailed code and invalidates old sessions', async () => {
