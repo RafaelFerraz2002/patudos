@@ -51,6 +51,8 @@ export function matchReasonLabels(
     const params: Record<string, unknown> = { ...reason.params };
     const km = typeof params.km === 'string' ? Number(params.km) : params.km;
     if (typeof km === 'number' && Number.isFinite(km)) params.km = formatKm(km, locale);
+    // "1 dia depois" / "2 dias depois": i18next picks the plural form from `count`.
+    if (reason.code === 'TIME') params.count = Number(params.days);
     return t(`matches.reasons.${reason.code}`, params);
   });
 }
