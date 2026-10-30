@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ACCOUNT_TYPES,
+  type AccountType,
   LOCALES,
   type Locale,
+  ORGANIZATION_KINDS,
+  type OrganizationKind,
+  type OrgRef,
   type PrivateUser,
   type PublicUser,
 } from '@patudos/shared';
@@ -19,18 +24,47 @@ import {
 import { CursorPageDto } from '../../common/pagination/cursor.js';
 import { PhotoDto } from '../../media/photo.mapper.js';
 
-export class PublicUserDto implements PublicUser {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty() displayName!: string;
-  @ApiProperty({ type: PhotoDto, nullable: true }) avatar!: PhotoDto | null;
-  @ApiProperty() createdAt!: string;
+/** Badge reference of a public (verified, active) organization. */
+export class OrgRefDto implements OrgRef {
+  @ApiProperty() publicSlug!: string;
+  @ApiProperty({ enum: ORGANIZATION_KINDS }) kind!: OrganizationKind;
+  @ApiProperty() name!: string;
 }
 
+export class PublicUserDto implements PublicUser {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({
+    description: 'The organization name for a public organization',
+  })
+  displayName!: string;
+  @ApiProperty({
+    type: PhotoDto,
+    nullable: true,
+    description: "A public organization's logo when it has one",
+  })
+  avatar!: PhotoDto | null;
+  @ApiProperty() createdAt!: string;
+  @ApiProperty({
+    type: OrgRefDto,
+    nullable: true,
+    description:
+      'Only for a verified, active organization (the "Verificado" badge); null otherwise',
+  })
+  org!: OrgRefDto | null;
+}
+
+/** `displayName` and `avatar` are always the personal ones here. */
 export class PrivateUserDto extends PublicUserDto implements PrivateUser {
   @ApiProperty() email!: string;
   @ApiProperty({ nullable: true, type: String }) phone!: string | null;
   @ApiProperty({ enum: LOCALES }) locale!: Locale;
   @ApiProperty({ enum: ['USER', 'ADMIN'] }) role!: 'USER' | 'ADMIN';
+  @ApiProperty({
+    enum: ACCOUNT_TYPES,
+    description:
+      'ORGANIZATION while the account has an organization request (any status)',
+  })
+  accountType!: AccountType;
 }
 
 const trim = () =>

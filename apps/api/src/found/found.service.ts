@@ -3,6 +3,7 @@ import {
   type CursorPage,
   FOUND_ERROR_CODES,
   MEDIA_ERROR_CODES,
+  type PublicOrgFoundReport,
 } from '@patudos/shared';
 import { isUUID } from 'class-validator';
 import { afterResponse } from '../common/after-response.js';
@@ -17,6 +18,7 @@ import {
 } from '../common/pagination/cursor.js';
 import { FUTURE_TOLERANCE_MS } from '../common/clock.js';
 import { type Match, type Prisma } from '../generated/prisma/client.js';
+import { type PhotoDto, toPhotoDto } from '../media/photo.mapper.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -176,6 +178,61 @@ export class FoundService {
       include: this.include,
     });
     return this.page(rows, query.limit, reporterId);
+  }
+
+  /**
+   * OPEN reports of one reporter (an organization's "Animais recolhidos"), newest first, with
+   * the usual visibility and location rules for `viewerId`.
+   */
+  async listOpenByReporter(
+    reporterId: string,
+    viewerId: string | null,
+    query: { cursor?: string; limit: number },
+  ): Promise<CursorPage<FoundReportDto>> {
+    const rows = await this.prisma.foundReport.findMany({
+      where: {
+        AND: [
+          { reporterId, status: 'OPEN' },
+          await this.visibleFor(viewerId),
+          cursorWhere(decodeCursor(query.cursor)),
+        ],
+      },
+      orderBy: [...cursorOrderBy],
+      take: query.limit + 1,
+      include: this.include,
+    });
+    return this.page(rows, query.limit, viewerId);
+  }
+
+  /**
+   * The newest `take` OPEN reports of one reporter for an organization's public web page:
+   * no location at all (the animal is at the organization's address), no reporter.
+   */
+  async publicOrgPageReports(
+    reporterId: string,
+    take: number,
+  ): Promise<PublicOrgFoundReport[]> {
+    const rows = await this.prisma.foundReport.findMany({
+      where: { reporterId, status: 'OPEN' },
+      orderBy: [...cursorOrderBy],
+      take,
+      include: {
+        photos: { include: { photo: true }, orderBy: { position: 'asc' } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      species: r.species,
+      size: r.size,
+      colors: r.colors,
+      sex: r.sex,
+      custody: r.custody,
+      note: r.note,
+      foundAt: r.foundAt.toISOString(),
+      photos: r.photos
+        .map((fp) => toPhotoDto(fp.photo, this.storage))
+        .filter((p): p is PhotoDto => p !== null),
+    }));
   }
 
   /** OPEN reports around a point (on the public point; ids via SQL, rows via Prisma). */

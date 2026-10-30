@@ -4,6 +4,8 @@ import { type UserRole } from '../../generated/prisma/enums.js';
 export interface AuthUser {
   id: string;
   role: UserRole;
+  /** The account is a VERIFIED organization (higher found-report limit, decision 72). */
+  verifiedOrg: boolean;
 }
 
 export interface AccessTokenPayload {

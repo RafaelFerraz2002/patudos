@@ -12,6 +12,8 @@ export interface ExportPoints {
   /** Finds the user sent from collar QR pages. */
   qrScans: Map<string, LatLng>;
   alertZone: LatLng | null;
+  /** The user's organization (exact and public by design). */
+  organization: LatLng | null;
 }
 
 type PointRow = { id: string; lat: number; lng: number };
@@ -25,7 +27,7 @@ export class ExportGeoRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async readForUser(userId: string): Promise<ExportPoints> {
-    const [posts, alerts, foundReports, sightings, qrScans, zone] =
+    const [posts, alerts, foundReports, sightings, qrScans, zone, org] =
       await Promise.all([
         this.prisma.$queryRaw<PointRow[]>`
         SELECT id, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
@@ -51,6 +53,10 @@ export class ExportGeoRepository {
         SELECT "userId" AS id, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
         FROM "AlertZone"
         WHERE "userId" = ${userId}::uuid AND location IS NOT NULL`,
+        this.prisma.$queryRaw<PointRow[]>`
+        SELECT "userId" AS id, ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
+        FROM "Organization"
+        WHERE "userId" = ${userId}::uuid AND location IS NOT NULL`,
       ]);
     return {
       posts: toMap(posts),
@@ -59,6 +65,7 @@ export class ExportGeoRepository {
       sightings: toMap(sightings),
       qrScans: toMap(qrScans),
       alertZone: toMap(zone).get(userId) ?? null,
+      organization: toMap(org).get(userId) ?? null,
     };
   }
 }

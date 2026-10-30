@@ -59,7 +59,12 @@ export class JwtAuthGuard implements CanActivate {
     // One indexed lookup per request so deletions/suspensions take effect immediately.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, role: true, status: true },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        organization: { select: { verificationStatus: true } },
+      },
     });
     if (!user) {
       if (isPublic) return true;
@@ -77,7 +82,11 @@ export class JwtAuthGuard implements CanActivate {
       );
     }
 
-    req.user = { id: user.id, role: user.role };
+    req.user = {
+      id: user.id,
+      role: user.role,
+      verifiedOrg: user.organization?.verificationStatus === 'VERIFIED',
+    };
     return true;
   }
 }

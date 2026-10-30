@@ -44,6 +44,10 @@ const baseSchema = z.object({
   THROTTLE_ALERTS_LIMIT: z.coerce.number().int().positive().default(10),
   THROTTLE_FOUND_LIMIT: z.coerce.number().int().positive().default(10),
   THROTTLE_SIGHTINGS_LIMIT: z.coerce.number().int().positive().default(20),
+  /** Found reports by a VERIFIED organization (requests per hour per user; decision 72). */
+  THROTTLE_ORG_FOUND_LIMIT: z.coerce.number().int().positive().default(60),
+  /** POST and PATCH /me/organization (requests per hour per user). */
+  THROTTLE_ORG_LIMIT: z.coerce.number().int().positive().default(10),
   /** Chat messages (requests per minute per user). */
   THROTTLE_MESSAGES_LIMIT: z.coerce.number().int().positive().default(30),
   /** Anonymous web submissions: sightings / "I found this animal" (requests per hour per IP). */

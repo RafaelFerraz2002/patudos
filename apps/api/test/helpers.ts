@@ -7,6 +7,7 @@ import {
   type Match,
   type FoundReport,
   type Message,
+  type OwnOrganization,
   type OwnerAnimal,
   type Photo,
   type Post,
@@ -416,4 +417,56 @@ export async function createTestQrScan(
     .send(needsContact ? { message: 'Encontrei-o na rua', ...body } : body)
     .expect(201);
   return (res.body as { id: string }).id;
+}
+
+// ---------- organizations ----------
+
+/** A valid organization request body at `location` (a random remote spot by default). */
+export function organizationBody(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    kind: 'SHELTER',
+    name: `Abrigo E2E ${randomUUID().slice(0, 6)}`,
+    description: 'Recolhemos cães e gatos.',
+    addressText: 'Rua do Teste, 1, Porto',
+    location: remoteSpot(),
+    phone: '+351 200 000 009',
+    website: 'https://example.org/abrigo',
+    contactEmail: 'abrigo@example.org',
+    openingHours: 'Seg–Sex 10h–18h\nSáb 10h–13h',
+    nif: '123456789',
+    ...overrides,
+  };
+}
+
+/** `POST /me/organization` (201). Returns the PENDING organization. */
+export async function createTestOrganization(
+  app: INestApplication,
+  auth: { Authorization: string },
+  overrides: Record<string, unknown> = {},
+): Promise<OwnOrganization> {
+  const res = await request(app.getHttpServer())
+    .post('/v1/me/organization')
+    .set(auth)
+    .send(organizationBody(overrides))
+    .expect(201);
+  return res.body as OwnOrganization;
+}
+
+/** An admin approves (or rejects) the organization through the real endpoint (200). */
+export async function reviewTestOrganization(
+  app: INestApplication,
+  adminAuth: { Authorization: string },
+  organizationId: string,
+  body: { action: 'APPROVE' | 'REJECT'; reason?: string } = {
+    action: 'APPROVE',
+  },
+): Promise<OwnOrganization> {
+  const res = await request(app.getHttpServer())
+    .patch(`/v1/admin/organizations/${organizationId}`)
+    .set(adminAuth)
+    .send(body)
+    .expect(200);
+  return res.body as OwnOrganization;
 }

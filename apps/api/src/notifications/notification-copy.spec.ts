@@ -38,6 +38,32 @@ describe('pushCopy', () => {
     ).toBe('A Dragon was found 1 km from you');
   });
 
+  it('ORG_VERIFICATION: approved, or rejected with the reason, in the recipient language', () => {
+    const approved = {
+      organizationId: 'x',
+      name: 'Abrigo X',
+      status: 'VERIFIED',
+      reason: null,
+    };
+    expect(pushCopy('ORG_VERIFICATION', approved, 'pt-PT')).toEqual({
+      title: 'A tua organização foi verificada',
+      body: 'Abrigo X já tem página pública e selo Verificado.',
+    });
+    expect(pushCopy('ORG_VERIFICATION', approved, 'en').title).toBe(
+      'Your organization is verified',
+    );
+    const rejected = {
+      organizationId: 'x',
+      name: 'Abrigo X',
+      status: 'REJECTED',
+      reason: 'Falta a morada completa',
+    };
+    expect(pushCopy('ORG_VERIFICATION', rejected, 'pt-PT')).toEqual({
+      title: 'Pedido de organização não aprovado',
+      body: 'Motivo: Falta a morada completa. Podes corrigir e reenviar.',
+    });
+  });
+
   it('renders missing params as an empty string', () => {
     expect(pushCopy('SIGHTING', {}, 'pt-PT').body).toBe('Alguém viu ');
   });

@@ -18,6 +18,7 @@ const users = {
     displayName: u.displayName,
     avatar: null,
     createdAt: u.createdAt.toISOString(),
+    org: null,
   }),
 } as unknown as UsersService;
 

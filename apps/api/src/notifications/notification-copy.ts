@@ -30,6 +30,18 @@ export function pushCopy(
   locale: PushLocale,
 ): { title: string; body: string } {
   const dict = dictionaries[locale];
+  if (type === 'ORG_VERIFICATION') {
+    // One type, two messages: approved, or rejected/revoked with the admin's reason.
+    const copy = dict.notifications.ORG_VERIFICATION;
+    const approved = payload.status === 'VERIFIED';
+    return {
+      title: approved ? copy.approvedTitle : copy.rejectedTitle,
+      body: interpolate(
+        approved ? copy.approvedBody : copy.rejectedBody,
+        payload,
+      ),
+    };
+  }
   const params = isSpecies(payload.species)
     ? {
         ...payload,
