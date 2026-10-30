@@ -19,7 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { type Request, type Response } from 'express';
 import { type AuthUser, OptionalUser, Public } from '../common/auth/index.js';
-import { clientIp } from '../common/client-ip.js';
+import { resolveClientIp } from '../common/proxy-ip.js';
 import { PublicThrottle } from '../common/throttle.js';
 import { type Env } from '../config/env.js';
 import {
@@ -70,7 +70,10 @@ export class PublicQrController {
       token,
       dto,
       scanner?.id ?? null,
-      clientIp(req, this.config.get('PROXY_SHARED_SECRET', { infer: true })),
+      resolveClientIp(
+        req,
+        this.config.get('PROXY_SHARED_SECRET', { infer: true }),
+      ),
     );
     if (!created) {
       res.status(HttpStatus.NO_CONTENT);

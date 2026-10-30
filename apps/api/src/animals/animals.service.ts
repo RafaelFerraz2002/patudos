@@ -7,6 +7,7 @@ import {
 } from '@patudos/shared';
 import { isUUID } from 'class-validator';
 import { AppError } from '../common/errors/app-error.js';
+import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -80,7 +81,7 @@ export class AnimalsService {
         });
         return this.toOwnerDto(row);
       } catch (err) {
-        if (attempt < ID_ATTEMPTS && isUniqueViolation(err)) continue;
+        if (attempt < ID_ATTEMPTS && uniqueViolation(err) !== null) continue;
         throw err;
       }
     }
@@ -281,10 +282,4 @@ export class AnimalsService {
 
 function toPhotoRows(photoIds: string[]) {
   return photoIds.map((photoId, position) => ({ photoId, position }));
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
-  );
 }

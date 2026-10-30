@@ -38,6 +38,8 @@ const baseSchema = z.object({
   /** Rate limits for creating posts / comments (requests per minute per user). */
   THROTTLE_POSTS_LIMIT: z.coerce.number().int().positive().default(20),
   THROTTLE_COMMENTS_LIMIT: z.coerce.number().int().positive().default(30),
+  /** POST /uploads, a presigned URL per photo (requests per minute per user). */
+  THROTTLE_UPLOADS_LIMIT: z.coerce.number().int().positive().default(30),
   /** Lost & found creation limits (requests per hour per user). */
   THROTTLE_ALERTS_LIMIT: z.coerce.number().int().positive().default(10),
   THROTTLE_FOUND_LIMIT: z.coerce.number().int().positive().default(10),

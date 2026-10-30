@@ -38,11 +38,6 @@ export const common = {
     emptyTitle: 'Ainda não tens conta',
     emptyBody: 'Cria uma conta para adicionares os teus animais.',
   },
-  status: {
-    apiOk: 'Ligado ao servidor',
-    apiDown: 'Sem ligação ao servidor',
-    checking: 'A verificar ligação…',
-  },
   errors: {
     VALIDATION_ERROR: 'Alguns campos não estão corretos.',
     UNAUTHORIZED: 'Precisas de iniciar sessão.',

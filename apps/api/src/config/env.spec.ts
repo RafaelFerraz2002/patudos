@@ -34,6 +34,14 @@ describe('validateEnv', () => {
     ).toThrow(/REFRESH_REUSE_GRACE_SECONDS/);
   });
 
+  it('applies the social and media defaults', () => {
+    const env = validateEnv(valid);
+    expect(env.THROTTLE_POSTS_LIMIT).toBe(20);
+    expect(env.THROTTLE_COMMENTS_LIMIT).toBe(30);
+    expect(env.THROTTLE_REPORT_LIMIT).toBe(10);
+    expect(env.THROTTLE_UPLOADS_LIMIT).toBe(30);
+  });
+
   it('applies the lost & found defaults', () => {
     const env = validateEnv(valid);
     expect(env.THROTTLE_ALERTS_LIMIT).toBe(10);

@@ -20,7 +20,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { type Request, type Response } from 'express';
 import { Public } from '../common/auth/index.js';
-import { clientIp } from '../common/client-ip.js';
+import { resolveClientIp } from '../common/proxy-ip.js';
 import { PublicThrottle } from '../common/throttle.js';
 import { type Env } from '../config/env.js';
 import {
@@ -115,7 +115,7 @@ export class PublicAlertsController {
   }
 
   private ip(req: Request): string {
-    return clientIp(
+    return resolveClientIp(
       req,
       this.config.get('PROXY_SHARED_SECRET', { infer: true }),
     );

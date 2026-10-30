@@ -8,7 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { type NearbyFeedQueryDto, type PostDto } from './dto/post.dto.js';
-import { metresToWholeKm } from './geo.js';
+import { metresToWholeKm } from '../common/geo.js';
 import { followedBy } from './post-visibility.js';
 import { PostsGeoRepository } from './posts.geo.repository.js';
 import { PostsService } from './posts.service.js';
