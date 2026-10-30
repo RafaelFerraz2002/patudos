@@ -95,6 +95,10 @@ describe('admin organization detail', () => {
     await renderDetail(adminOrg());
     expect(screen.getByText('123456789')).toBeTruthy();
     expect(screen.getByText('patas.exemplo@patudos.dev')).toBeTruthy();
+    // What the admin checks: account age, the fixed public URL, and contacts that open.
+    expect(screen.getByText('Conta criada')).toBeTruthy();
+    expect(screen.getByText(adminOrg().shareUrl)).toBeTruthy();
+    expect(screen.getAllByRole('link').length).toBeGreaterThanOrEqual(1);
   });
 
   it('rejecting needs a reason (10–500) before anything is sent', async () => {

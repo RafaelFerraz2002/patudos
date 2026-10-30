@@ -124,6 +124,8 @@ export const org: DeepStringify<typeof ptOrg> = {
     submittedAt: 'Sent on {{date}}',
     requesterLabel: 'Requested by',
     submittedLabel: 'Sent',
+    accountCreated: 'Account created',
+    publicUrl: 'Public address (fixed)',
     accountEmail: 'Account email',
     nif: 'Tax number',
     noNif: 'No tax number',

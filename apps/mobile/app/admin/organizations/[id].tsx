@@ -2,7 +2,16 @@ import { type AdminOrganization, ORG_REASON_MAX } from '@patudos/shared';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { ActionSheet } from '@/components/ui/ActionSheet';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -24,9 +33,10 @@ import {
   reviewActions,
   reviewBody,
 } from '@/features/organizations/review-actions';
+import { mailtoUrl, safeWebsite } from '@/features/organizations/links';
 import { Avatar } from '@/features/profile/Avatar';
-import { formatPhone } from '@/lib/phone';
-import { radius, spacing, useTheme } from '@/theme';
+import { formatPhone, openPhoneCall } from '@/lib/phone';
+import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
 /** One organization request with every field (NIF and account email included) and the decision. */
 export default function AdminOrganizationScreen() {
@@ -72,6 +82,7 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
   const actions = reviewActions(org, meId);
   const own = org.requester.id === meId;
   const date = (iso: string) => formatDateTime(iso, i18n.language);
+  const website = safeWebsite(org.website);
 
   const scroll = useRef<ScrollView>(null);
   const openReason = (action: 'reject' | 'revoke') => {
@@ -171,12 +182,30 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
             {org.requester.status === 'SUSPENDED' ? ` · ${t('org.admin.suspended')}` : ''}
           </Field>
           <Field label={t('org.admin.accountEmail')}>{org.requester.email}</Field>
+          <Field label={t('org.admin.accountCreated')}>{date(org.requester.createdAt)}</Field>
           <Field label={t('org.admin.nif')}>{org.nif ?? t('org.admin.noNif')}</Field>
-          <Field label={t('org.form.phone')}>{formatPhone(org.phone)}</Field>
-          {org.website ? <Field label={t('org.form.website')}>{org.website}</Field> : null}
-          {org.contactEmail ? (
-            <Field label={t('org.form.contactEmail')}>{org.contactEmail}</Field>
+          {/* Tappable so the admin can check them from here (call, open, write). */}
+          <Field label={t('org.form.phone')} onPress={() => void openPhoneCall(org.phone, t)}>
+            {formatPhone(org.phone)}
+          </Field>
+          {org.website ? (
+            <Field
+              label={t('org.form.website')}
+              onPress={website ? () => void Linking.openURL(website) : undefined}
+            >
+              {org.website}
+            </Field>
           ) : null}
+          {org.contactEmail ? (
+            <Field
+              label={t('org.form.contactEmail')}
+              onPress={() => void Linking.openURL(mailtoUrl(org.contactEmail as string))}
+            >
+              {org.contactEmail}
+            </Field>
+          ) : null}
+          {/* The slug is fixed at the first request (R4): the admin approves the URL too. */}
+          <Field label={t('org.admin.publicUrl')}>{org.shareUrl}</Field>
           {org.openingHours ? (
             <Field label={t('org.form.openingHours')}>{org.openingHours}</Field>
           ) : null}
@@ -290,12 +319,38 @@ function AdminOrganizationDetail({ org, meId }: { org: AdminOrganization; meId: 
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  label,
+  children,
+  onPress,
+}: {
+  label: string;
+  children: ReactNode;
+  onPress?: () => void;
+}) {
   const { colors } = useTheme();
-  return (
-    <View accessible style={styles.field}>
+  const content = (
+    <>
       <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
-      <Text style={[styles.value, { color: colors.text }]}>{children}</Text>
+      <Text
+        style={[
+          styles.value,
+          onPress
+            ? { color: colors.primary, textDecorationLine: 'underline' }
+            : { color: colors.text },
+        ]}
+      >
+        {children}
+      </Text>
+    </>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="link" onPress={onPress} style={[styles.field, styles.link]}>
+      {content}
+    </Pressable>
+  ) : (
+    <View accessible style={styles.field}>
+      {content}
     </View>
   );
 }
@@ -309,6 +364,7 @@ const styles = StyleSheet.create({
   muted: { fontSize: 15 },
   card: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
   field: { gap: 2 },
+  link: { minHeight: MIN_TOUCH, justifyContent: 'center' },
   label: { fontSize: 13, fontWeight: '600' },
   value: { fontSize: 16, lineHeight: 22 },
   actions: { gap: spacing.sm },

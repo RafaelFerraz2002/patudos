@@ -122,6 +122,8 @@ export const org = {
     submittedAt: 'Enviado a {{date}}',
     requesterLabel: 'Pedido por',
     submittedLabel: 'Enviado',
+    accountCreated: 'Conta criada',
+    publicUrl: 'Endereço público (fixo)',
     accountEmail: 'Email da conta',
     nif: 'NIF',
     noNif: 'Sem NIF',
