@@ -748,3 +748,46 @@ model QrScan {
 
   @@index([animalId, createdAt(sort: Desc), id(sort: Desc)])
 }
+
+// ---------- Places (found-animal guidance) ----------
+
+enum PlaceKind {
+  VET
+  SHELTER
+  KENNEL
+}
+
+enum OsmElementType {
+  NODE
+  WAY
+  RELATION
+}
+
+/// A veterinary clinic, animal shelter or municipal kennel imported from OpenStreetMap
+/// (places/import, run by hand). Public business data. Verified organizations are never
+/// stored here: GET /places/nearby merges them at query time (no `source` column).
+model Place {
+  id           String                               @id @default(uuid()) @db.Uuid
+  osmType      OsmElementType
+  /// Negative only in the seed (fictional places; OSM never publishes negative ids).
+  osmId        BigInt
+  kind         PlaceKind
+  name         String
+  /// Formatted from addr:* (or addr:full).
+  addressText  String?
+  /// Exact and public. NOT NULL; GiST index in migration SQL; written only via places.geo.repository.ts.
+  location     Unsupported("geography(Point,4326)")
+  /// First valid number of phone / contact:phone, without spaces.
+  phone        String?
+  /// http(s) only.
+  website      String?
+  /// Raw opening_hours text.
+  openingHours String?
+  /// Last import (or seed run) that saw it.
+  importedAt   DateTime
+  createdAt    DateTime                             @default(now())
+  updatedAt    DateTime                             @updatedAt
+
+  @@unique([osmType, osmId])
+  @@index([kind])
+}
