@@ -700,3 +700,181 @@ fieldset:focus-visible {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ---------- legal pages (/privacidade, /termos) ---------- */
+
+.legal {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.legal h1 {
+  margin: 16px 0 4px;
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+.legal h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.legal ul,
+.legal ol {
+  padding-left: 1.4em;
+}
+
+.legal li + li {
+  margin-top: 4px;
+}
+
+/* Same amber family as a warning: dark text on a light fill, 4.5:1 or more in both schemes. */
+.legal-draft {
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px solid #b45309;
+  border-radius: var(--radius);
+  background: #fef3c7;
+  color: #451a03; /* on #fef3c7: 14:1 */
+  font-weight: 800;
+}
+
+.legal-meta {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.legal-toc {
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.legal-toc h2 {
+  font-size: 1.05rem;
+}
+
+.legal-toc ol {
+  margin: 0;
+}
+
+/* 44 px targets for the contents links, even on two lines. */
+.legal-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.legal-toc li + li {
+  margin-top: 0;
+}
+
+.legal-section {
+  margin: 32px 0 0;
+  /* Anchors (#apagar-conta) leave a little room above the heading. */
+  scroll-margin-top: 16px;
+}
+
+/* The account deletion section (the Play deletion link points here). */
+.legal-section--highlight {
+  padding: 16px;
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+}
+
+.legal-callout {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-left: 4px solid var(--primary);
+  border-radius: 4px;
+}
+
+.legal-section--highlight .legal-callout {
+  background: var(--bg);
+}
+
+/* Owner placeholders: impossible to mistake for final text. */
+.legal mark {
+  padding: 0 2px;
+  background: #fde047;
+  color: #1c1917; /* on #fde047: 15:1 */
+  font-weight: 700;
+}
+
+/* Wide tables scroll inside this box on narrow screens, never the page. */
+.legal-table {
+  max-width: 100%;
+  margin: 16px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.legal-table table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  overflow-wrap: normal;
+}
+
+.legal-table caption {
+  padding: 12px 12px 4px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.legal-table:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ---------- site footer ---------- */
+
+.site-footer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 44 px targets. */
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.site-footer p {
+  margin: 4px 0 0;
+}
