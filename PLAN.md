@@ -118,6 +118,10 @@ exato o ponto público (aproximado) e a leitura do QR fica sem localização (de
 - `Message` id, conversationId, senderId? (as mensagens de quem apaga a conta são apagadas), body, createdAt, readAt?
 - `QrScan` id, animalId, scannerId? (leitor autenticado; null = anónimo), location? (exato, só para o dono), message?, contactPhone? (só para o dono), ipHash? (anónimos), sightingId? (avistamento HAVE_IT criado quando havia alerta ATIVO; sem FK), createdAt
 
+**Locais** (orientação para quem encontra)
+
+- `Place` id, osmType(NODE|WAY|RELATION), osmId bigint (unique com osmType; negativo só no seed), kind(VET|SHELTER|KENNEL), name, addressText?, location geography (exato e público, NOT NULL, GiST `Place_location_gist`), phone?, website? (http(s)), openingHours? (texto do OSM), importedAt, createdAt, updatedAt — só importações do OpenStreetMap (sem coluna `source`); as organizações verificadas nunca são copiadas para cá (decisões 102–103). Dados públicos de negócios: sem impacto no export nem no apagar conta.
+
 Índices: GiST em todas as colunas geography; `(status, species)` em LostAlert/FoundReport; cursor `(createdAt DESC, id DESC)` em listas.
 
 ## 4. Correspondência v1
@@ -162,9 +166,10 @@ verificados num cron simples (`@nestjs/schedule`) para limpar tokens inválidos.
 - **Chat**: `POST /conversations` · `GET /conversations` · `GET /conversations/:id` · `GET|POST /conversations/:id/messages` · `PATCH /conversations/:id/sharing`
 - **Público (web)**: `GET /public/alerts/:slug` · `POST /public/alerts/:slug/sightings` · `POST /public/alerts/:slug/have-it` · `GET /public/alerts/:slug/poster.pdf` · _(Fase 4)_ `GET /public/qr/:token` · `POST /public/qr/:token/found`
 - **Organizações** _(Fase 5)_: `GET|POST|PATCH|DELETE /me/organization` · `GET /organizations/nearby?lat&lng&radiusKm&kind` (por distância) · `GET /organizations/:slug` · `GET /organizations/:slug/found-reports` · `GET /public/organizations/:slug` (web) · `GET /admin/organizations?status=` · `GET|PATCH /admin/organizations/:id` (APPROVE | REJECT com motivo, também revoga) · `GET /map` aceita `types=ORG`
+- **Locais** _(Fase 5, orientação)_: `GET /places/nearby?lat&lng&radiusKm&kind&cursor&limit` (`@Public` + utilizador opcional; locais OSM + organizações públicas por distância, `PlacesThrottle`)
 - **Infra**: `GET /health` · `/docs` (Swagger)
 
-Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque), _(Fase 5)_ `/o/[slug]` (organização verificada: contactos, horário, mapa com o ponto exato, “Animais recolhidos”, “Abrir na app”). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
+Web: `/a/[slug]` (alerta), `/q/[token]` (página do QR → perfil + “Encontrei este animal” + alerta ativo em destaque), _(Fase 5)_ `/o/[slug]` (organização verificada: contactos, horário, mapa com o ponto exato, “Animais recolhidos”, “Abrir na app”). Orientação “Leva-o a um veterinário” (`/places/nearby` pelo route handler `POST /api/places/nearby`) em `/a/[slug]` e `/q/[token]` (fatia B). OG com `generateMetadata` + imagem OG via `next/og`. `/p/[slug]` (perfil público): planeado, não implementado (dá 404; a página inicial da web não o menciona).
 PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless.
 
 ## 7. Fases (fatias verticais: API + mobile + web + testes)
@@ -224,6 +229,12 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Fatia A — API: modelo + migração, pedido/edição/retirar, fila admin (aprovar, rejeitar, revogar), perfil público, `nearby`, endpoint da web, selo em todos os `PublicUser`, "Está em" (`heldAt`), camada `ORG` do mapa, limite de encontrados para verificadas, export/apagar/suspensão/bloqueios, seed; e2e (`organizations*.e2e-spec.ts`, privacidade, contrato) e unitários (30-10-2026)
 - [x] Fatia B — Web `/o/[slug]`: página pública (logótipo ou iniciais, selo, tipo, contactos, horário, mapa Leaflet, "Como chegar" OSM, animais recolhidos, "Abrir na app"), metadados indexáveis e imagem OG; dono/a verificado/a ligado a `/o` na página da coleira; Vitest (`lib/organizations.test.ts`) e Playwright (`e2e/org-page.spec.ts`) (30-10-2026)
 - [x] Fatia C — Mobile: token `verified`, `VerifiedBadge`/`UserName` em publicações, comentários, encontrados, avistamentos e chat; Perfil → pedido/edição/reenvio e ecrã de estado; perfil da organização (contactos, "Como chegar", horário, animais recolhidos, denunciar); "Está em <organização>" no cartão e no detalhe do encontrado; camada `ORG` do mapa; `ORG_VERIFICATION` no inbox e no toque; fila e detalhe admin; Jest/RNTL por ecrã e verificação no emulador (30-10-2026)
+
+### Fase 5 — Orientação para quem encontra (veterinário/microchip) (especificação: `docs/superpowers/plans/2026-10-30-found-guidance.md`)
+
+- [x] Fatia A — API: `Place` + migração (GiST), `GET /places/nearby` (locais OSM + organizações públicas num só `$queryRaw`, cursor por distância, duplicados a < 100 m omitidos, bloqueios), `PlacesThrottle`, importação manual da Overpass (`places/import`, parser puro, `--dry-run`, `--allow-shrink`, `--file`), seed com 7 locais fictícios, contratos/i18n partilhados; e2e (`places*.e2e-spec.ts`, privacidade, contrato) e unitários (30-10-2026)
+- [ ] Fatia B — Web: `FoundGuidance` em `/a/[slug]` e `/q/[token]`, route handler `POST /api/places/nearby`
+- [ ] Fatia C — Mobile: `FoundGuidanceCard` no detalhe do encontrado e no envio em fila; Maestro `found-report.yaml`
 
 ### Fora do MVP (espaço reservado)
 
@@ -347,6 +358,28 @@ WebSockets para chat, cache/CDN de imagens.
 99. **O pino da organização nunca começa na posição do telemóvel** (revisão) — o local é exato e público (O5) e quem preenche o pedido está muitas vezes em casa: `usePinLocation(…, { autoLocate: false })` começa sem pino; só um toque no mapa ou "Usar a minha localização" o põe. Os campos opcionais dizem "(opcional)"; o aviso "volta a pôr em análise" repete-se junto ao botão Guardar.
 100.  **Revisão do admin com mais contexto** (revisão) — o detalhe mostra a data de criação da conta, o endereço público `/o/<slug>` (fixo desde o pedido, R4: o admin aprova também o URL) e telefone/site/email tocáveis. O slug continua a nascer do primeiro nome pedido; regenerá-lo até à primeira aprovação fica por decidir (MORNING.md).
 101.  **Camada "Organizações" no mapa** (revisão) — o chip e o cartão usam o quadrado do marcador `ORG`; o rótulo passou de "Abrigos e veterinários" para "Organizações" (inclui associações e canis municipais).
+
+102.  **`Place` não tem coluna `source`** (orientação, R1) — a tabela guarda só importações OSM; as organizações nunca lá entram, por isso uma coluna com um só valor seria ruído e um convite a "sincronizar" organizações. `source` existe só na resposta, como literal no SQL (`'OSM'`/`'ORG'`). Outra fonte importada no futuro (ex.: CRO da DGAV) → enum com `DEFAULT 'OSM'` numa migração.
+103.  **Ordem total `(distanceM ASC, source ASC, id ASC)`** (R2) — `'ORG' < 'OSM'`: a igual distância a organização verificada vem primeiro. Cursor opaco `places/place-cursor.ts` (base64url de `distanceM|source|id`, precisão dupla completa); malformado → 400 `INVALID_CURSOR`. `distanceKm` com uma casa (`metresToKm1`).
+104.  **Um só mapa de tipos** (R3) — `ORG_KIND_TO_PLACE_KIND` em `packages/shared` (`ASSOCIATION→SHELTER`, `MUNICIPAL_KENNEL→KENNEL`); o `CASE` SQL é gerado dele (constantes) e um teste garante que cobre `ORGANIZATION_KINDS`. O filtro `kind` usa o tipo mapeado. Na UI um `ORG` mostra o tipo da organização, um `OSM` o do local.
+105.  **Sem duplicados óbvios** (R4) — um local OSM a menos de 100 m de uma organização pública da mesma família (`VET` | abrigos = `SHELTER`/`KENNEL`) é omitido; a organização ganha. Usa o mesmo conjunto de organizações visíveis para quem pede (quem bloqueou a organização vê a linha OSM).
+106.  **`GET /places/nearby` com `@Public()` + utilizador opcional** (R5) — o padrão de `/organizations/nearby`: com sessão saem as organizações bloqueadas em qualquer sentido; a web chama-o anónima com os cabeçalhos do proxy (o limite conta por visitante). `radiusKm` inteiro 1–50 (25 por omissão), `limit` 1–20 (5).
+107.  **Os ecrãs de orientação pedem `radiusKm=50`** (R6) — a lista é "o mais perto primeiro" e corta em 5; no interior e nas ilhas o veterinário mais próximo pode estar a 30–40 km (`PLACES_GUIDANCE_RADIUS_KM`).
+108.  **O script vive em `apps/api/src/places/import/`** (R7) — entra no `dist` da imagem de produção; nenhum módulo Nest o importa. `pnpm --filter api places:import -- --dry-run` localmente; `docker compose exec api node apps/api/dist/places/import/import-osm-places.js` no servidor.
+109.  **Importação segura** (R8) — upsert + `DELETE` dos que faltam numa só transação; aborta sem escrever abaixo de 70 % das linhas OSM atuais (sem `--allow-shrink`); só apaga `osmId > 0`. `EXCLUDED_OSM_ELEMENTS` (`places/import/excluded.ts`) para pedidos de remoção: a linha sai e não volta.
+110.  **Canil municipal (`KENNEL`)** (R9) — `amenity=animal_shelter` com `operator:type` ∈ {`government`, `public`} ou nome/`operator` com "canil/gatil … (inter)municipal", "centro de recolha oficial" ou "CRO"; o resto é `SHELTER`; `amenity=veterinary` é sempre `VET`.
+111.  **App: onde aparece o cartão** (R10) — no detalhe do encontrado do dono com `OPEN` e sem `heldAt` (logo abaixo das correspondências com `fresh=1`, no fim nas outras visitas) e no ecrã "Enviado para a fila" com o pino do formulário (a lista aparece quando volta a rede).
+112.  **Web: coordenadas de quem visita** (R11) — `/a/[slug]` (só `ACTIVE`) usa o ponto público do alerta, no servidor; `/q/[token]` usa "Usar a minha localização" (só ao toque) ou o local enviado no formulário. As coordenadas vão por `POST` (nunca no URL), arredondadas a 3 casas, e não são guardadas.
+113.  **Seed com `osmId` negativo** (R12) — os 7 locais fictícios usam `NODE` −1…−7 (o OSM nunca publica ids negativos); a importação nunca os apaga.
+114.  **Atribuição ODbL** (R13) — "© contribuidores do OpenStreetMap" (ligação a `/copyright`) por baixo da lista sempre que há pelo menos um item `OSM`; não numa lista só de organizações nem no vazio.
+115.  **Texto neutro** (R14) — o porquê não promete leitura gratuita; variante `SEEN_ON_STREET` na app ("Se o conseguires recolher em segurança…"); o vazio sugere o centro de recolha oficial e a junta de freguesia. Sem GNR/SEPNA.
+116.  **Sem Maestro novo, só extensão** (R15) — `found-report.yaml` verifica o cartão (lista **ou** vazio); `/q` coberto com Playwright (geolocalização simulada).
+117.  **Escritas dos locais em `places/place-writes.ts`** (fatia A) — `upsertOsmPlaces`/`deleteMissingOsmPlaces` são funções livres sem Nest (o script de importação corre com um `PrismaClient` simples); `PlacesGeoRepository.upsertOsm`/`deleteMissing` delegam nelas (o seed usa o repositório). O parser partilha o tipo `OsmPlaceRow`.
+118.  **e2e dos locais à volta de um `remoteSpot()` por teste** (fatia A) — não numa zona fixa (Bragança, dizia a especificação): com `E2E_KEEP_DB=1` as linhas de corridas anteriores ficariam dentro do raio e as listas exatas falhariam.
+119.  **Parser mais tolerante nos contactos** (fatia A) — além dos espaços tira hífenes, pontos, parênteses e barras do telefone e troca `00` por `+`; usa o primeiro número **válido** de `phone` e depois de `contact:phone` (o primeiro valor é muitas vezes uma extensão ou lixo); o site é o primeiro valor de `website`/`contact:website`; um `opening_hours` com mais de 500 caracteres fica nulo (cortá-lo mudaria o horário); o nome corta a 120 carateres. Elementos sem tipo/`amenity` reconhecidos contam como `unknownKind`.
+120.  **Respostas parciais da Overpass recusadas** (fatia A) — quando a consulta esgota o tempo ou a memória, a Overpass responde 200 com o que tinha e só o diz em `remark`: `fetchOverpass` recusa um `remark` com "error". Uma resposta sem locais nunca é escrita, nem com `--allow-shrink`.
+121.  **Ordem de grandeza real do OSM** (fatia A, `--dry-run` de 30-10-2026) — 638 locais com nome (552 `VET`, 52 `SHELTER`, 34 `KENNEL`; 591 continente, 32 Madeira, 15 Açores) e 112 sem nome ignorados: centenas, não milhares, de veterinários. A cobertura do OSM é parcial — as organizações verificadas preenchem os buracos.
+122.  **`publicSummariesByIds` volta a aplicar `publicOrgWhere`** (fatia A) — uma organização suspensa entre a consulta geográfica e a leitura dos detalhes sai da página em vez de aparecer com dados de uma conta já não pública.
 
 ### Respostas às perguntas bloqueantes (25-09-2026)
 
