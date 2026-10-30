@@ -1,9 +1,13 @@
-import { type MapItem } from '@patudos/shared';
+import { type MapItem, type PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { mapApi } from '@/api/map';
 import { i18n, initI18n } from '@/i18n';
+import { notificationsApi } from '@/api/notifications';
+import { useSession } from '@/auth/session-store';
+import { palettes } from '@/theme';
+import { useMapPrefs } from './map-prefs';
 import { MapTab } from './MapTab';
 
 const mockPush = jest.fn();
@@ -21,6 +25,13 @@ jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
 }));
 jest.mock('@/api/map', () => ({ mapApi: { items: jest.fn() } }));
+jest.mock('@/api/notifications', () => ({ notificationsApi: { getZone: jest.fn() } }));
+jest.mock('@/auth/user-storage', () => ({
+  userStorage: { get: jest.fn(async () => null), set: jest.fn(), clear: jest.fn() },
+}));
+jest.mock('@/auth/token-storage', () => ({
+  tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
+}));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),
@@ -56,6 +67,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  useSession.setState({ status: 'signedOut', user: null, tokens: null });
+  useMapPrefs.setState({ lastRegion: null });
 });
 
 afterEach(() => {
@@ -106,5 +119,53 @@ describe('MapTab', () => {
     });
     expect(screen.getByText(i18n.t('map.locationBody'))).toBeTruthy();
     expect(location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('opens on the alert zone instead of the whole country (DES-11)', async () => {
+    useSession.setState({ status: 'signedIn', user: { id: 'me' } as PrivateUser });
+    (notificationsApi.getZone as jest.Mock).mockResolvedValue({
+      zone: {
+        location: { lat: 41.1579, lng: -8.6291 },
+        radiusM: 5000,
+        enabled: true,
+        updatedAt: '2026-10-01T00:00:00.000Z',
+      },
+    });
+    api.items.mockResolvedValue({ items: [], truncated: false });
+    await render(<MapTab />, { wrapper });
+
+    const map = await screen.findByLabelText(i18n.t('map.mapLabel'));
+    expect(map.props.initialRegion).toMatchObject({ latitude: 41.1579, longitude: -8.6291 });
+    expect(map.props.initialRegion.latitudeDelta).toBeLessThanOrEqual(2);
+  });
+
+  it('without a zone, opens on the last region viewed (remembered on this phone)', async () => {
+    const lisbon = { latitude: 38.72, longitude: -9.14, latitudeDelta: 0.2, longitudeDelta: 0.2 };
+    useMapPrefs.setState({ lastRegion: lisbon });
+    await render(<MapTab />, { wrapper });
+
+    const map = await screen.findByLabelText(i18n.t('map.mapLabel'));
+    expect(map.props.initialRegion).toEqual(lisbon);
+
+    await act(async () => {
+      fireEvent(map, 'regionChangeComplete', porto);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+    expect(useMapPrefs.getState().lastRegion).toEqual(porto);
+  });
+
+  it('filters in a single scrollable row, each type chip in its marker colour, no legend', async () => {
+    await render(<MapTab />, { wrapper });
+    expect(screen.queryByLabelText(i18n.t('map.legend'))).toBeNull();
+    const alertChip = screen.getByRole('button', { name: i18n.t('map.typeALERT') });
+    expect(alertChip).toHaveStyle({ backgroundColor: palettes.light.danger });
+    expect(screen.getByRole('button', { name: i18n.t('map.typeFOUND') })).toHaveStyle({
+      backgroundColor: palettes.light.success,
+    });
+    // Types and species share one horizontal list.
+    expect(screen.getByLabelText(i18n.t('map.filters'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: i18n.t('animals.species.CAT') })).toBeTruthy();
   });
 });

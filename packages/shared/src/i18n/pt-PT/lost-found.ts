@@ -25,7 +25,6 @@ const map = {
   emptyTitle: 'Nada por aqui',
   emptyBody: 'Aproxima ou afasta o mapa para veres alertas, animais encontrados e avistamentos.',
   locating: 'A obter a tua localização…',
-  legend: 'Legenda',
   locate: 'Centrar na minha localização',
   locationTitle: 'O que há perto de ti',
   locationBody:

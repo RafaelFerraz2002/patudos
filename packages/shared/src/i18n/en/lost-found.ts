@@ -27,7 +27,6 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     emptyTitle: 'Nothing here',
     emptyBody: 'Zoom in or out to see lost alerts, found animals and sightings.',
     locating: 'Getting your location…',
-    legend: 'Legend',
     locate: 'Centre on my location',
     locationTitle: "What's near you",
     locationBody:

@@ -13,8 +13,10 @@ import MapView, { type MapPressEvent, PROVIDER_GOOGLE } from 'react-native-maps'
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
+import { useSession } from '@/auth/session-store';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { useApproxLocation } from '@/features/feed/use-location';
+import { useZone } from '@/features/zone/queries';
 import { radius, spacing, useTheme } from '@/theme';
 import {
   type MapRegion,
@@ -32,6 +34,8 @@ import { MapMarker } from './MapMarker';
 import { useMapStore } from './map-store';
 import { useDebouncedRegion, useMapItems } from './queries';
 import { useMapStyle } from './map-style';
+import { initialMapRegion } from './initial-region';
+import { useMapPrefs } from './map-prefs';
 
 /** Mainland Portugal, zoomed out: where the map opens when the position is unknown. */
 export const PORTUGAL_REGION: MapRegion = {
@@ -51,13 +55,31 @@ export function MapTab() {
   const { width } = useWindowDimensions();
   const mapRef = useRef<MapView>(null);
 
-  const [region, setRegion] = useState<MapRegion>(PORTUGAL_REGION);
+  // Where to open: the alert zone, else the last region viewed, else the whole country. The map
+  // mounts once that is known (the zone query and the phone's prefs are both quick).
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const zone = useZone();
+  const prefsHydrated = useMapPrefs((s) => s.hydrated);
+  const lastRegion = useMapPrefs((s) => s.lastRegion);
+  const ready = prefsHydrated && (!signedIn || !zone.isPending);
+  const [initial, setInitial] = useState<MapRegion | null>(null);
+  if (ready && initial === null) {
+    setInitial(initialMapRegion({ zone: zone.data?.zone ?? null, lastRegion }) ?? PORTUGAL_REGION);
+  }
+  const [moved, setMoved] = useState<MapRegion | null>(null);
+  const region = moved ?? initial ?? PORTUGAL_REGION;
+  const setRegion = setMoved;
   const [selected, setSelected] = useState<MapItem | null>(null);
   const types = useMapStore((s) => s.types);
   const species = useMapStore((s) => s.species);
 
   const debounced = useDebouncedRegion(region);
   const tooLarge = regionSpanTooLarge(debounced);
+  // Remember where the user looked (only regions the API can load), for the next time.
+  const rememberRegion = useMapPrefs((s) => s.setLastRegion);
+  useEffect(() => {
+    if (moved && debounced === moved && !tooLarge) rememberRegion(debounced);
+  }, [moved, debounced, tooLarge, rememberRegion]);
   const query = useMapItems({ bbox: tooLarge ? null : regionToBbox(debounced), species, types });
   const items = query.data?.items;
 
@@ -140,40 +162,42 @@ export function MapTab() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-        customMapStyle={mapStyle}
-        initialRegion={PORTUGAL_REGION}
-        onRegionChangeComplete={setRegion}
-        onPress={onMapPress}
-        showsUserLocation={status === 'granted'}
-        showsMyLocationButton={false}
-        toolbarEnabled={false}
-        accessibilityLabel={t('map.mapLabel')}
-      >
-        {clusters.map((c) =>
-          c.kind === 'cluster' ? (
-            <ClusterMarker
-              key={`cluster-${c.id}-${c.count}`}
-              lat={c.lat}
-              lng={c.lng}
-              count={c.count}
-              onPress={() =>
-                animateTo({ lat: c.lat, lng: c.lng }, zoomToDelta(c.expansionZoom, width))
-              }
-            />
-          ) : (
-            <MapMarker
-              key={`${c.item.type}-${c.item.id}-${selected?.id === c.item.id ? 'on' : 'off'}`}
-              item={c.item}
-              selected={selected?.id === c.item.id}
-              onPress={setSelected}
-            />
-          ),
-        )}
-      </MapView>
+      {initial ? (
+        <MapView
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          customMapStyle={mapStyle}
+          initialRegion={initial}
+          onRegionChangeComplete={setRegion}
+          onPress={onMapPress}
+          showsUserLocation={status === 'granted'}
+          showsMyLocationButton={false}
+          toolbarEnabled={false}
+          accessibilityLabel={t('map.mapLabel')}
+        >
+          {clusters.map((c) =>
+            c.kind === 'cluster' ? (
+              <ClusterMarker
+                key={`cluster-${c.id}-${c.count}`}
+                lat={c.lat}
+                lng={c.lng}
+                count={c.count}
+                onPress={() =>
+                  animateTo({ lat: c.lat, lng: c.lng }, zoomToDelta(c.expansionZoom, width))
+                }
+              />
+            ) : (
+              <MapMarker
+                key={`${c.item.type}-${c.item.id}-${selected?.id === c.item.id ? 'on' : 'off'}`}
+                item={c.item}
+                selected={selected?.id === c.item.id}
+                onPress={setSelected}
+              />
+            ),
+          )}
+        </MapView>
+      ) : null}
 
       <View style={styles.top} pointerEvents="box-none">
         <MapFilters />
