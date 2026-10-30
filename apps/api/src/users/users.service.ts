@@ -203,7 +203,9 @@ export class UsersService {
           include: {
             breed: true,
             photos: { include: { photo: true }, orderBy: { position: 'asc' } },
-            healthEntries: { orderBy: [{ date: 'asc' }, { id: 'asc' }] },
+            healthEntries: {
+              orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            },
           },
         },
         identities: { select: { provider: true, createdAt: true } },

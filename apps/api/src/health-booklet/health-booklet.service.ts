@@ -29,7 +29,12 @@ import {
   type UpdateHealthEntryDto,
 } from './dto/health-booklet.dto.js';
 import { HealthBookletRepository } from './health-booklet.repository.js';
-import { decodeHealthCursor, encodeHealthCursor } from './health-cursor.js';
+import {
+  decodeHealthCursor,
+  decodeHistoryCursor,
+  encodeHealthCursor,
+  encodeHistoryCursor,
+} from './health-cursor.js';
 import { toHealthEntryDto } from './health-entry.mapper.js';
 
 /** Same shape as the ValidationPipe's 422: one `{ field, constraints }` per field. */
@@ -80,21 +85,24 @@ export class HealthBookletService {
     query: HealthEntriesQueryDto,
   ): Promise<HealthEntryPageDto> {
     await this.animals.assertOwned(animalId, userId);
-    const cursor = decodeHealthCursor(query.cursor);
+    const cursor = decodeHistoryCursor(query.cursor);
+    const day = cursor ? isoDateToDb(cursor.day) : null;
     const rows = await this.prisma.healthEntry.findMany({
       where: {
         animalId,
         ...(query.type?.length ? { type: { in: query.type } } : {}),
-        ...(cursor
+        ...(cursor && day
           ? {
               OR: [
-                { date: { lt: isoDateToDb(cursor.day) } },
-                { date: isoDateToDb(cursor.day), id: { lt: cursor.id } },
+                { date: { lt: day } },
+                { date: day, createdAt: { lt: cursor.at } },
+                { date: day, createdAt: cursor.at, id: { lt: cursor.id } },
               ],
             }
           : {}),
       },
-      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      // Same day: the one written last first, the order that decides "pending" (decision 177).
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       take: query.limit + 1,
     });
     const page = rows.slice(0, query.limit);
@@ -107,7 +115,11 @@ export class HealthBookletService {
       items: page.map((r) => toHealthEntryDto(r, pending.has(r.id))),
       nextCursor:
         rows.length > query.limit && last
-          ? encodeHealthCursor({ day: dbDateToIso(last.date), id: last.id })
+          ? encodeHistoryCursor({
+              day: dbDateToIso(last.date),
+              at: last.createdAt,
+              id: last.id,
+            })
           : null,
     };
   }

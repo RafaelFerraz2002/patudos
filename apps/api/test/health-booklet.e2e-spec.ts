@@ -275,7 +275,7 @@ describe('health booklet (e2e)', () => {
   });
 
   describe('order and cursor', () => {
-    it('lists by date DESC, id DESC with a cursor, filters by repeated type, rejects bad cursors', async () => {
+    it('lists by date DESC, createdAt DESC with a cursor, filters by repeated type, rejects bad cursors', async () => {
       const { owner, animal } = await ownerWithAnimal();
       // Created out of date order: the history follows the date of each event.
       const dates = [-5, -200, -1, -5, -90];
@@ -289,13 +289,13 @@ describe('health booklet (e2e)', () => {
           }),
         );
       }
-      const expected = [...created]
+      // Same day: the one written last first (never the random order of the uuids).
+      const expected = created
+        .map((e, i) => ({ e, i }))
         .sort((a, b) =>
-          a.date === b.date
-            ? b.id.localeCompare(a.id)
-            : b.date.localeCompare(a.date),
+          a.e.date === b.e.date ? b.i - a.i : b.e.date.localeCompare(a.e.date),
         )
-        .map((e) => e.id);
+        .map(({ e }) => e.id);
       expect((await list(owner.auth, animal.id)).map((e) => e.id)).toEqual(
         expected,
       );
@@ -332,6 +332,35 @@ describe('health booklet (e2e)', () => {
         .set(owner.auth)
         .expect(400)
         .expect((r) => expect(r.body.code).toBe('INVALID_CURSOR'));
+    });
+
+    it('several weights on one day: the latest written is "Último peso", across pages too', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const day = daysFromToday(0);
+      const kgs = [12.4, 12.6, 12.8, 13, 12.9, 13.1];
+      for (const weightKg of kgs) {
+        await addEntry(owner.auth, animal.id, {
+          type: 'WEIGHT',
+          date: day,
+          weightKg,
+        });
+      }
+      const latest = await list(owner.auth, animal.id, '?type=WEIGHT&limit=2');
+      expect(latest.map((e) => e.weightKg)).toEqual([13.1, 12.9]);
+
+      const seen: (number | null)[] = [];
+      let cursor: string | null = null;
+      do {
+        const res: request.Response = await http()
+          .get(`/v1/animals/${animal.id}/health`)
+          .query({ limit: 1, ...(cursor ? { cursor } : {}) })
+          .set(owner.auth)
+          .expect(200);
+        const page = healthEntryPageSchema.parse(res.body);
+        seen.push(...page.items.map((e) => e.weightKg));
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(seen).toEqual([...kgs].reverse());
     });
   });
 
