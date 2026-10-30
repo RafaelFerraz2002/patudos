@@ -213,8 +213,8 @@ const found = {
     where: 'Onde o encontraste',
     foundAt: 'Quando o encontraste',
     note: 'Nota',
-    photos: 'Fotos',
-    photosHint: 'Até {{max}} fotos. Ajudam o dono a reconhecê-lo.',
+    photos: 'Tira uma foto',
+    photosHint: 'É pela foto que o dono o reconhece. Até {{max}} fotos.',
     notePlaceholder: 'Coleira, feitio, se está ferido, zona onde o encontraste…',
     notePublicHint:
       'A nota é pública: não escrevas moradas nem números de telefone. O contacto com o dono é feito pelo chat.',

@@ -40,8 +40,8 @@ import {
 import { useCreateFoundReport } from './queries';
 
 /**
- * "Encontrei um animal": species, size, colours, sex, where the animal is now, photos, where and
- * when. Defaults (now, current position, with me) keep the common case to a few taps.
+ * "Encontrei um animal": a photo first, then species, size, colours, where, sex, where the animal
+ * is now and when. Defaults (now, current position, with me) keep the common case to a few taps.
  */
 export function FoundForm() {
   const { t } = useTranslation();
@@ -115,81 +115,7 @@ export function FoundForm() {
 
   return (
     <FormScreen>
-      <Section title={t('found.form.species')} error={message(errors.species)}>
-        <View style={styles.chips}>
-          {SPECIES.map((species) => (
-            <Chip
-              key={species}
-              testID={`found-species-${species}`}
-              label={t(`animals.species.${species}`)}
-              selected={values.species === species}
-              onPress={() => set('species', species)}
-              disabled={locked}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section title={t('found.form.size')} error={message(errors.size)}>
-        <View style={styles.chips}>
-          {SIZE.map((size) => (
-            <Chip
-              key={size}
-              testID={`found-size-${size}`}
-              label={t(`animals.size.${size}`)}
-              selected={values.size === size}
-              onPress={() => set('size', size)}
-              disabled={locked}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section title={t('found.form.colors')} error={message(errors.colors)}>
-        <View style={styles.chips}>
-          {COLORS.map((color) => (
-            <Chip
-              key={color}
-              testID={`found-color-${color}`}
-              label={t(`animals.colors.${color}`)}
-              selected={values.colors.includes(color)}
-              onPress={() => toggleColor(color)}
-              disabled={locked}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section title={t('found.form.sex')} error={message(errors.sex)}>
-        <View style={styles.chips}>
-          {SEX.map((sex) => (
-            <Chip
-              key={sex}
-              testID={`found-sex-${sex}`}
-              label={t(`animals.sex.${sex}`)}
-              selected={values.sex === sex}
-              onPress={() => set('sex', sex)}
-              disabled={locked}
-            />
-          ))}
-        </View>
-      </Section>
-
-      <Section title={t('found.form.custody')} error={message(errors.custody)}>
-        <SegmentedControl
-          segments={CUSTODY.map((custody) => ({
-            key: custody,
-            label: t(`found.form.custody${custody}`),
-          }))}
-          value={values.custody}
-          onChange={(custody) => {
-            if (!locked) set('custody', custody);
-          }}
-          accessibilityLabel={t('found.form.custody')}
-          testID="found-custody"
-        />
-      </Section>
-
+      {/* The photo first: it is what the owner recognises (PROD-19). */}
       <Section
         title={t('found.form.photos')}
         hint={t('found.form.photosHint', { max: FOUND_MAX_PHOTOS })}
@@ -246,6 +172,51 @@ export function FoundForm() {
         />
       </Section>
 
+      <Section title={t('found.form.species')} error={message(errors.species)}>
+        <View style={styles.chips}>
+          {SPECIES.map((species) => (
+            <Chip
+              key={species}
+              testID={`found-species-${species}`}
+              label={t(`animals.species.${species}`)}
+              selected={values.species === species}
+              onPress={() => set('species', species)}
+              disabled={locked}
+            />
+          ))}
+        </View>
+      </Section>
+
+      <Section title={t('found.form.size')} error={message(errors.size)}>
+        <View style={styles.chips}>
+          {SIZE.map((size) => (
+            <Chip
+              key={size}
+              testID={`found-size-${size}`}
+              label={t(`animals.size.${size}`)}
+              selected={values.size === size}
+              onPress={() => set('size', size)}
+              disabled={locked}
+            />
+          ))}
+        </View>
+      </Section>
+
+      <Section title={t('found.form.colors')} error={message(errors.colors)}>
+        <View style={styles.chips}>
+          {COLORS.map((color) => (
+            <Chip
+              key={color}
+              testID={`found-color-${color}`}
+              label={t(`animals.colors.${color}`)}
+              selected={values.colors.includes(color)}
+              onPress={() => toggleColor(color)}
+              disabled={locked}
+            />
+          ))}
+        </View>
+      </Section>
+
       <Section title={t('found.form.where')}>
         {pin.showLocationCard ? (
           <LocationCard
@@ -270,6 +241,36 @@ export function FoundForm() {
           }}
           locating={pin.locating}
           disabled={locked}
+        />
+      </Section>
+
+      <Section title={t('found.form.sex')} error={message(errors.sex)}>
+        <View style={styles.chips}>
+          {SEX.map((sex) => (
+            <Chip
+              key={sex}
+              testID={`found-sex-${sex}`}
+              label={t(`animals.sex.${sex}`)}
+              selected={values.sex === sex}
+              onPress={() => set('sex', sex)}
+              disabled={locked}
+            />
+          ))}
+        </View>
+      </Section>
+
+      <Section title={t('found.form.custody')} error={message(errors.custody)}>
+        <SegmentedControl
+          segments={CUSTODY.map((custody) => ({
+            key: custody,
+            label: t(`found.form.custody${custody}`),
+          }))}
+          value={values.custody}
+          onChange={(custody) => {
+            if (!locked) set('custody', custody);
+          }}
+          accessibilityLabel={t('found.form.custody')}
+          testID="found-custody"
         />
       </Section>
 

@@ -213,8 +213,8 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       where: 'Where you found it',
       foundAt: 'When you found it',
       note: 'Note',
-      photos: 'Photos',
-      photosHint: 'Up to {{max}} photos. They help the owner recognise it.',
+      photos: 'Take a photo',
+      photosHint: 'The photo is how the owner recognises it. Up to {{max}} photos.',
       notePlaceholder: 'Collar, temperament, whether it is hurt, the area where you found it…',
       notePublicHint:
         "The note is public: don't include addresses or phone numbers. You'll talk to the owner through the chat.",

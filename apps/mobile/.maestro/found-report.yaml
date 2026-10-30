@@ -1,4 +1,5 @@
-# "Encontrei um animal": species, size, colour, sex and custody → submit → the new report opens
+# "Encontrei um animal" (photo first, PROD-19 — skipped here): species, size, colour, place,
+# sex and custody → submit → the new report opens
 # with its immediate matches (or the "no matches yet" box).
 # testIDs: tab-lost-found, lost-found-found-cta, found-species-<SPECIES>, found-size-<SIZE>,
 #          found-color-<COLOR>, found-sex-<SEX>, found-custody-<CUSTODY>, location-use-mine,
@@ -21,16 +22,12 @@ env:
     id: found-species-${SPECIES}
 - tapOn:
     id: found-size-${SIZE}
-- tapOn:
-    id: found-color-${COLOR}
-- tapOn:
-    id: found-sex-${SEX}
 - runFlow:
     file: subflows/scroll-to-id.yaml
     env:
-      ID: found-custody-${CUSTODY}
+      ID: found-color-${COLOR}
 - tapOn:
-    id: found-custody-${CUSTODY}
+    id: found-color-${COLOR}
 - runFlow:
     file: subflows/scroll-to-id.yaml
     env:
@@ -42,6 +39,18 @@ env:
 - extendedWaitUntil:
     visible: 'Usar a minha localização'
     timeout: 20000
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-sex-${SEX}
+- tapOn:
+    id: found-sex-${SEX}
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-custody-${CUSTODY}
+- tapOn:
+    id: found-custody-${CUSTODY}
 - runFlow:
     file: subflows/scroll-to-id.yaml
     env:
