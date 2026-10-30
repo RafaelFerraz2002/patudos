@@ -519,6 +519,37 @@ describe('animals (e2e)', () => {
         .expect(200);
       expect(after.body.activeAlert).toBeNull();
     });
+
+    it('is null for a viewer blocked either way with the owner (the alert is hidden from them)', async () => {
+      const owner = await registerUser(app);
+      const blocker = await registerUser(app);
+      const blocked = await registerUser(app);
+      const stranger = await registerUser(app);
+      const animal = await createAnimal(owner);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      await http()
+        .post(`/v1/users/${owner.user.id}/block`)
+        .set(blocker.auth)
+        .expect(204);
+      await http()
+        .post(`/v1/users/${blocked.user.id}/block`)
+        .set(owner.auth)
+        .expect(204);
+
+      for (const viewer of [blocker, blocked]) {
+        const res = await http()
+          .get(`/v1/animals/${animal.id}`)
+          .set(viewer.auth)
+          .expect(200);
+        expect(res.body.activeAlert).toBeNull();
+        await http().get(`/v1/alerts/${alert.id}`).set(viewer.auth).expect(404);
+      }
+      const seen = await http()
+        .get(`/v1/animals/${animal.id}`)
+        .set(stranger.auth)
+        .expect(200);
+      expect(seen.body.activeAlert).toMatchObject({ id: alert.id });
+    });
   });
 
   describe('DELETE with an ACTIVE alert', () => {
