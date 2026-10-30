@@ -255,7 +255,7 @@ function ReportForm({
         textAlignVertical="top"
         style={[
           styles.textarea,
-          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
+          { backgroundColor: colors.surface, borderColor: colors.borderStrong, color: colors.text },
         ]}
       />
       {report.isError ? <Notice kind="error" text={t(reportErrorKey(report.error))} /> : null}

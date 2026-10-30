@@ -205,7 +205,7 @@ function PostDetail({ post }: { post: Post }) {
                 styles.input,
                 {
                   backgroundColor: colors.background,
-                  borderColor: tooLong ? colors.danger : colors.border,
+                  borderColor: tooLong ? colors.danger : colors.borderStrong,
                   color: colors.text,
                 },
               ]}

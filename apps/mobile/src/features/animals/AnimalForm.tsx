@@ -121,7 +121,7 @@ export function AnimalForm({
 
   const inputStyle = [
     styles.input,
-    { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
+    { backgroundColor: colors.surface, borderColor: colors.borderStrong, color: colors.text },
   ];
   const errorBorder = (field: FormField) => (errors[field] ? { borderColor: colors.danger } : null);
 
