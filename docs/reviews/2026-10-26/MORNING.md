@@ -28,8 +28,12 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 
 ## PRs integrados
 
-| Item | PR  | Estado |
-| ---- | --- | ------ |
+| Item                                         | PR                                                         | Estado    |
+| -------------------------------------------- | ---------------------------------------------------------- | --------- |
+| 1 — dependências (avisos de segurança novos) | [#9](https://github.com/RafaelFerraz2002/patudos/pull/9)   | integrado |
+| 1 — API: segurança, privacidade, correção    | [#7](https://github.com/RafaelFerraz2002/patudos/pull/7)   | integrado |
+| 1 — fluxos de Perdidos & Achados             | [#8](https://github.com/RafaelFerraz2002/patudos/pull/8)   | integrado |
+| 1 — design, acessibilidade e limpeza         | [#10](https://github.com/RafaelFerraz2002/patudos/pull/10) | integrado |
 
 ## Decisões que tomei
 
@@ -53,3 +57,5 @@ _(também registadas em PLAN.md §8 quando alteram o produto)_
 - **Incidente (2026-10-29).** Uma atualização do macOS (26.7.2) removeu as Command Line Tools (git, python3) e o Docker Desktop, e o corepack ficou sem o `pnpm.js`; o loop parou com "can't reach the API server". Reinstalaste as CLT e o Docker; reinstalei o corepack (`npm i -g corepack@latest`). **O disco do Docker foi recriado do zero**: perderam-se todos os volumes — os do Patudos recriam-se com `pnpm db:deploy && pnpm seed`, mas **os dados do Firefly III também desapareceram** (verifica se tens backup). O CLI do Docker não ficou em `/usr/local/bin`; uso `/Applications/Docker.app/Contents/Resources/bin` no PATH (no Docker Desktop: Settings → Advanced → "System" para instalar os links).
 - **Item 1 — PR A pronto, à espera do `gh`.** Branch `fix/audit-api-privacy` no GitHub com a suite toda verde (269 e2e). A atualização do macOS também apagou o Homebrew, e com ele o `gh`; o modo automático não me deixou descarregar o binário, por isso **não consigo abrir PRs nem ver o CI**. Instala o `gh` (Homebrew + `brew install gh`, ou o pacote de cli.github.com) para eu abrir e integrar os PRs. Até lá os PRs seguintes ficam empilhados: B sobre A, C sobre B.
 - **Item 1 — PR B (`fix/audit-flows`, 40+ commits, 287 e2e verdes).** Fluxos de Perdidos & Achados: o dono fala com quem leu a coleira ou fez um avistamento com conta (e é sempre a mesma conversa, venha de onde vier); encontrados anónimos exigem telefone ou mensagem; alertas ENCONTRADOS só de leitura, sem ponto exato nem recompensa; "Está comigo" fixo no topo do alerta do dono com Ligar/Mensagem (pode marcar-se "Já tratei"); a app pede permissão de notificações nos momentos-chave (sempre com explicação primeiro); "O alerta chegou à app de N pessoas perto"; selo "Desaparecido" no perfil do animal; não se apaga um animal com alerta ativo; suspensos deixam de receber alertas por proximidade; a app só termina a sessão com 401/403 no refresh e limpa a cache ao sair; sair com envios offline pendentes pede confirmação. Decisões 47–64 em PLAN.md §8.
+- **Item 1 concluído (2026-10-30).** #9 (dependências: next 16.4.3, sharp, zod, Nest 12.3, expo-server-sdk 8, overrides; `node-forge` e `decode-uri-component` ignorados com justificação em operacoes.md), #7, #8 e #10 integrados com o CI verde. Pelo caminho: o teste do ecrã do alerta passou a ter 20 s de limite (o runner do CI é lento a carregar o ecrã), a página web da chapa QR usa texto com género ("O Bolinhas está dado como desaparecido"), e o merge de `main` nos ramos empilhados repôs linhas que o PR C tinha apagado — corrigido. O modo automático não me deixou apagar os ramos remotos já integrados (`fix/audit-api-privacy`, `fix/audit-flows`); podes apagá-los no GitHub.
+- **Ferramentas que a atualização do macOS levou** (além do git/Docker/gh): `gitleaks` (o pre-commit salta o scan de segredos até `brew install gitleaks`) e o Java (o Maestro precisa de `JAVA_HOME`; usei o JDK 17 que o Gradle descarregou em `~/.gradle/jdks`). Reinstala o Homebrew, `brew install gitleaks` e um JDK 17.
