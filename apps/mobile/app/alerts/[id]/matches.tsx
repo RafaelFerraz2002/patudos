@@ -66,7 +66,7 @@ export default function AlertMatchesScreen() {
                 params: { id: item.foundReportId, fromMatch: '1' },
               })
             }
-            onLongPress={() => setSelected(item)}
+            onDismiss={() => setSelected(item)}
           />
         )}
         ListHeaderComponent={notice ? <Notice kind={notice.kind} text={notice.text} /> : null}

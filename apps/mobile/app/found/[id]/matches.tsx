@@ -64,7 +64,7 @@ export default function FoundMatchesScreen() {
             match={item}
             variant="alert"
             onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: item.alertId } })}
-            onLongPress={() => setSelected(item)}
+            onDismiss={() => setSelected(item)}
           />
         )}
         ListHeaderComponent={notice ? <Notice kind={notice.kind} text={notice.text} /> : null}

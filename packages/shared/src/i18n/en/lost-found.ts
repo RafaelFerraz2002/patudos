@@ -278,6 +278,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     title: 'Possible matches',
     empty: 'No matches yet.',
     score: '{{score}}% match',
+    view: 'View',
     dismiss: 'Not this one',
     dismissed: 'Match dismissed.',
     open: 'See details',
@@ -287,8 +288,8 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     immediateNone: "No similar alerts yet. We'll let you know if one shows up.",
     loadError: "Couldn't load the matches.",
     dismissError: "Couldn't dismiss the match.",
-    actionsHint: 'Tap to see the report; long-press for more options.',
-    actionsHintAlert: 'Tap to see the alert; long-press for more options.',
+    actionsHint: 'Tap to see the report; long-press to dismiss it.',
+    actionsHintAlert: 'Tap to see the alert; long-press to dismiss it.',
     reasons: {
       SAME_SPECIES: 'same species',
       DISTANCE: '{{km}} km away',

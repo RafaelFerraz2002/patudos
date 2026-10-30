@@ -279,6 +279,7 @@ const matches = {
   title: 'Possíveis correspondências',
   empty: 'Ainda não há correspondências.',
   score: '{{score}}% de correspondência',
+  view: 'Ver',
   dismiss: 'Não é este',
   dismissed: 'Correspondência descartada.',
   open: 'Ver detalhes',
@@ -288,8 +289,8 @@ const matches = {
   immediateNone: 'Ainda não há alertas parecidos. Avisamos-te se aparecer algum.',
   loadError: 'Não foi possível carregar as correspondências.',
   dismissError: 'Não foi possível descartar a correspondência.',
-  actionsHint: 'Toca para ver o registo; mantém premido para mais opções.',
-  actionsHintAlert: 'Toca para ver o alerta; mantém premido para mais opções.',
+  actionsHint: 'Toca para ver o registo; mantém premido para o descartar.',
+  actionsHintAlert: 'Toca para ver o alerta; mantém premido para o descartar.',
   reasons: {
     SAME_SPECIES: 'mesma espécie',
     DISTANCE: 'a {{km}} km',
