@@ -86,6 +86,8 @@ export const org: DeepStringify<typeof ptOrg> = {
     leaveConfirmTitle: 'Stop being an organization?',
     withdrawConfirmBody:
       "The organization's details and logo are deleted and the account becomes personal again. You can request again later.",
+    leaveConfirmBody:
+      'The public page, the badge and the map pin disappear, and shared links and posters stop working. The details and logo are deleted and the account becomes personal again. A new request has to be verified again.',
     withdrawError: "Couldn't withdraw the request. Please try again.",
     loadError: "Couldn't load your organization.",
     submittedAt: 'Sent on {{date}}',

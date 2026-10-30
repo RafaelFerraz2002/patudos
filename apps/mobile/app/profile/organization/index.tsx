@@ -191,7 +191,11 @@ function OrganizationStatus({ org, submitted }: { org: OwnOrganization; submitte
             ? t('org.statusScreen.leaveConfirmTitle')
             : t('org.statusScreen.withdrawConfirmTitle')
         }
-        message={t('org.statusScreen.withdrawConfirmBody')}
+        message={
+          verified
+            ? t('org.statusScreen.leaveConfirmBody')
+            : t('org.statusScreen.withdrawConfirmBody')
+        }
         cancelLabel={t('common.cancel')}
         actions={[
           {

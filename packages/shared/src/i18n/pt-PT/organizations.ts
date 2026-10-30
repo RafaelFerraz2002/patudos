@@ -84,6 +84,8 @@ export const org = {
     leaveConfirmTitle: 'Deixar de ser organização?',
     withdrawConfirmBody:
       'Os dados da organização e o logótipo são eliminados e a conta volta a ser pessoal. Podes pedir outra vez mais tarde.',
+    leaveConfirmBody:
+      'A página pública, o selo e o pino no mapa desaparecem, e os links e cartazes partilhados deixam de funcionar. Os dados e o logótipo são eliminados e a conta volta a ser pessoal. Um novo pedido tem de ser verificado outra vez.',
     withdrawError: 'Não foi possível retirar o pedido. Tenta outra vez.',
     loadError: 'Não foi possível carregar a tua organização.',
     submittedAt: 'Enviado a {{date}}',

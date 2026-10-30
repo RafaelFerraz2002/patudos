@@ -95,6 +95,9 @@ describe('"A minha organização" (status screen)', () => {
       message: `Associação Patas de Exemplo no Patudos: http://localhost:3001/o/${SLUG}`,
     });
     expect(screen.getByText('Deixar de ser organização')).toBeTruthy();
+    // Leaving a verified organization says what is lost (page, links, pin, verification).
+    await fireEvent.press(screen.getByTestId('org-withdraw'));
+    expect(screen.getByText(/os links e cartazes partilhados deixam de funcionar/)).toBeTruthy();
   });
 
   it('withdrawing asks first, then deletes and goes back', async () => {

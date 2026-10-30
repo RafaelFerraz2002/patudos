@@ -104,7 +104,12 @@ function ProfileHeader({ user }: { user: PrivateUser }) {
         accessibilityLabel={t('auth.profile.avatar', { name: user.displayName })}
       />
       <View style={styles.identity}>
-        <UserName user={user} style={styles.name} numberOfLines={2} />
+        {/* The personal name (R3): the seal belongs to the organization, shown below. */}
+        <UserName
+          user={{ displayName: user.displayName, org: null }}
+          style={styles.name}
+          numberOfLines={2}
+        />
         <Text style={[styles.email, { color: colors.muted }]} numberOfLines={1}>
           {user.email}
         </Text>
