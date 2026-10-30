@@ -1,8 +1,10 @@
 import { type INestApplication } from '@nestjs/common';
 import {
+  addDaysIso,
   type Alert,
   type FoundReport,
   type LatLng,
+  lisbonTodayIso,
   mapResponseSchema,
   publicAlertSchema,
   publicQrPageSchema,
@@ -34,6 +36,8 @@ import {
   sendTestMessage,
   type TestUser,
 } from './helpers.js';
+
+const randomSuffix = () => Math.random().toString(36).slice(2, 8);
 
 /** Fuzzed points are 100–300 m away (≥ 150 m for found reports); allow some slack. */
 const MIN_FUZZ_M = 95;
@@ -460,6 +464,81 @@ describe('privacy sweep (e2e)', () => {
     ];
     for (const [label, body] of bodies)
       assertNoLeak(label, body, [...qrForbidden, qrToken]);
+  });
+
+  it('the health booklet never leaves its owner (animal, feeds, map, QR page, public alert, /me)', async () => {
+    const HEALTH_TITLE = `Vacina Secreta ${randomSuffix()}`;
+    const today = lisbonTodayIso(new Date());
+    const NEXT_DUE = addDaysIso(today, 77);
+    await http()
+      .post(`/v1/animals/${animalId}/health`)
+      .set(owner.auth)
+      .send({
+        type: 'VACCINE',
+        date: addDaysIso(today, -3),
+        title: HEALTH_TITLE,
+        notes: 'Nota de saúde privada',
+        nextDueAt: NEXT_DUE,
+      })
+      .expect(201);
+    await http()
+      .post(`/v1/animals/${animalId}/health`)
+      .set(owner.auth)
+      .send({ type: 'WEIGHT', date: today, weightKg: 37.77 })
+      .expect(201);
+    // A post about the animal, so the feeds have something to show.
+    await createTestPost(app, owner.auth, {
+      animalIds: [animalId],
+      photoIds: [await createReadyPhotoRow(app, owner.user.id)],
+      caption: 'Passeio',
+      location: spot,
+    });
+    await http()
+      .post(`/v1/animals/${animalId}/follow`)
+      .set(other.auth)
+      .expect((r) => expect([200, 201, 204]).toContain(r.status));
+
+    const healthForbidden = [
+      HEALTH_TITLE,
+      'Nota de saúde privada',
+      '37.77',
+      NEXT_DUE,
+      '"healthEntries"',
+      '"weightKg"',
+      '"nextDueAt"',
+      '"seriesKey"',
+    ];
+    const near = `lat=${spot.lat}&lng=${spot.lng}&radiusKm=5`;
+    const bodies: [string, unknown][] = [
+      ['animal as owner', await get(`/v1/animals/${animalId}`, owner)],
+      ['my animals', await get('/v1/me/animals', owner)],
+      ['animal as other', await get(`/v1/animals/${animalId}`, other)],
+      ['animal anon', await get(`/v1/animals/${animalId}`)],
+      ['animal posts', await get(`/v1/animals/${animalId}/posts`, other)],
+      ['following feed', await get('/v1/feed/following', other)],
+      ['nearby feed', await get(`/v1/feed/nearby?${near}`, other)],
+      [
+        'map',
+        await get(
+          `/v1/map?bbox=${encodeURIComponent(bboxAround(spot))}`,
+          other,
+        ),
+      ],
+      ['qr page', await get(`/v1/public/qr/${qrToken}`)],
+      ['qr page as other', await get(`/v1/public/qr/${qrToken}`, other)],
+      ['public alert', await get(`/v1/public/alerts/${alert.publicSlug}`)],
+      ['alert as other', await get(`/v1/alerts/${alert.id}`, other)],
+      ['me as other', await get('/v1/me', other)],
+      ['notifications as other', await get('/v1/me/notifications', other)],
+    ];
+    for (const [label, body] of bodies) {
+      assertNoLeak(label, body, healthForbidden);
+    }
+    // Other people's booklet routes are 404, not 403.
+    await http()
+      .get(`/v1/animals/${animalId}/health`)
+      .set(other.auth)
+      .expect(404);
   });
 
   it("an organization's NIF, account email and user id stay out of its public views", async () => {

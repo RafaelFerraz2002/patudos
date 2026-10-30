@@ -1,8 +1,8 @@
 import { type INestApplication } from '@nestjs/common';
-import { privateUserSchema } from '@patudos/shared';
+import { addDaysIso, lisbonTodayIso, privateUserSchema } from '@patudos/shared';
 import request from 'supertest';
 import { createTestApp } from './create-app.js';
-import { registerUser, TEST_PASSWORD } from './helpers.js';
+import { createTestAnimal, registerUser, TEST_PASSWORD } from './helpers.js';
 
 describe('me (e2e)', () => {
   let app: INestApplication;
@@ -21,6 +21,37 @@ describe('me (e2e)', () => {
     const me = privateUserSchema.parse(res.body);
     expect(me.email).toBe(email);
     expect(me.avatar).toBeNull();
+    expect(me.healthReminders).toBe(true);
+  });
+
+  it('PATCH /me turns health reminders off and on', async () => {
+    const { auth } = await registerUser(app);
+    await http()
+      .patch('/v1/me')
+      .set(auth)
+      .send({ healthReminders: false })
+      .expect(200)
+      .expect((r) => expect(r.body.healthReminders).toBe(false));
+    const me = await http().get('/v1/me').set(auth).expect(200);
+    expect(me.body.healthReminders).toBe(false);
+    // Other fields leave it alone.
+    await http()
+      .patch('/v1/me')
+      .set(auth)
+      .send({ displayName: 'Sem Lembretes' })
+      .expect(200)
+      .expect((r) => expect(r.body.healthReminders).toBe(false));
+    await http()
+      .patch('/v1/me')
+      .set(auth)
+      .send({ healthReminders: 'sim' })
+      .expect(422);
+    await http()
+      .patch('/v1/me')
+      .set(auth)
+      .send({ healthReminders: true })
+      .expect(200)
+      .expect((r) => expect(r.body.healthReminders).toBe(true));
   });
 
   it('PATCH /me updates name, phone and locale and validates input', async () => {
@@ -66,6 +97,61 @@ describe('me (e2e)', () => {
     expect(res.body.user).toMatchObject({ email, displayName: 'Export Me' });
     expect(res.body.animals).toEqual([]);
     expect(res.body.exportedAt).toBeDefined();
+    expect(res.body.user.healthReminders).toBe(true);
+  });
+
+  it('GET /me/export includes each animal health booklet, oldest first', async () => {
+    const { auth } = await registerUser(app);
+    const animal = await createTestAnimal(app, auth, { name: 'Bolinhas' });
+    const today = lisbonTodayIso(new Date());
+    const post = (body: Record<string, unknown>) =>
+      http()
+        .post(`/v1/animals/${animal.id}/health`)
+        .set(auth)
+        .send(body)
+        .expect(201);
+    const weight = await post({
+      type: 'WEIGHT',
+      date: today,
+      weightKg: 12.4,
+    });
+    const rabies = await post({
+      type: 'VACCINE',
+      date: addDaysIso(today, -30),
+      title: 'Raiva',
+      notes: 'Lote 42',
+      nextDueAt: addDaysIso(today, 335),
+    });
+    const res = await http().get('/v1/me/export').set(auth).expect(200);
+    const [exported] = res.body.animals as {
+      id: string;
+      healthEntries: Record<string, unknown>[];
+    }[];
+    expect(exported!.id).toBe(animal.id);
+    expect(exported!.healthEntries).toEqual([
+      {
+        id: rabies.body.id,
+        type: 'VACCINE',
+        date: addDaysIso(today, -30),
+        title: 'Raiva',
+        weightKg: null,
+        notes: 'Lote 42',
+        nextDueAt: addDaysIso(today, 335),
+        createdAt: rabies.body.createdAt,
+        updatedAt: rabies.body.updatedAt,
+      },
+      {
+        id: weight.body.id,
+        type: 'WEIGHT',
+        date: today,
+        title: null,
+        weightKg: 12.4,
+        notes: null,
+        nextDueAt: null,
+        createdAt: weight.body.createdAt,
+        updatedAt: weight.body.updatedAt,
+      },
+    ]);
   });
 
   it('DELETE /me requires the password and then really deletes the account', async () => {

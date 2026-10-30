@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { COMMON_ERROR_CODES, MEDIA_ERROR_CODES } from '@patudos/shared';
+import { dbDateToIso } from '../common/calendar.js';
 import { AppError } from '../common/errors/app-error.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
@@ -101,6 +102,7 @@ export class UsersService {
       locale: user.locale as PrivateUserDto['locale'],
       role: user.role,
       accountType: user.accountType,
+      healthReminders: user.healthReminders,
     };
   }
 
@@ -145,6 +147,7 @@ export class UsersService {
         phone: dto.phone,
         locale: dto.locale,
         avatarPhotoId: dto.avatarPhotoId,
+        healthReminders: dto.healthReminders,
       },
       include: this.privateInclude,
     });
@@ -200,6 +203,7 @@ export class UsersService {
           include: {
             breed: true,
             photos: { include: { photo: true }, orderBy: { position: 'asc' } },
+            healthEntries: { orderBy: [{ date: 'asc' }, { id: 'asc' }] },
           },
         },
         identities: { select: { provider: true, createdAt: true } },
@@ -310,6 +314,7 @@ export class UsersService {
         locale: user.locale,
         role: user.role,
         accountType: user.accountType,
+        healthReminders: user.healthReminders,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         avatar: user.avatarPhoto ? photoUrls(user.avatarPhoto) : null,
@@ -331,6 +336,18 @@ export class UsersService {
         publicSlug: a.publicSlug,
         createdAt: a.createdAt,
         photos: a.photos.map((ap) => photoUrls(ap.photo)).filter(Boolean),
+        // Health booklet, oldest first (the reminder marks are internal; decision 157).
+        healthEntries: a.healthEntries.map((e) => ({
+          id: e.id,
+          type: e.type,
+          date: dbDateToIso(e.date),
+          title: e.title,
+          weightKg: e.weightKg === null ? null : Number(e.weightKg.toFixed(2)),
+          notes: e.notes,
+          nextDueAt: e.nextDueAt ? dbDateToIso(e.nextDueAt) : null,
+          createdAt: e.createdAt,
+          updatedAt: e.updatedAt,
+        })),
       })),
       photos: user.photos.map((p) => ({
         id: p.id,

@@ -195,12 +195,24 @@ export class AnimalsService {
         { alertId: active.id },
       );
     }
-    await this.prisma.animal.delete({ where: { id } });
+    await this.prisma.$transaction([
+      // Health reminders name the animal and its entries; without it they would point at a 404.
+      this.prisma.$executeRaw`
+        DELETE FROM "Notification"
+        WHERE type = 'HEALTH_REMINDER' AND "userId" = ${ownerId}::uuid
+          AND payload->>'animalId' = ${id}`,
+      this.prisma.animal.delete({ where: { id } }),
+    ]);
   }
 
   /** The caller's animal; anyone else's (or an unknown id) is 404 ANIMAL_NOT_FOUND. */
   findOwnedOrThrow(id: string, ownerId: string): Promise<AnimalRow> {
     return this.findOrThrow({ id, ownerId });
+  }
+
+  /** Like findOwnedOrThrow, without loading the animal (owner-only sub-resources). */
+  async assertOwned(id: string, ownerId: string): Promise<void> {
+    await this.findOrThrow({ id, ownerId }, { id: true });
   }
 
   // ---------- helpers ----------

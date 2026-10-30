@@ -12,6 +12,7 @@ import {
 } from '@patudos/shared';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -65,6 +66,10 @@ export class PrivateUserDto extends PublicUserDto implements PrivateUser {
       'ORGANIZATION while the account has an organization request (any status)',
   })
   accountType!: AccountType;
+  @ApiProperty({
+    description: 'Health booklet reminders (push + inbox); on by default',
+  })
+  healthReminders!: boolean;
 }
 
 const trim = () =>
@@ -100,6 +105,16 @@ export class UpdateMeDto {
   @ValidateIf((_, v) => v !== undefined && v !== null)
   @IsUUID()
   avatarPhotoId?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Health booklet reminders. Off = no inbox row and no push (nothing is sent later for the days it was off)',
+  })
+  @IsOptional()
+  // The raw JSON value: implicit conversion would turn any string (even 'false') into true.
+  @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key])
+  @IsBoolean()
+  healthReminders?: boolean;
 }
 
 export class DeleteMeDto {
