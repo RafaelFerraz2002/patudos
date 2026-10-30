@@ -39,6 +39,15 @@ env:
 - extendedWaitUntil:
     visible: 'Usar a minha localização'
     timeout: 20000
+# With the photo section on top (PROD-19) the map now sits right under "Usar a minha
+# localização", where scroll-to-id's swipes start (85%), so they would pan the map. One swipe
+# from above the map lifts it clear first.
+- swipe:
+    start: 50%, 70%
+    end: 50%, 35%
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 1000
 - runFlow:
     file: subflows/scroll-to-id.yaml
     env:
@@ -67,10 +76,18 @@ env:
       ID: found-submit
 - tapOn:
     id: found-submit
+# The "why notifications" sheet (foundReport moment) opens with the new report; it is a modal,
+# so the screen underneath is out of Maestro's reach until "Agora não" closes it.
+- extendedWaitUntil:
+    visible: 'Agora não|Por reencontrar'
+    timeout: 15000
+- tapOn:
+    text: 'Agora não'
+    optional: true
 - extendedWaitUntil:
     visible:
       id: found-status-badge
-    timeout: 15000
+    timeout: 10000
 - runFlow:
     when:
       visible:

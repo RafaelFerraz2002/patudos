@@ -26,16 +26,21 @@ name: Create a missing-pet alert
       ID: alert-submit
 - tapOn:
     id: alert-submit
-- extendedWaitUntil:
-    visible:
-      id: alert-status-badge
-    timeout: 15000
-- assertVisible: 'Desaparecido'
 # PROD-01: with the notification permission still undecided, the "why notifications" sheet
-# opens after publishing; "Agora não" closes it (and is remembered on this phone).
+# opens together with the new alert; it is a modal, so the detail screen underneath is out of
+# Maestro's reach until "Agora não" closes it (remembered on this phone). Wait for whichever
+# comes first, the sheet or the badge.
+- extendedWaitUntil:
+    visible: 'Agora não|Desaparecido'
+    timeout: 15000
 - tapOn:
     text: 'Agora não'
     optional: true
+- extendedWaitUntil:
+    visible:
+      id: alert-status-badge
+    timeout: 10000
+- assertVisible: 'Desaparecido'
 # Clean up.
 - runFlow:
     file: subflows/scroll-to-id.yaml
