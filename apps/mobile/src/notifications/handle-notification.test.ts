@@ -40,6 +40,19 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ ...payload, type, notificationId: 'n1' })).toBe(expected);
   });
 
+  it('ORG_VERIFICATION (approved or rejected) opens "A minha organização"', () => {
+    for (const status of ['VERIFIED', 'REJECTED']) {
+      expect(
+        routeForNotification({
+          type: 'ORG_VERIFICATION',
+          organizationId: 'o1',
+          status,
+          reason: null,
+        }),
+      ).toBe('/profile/organization');
+    }
+  });
+
   it('returns null for unknown types, missing ids and empty data', () => {
     expect(routeForNotification({ type: 'SOMETHING_NEW', alertId: 'a1' })).toBeNull();
     expect(routeForNotification({ type: 'ALERT_NEARBY' })).toBeNull();

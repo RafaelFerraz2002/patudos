@@ -11,7 +11,7 @@ export function typeColor(type: MapItemType, colors: ThemeColors): string {
     case 'SIGHTING':
       return colors.muted;
     case 'ORG':
-      // Interim until the `verified` token of the organizations app slice (spec §8).
-      return colors.primary;
+      // Verified organizations: the blue of the "Verificado" seal.
+      return colors.verified;
   }
 }

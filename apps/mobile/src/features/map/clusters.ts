@@ -45,7 +45,10 @@ export function clustersFor(index: MapIndex, bounds: Bounds, zoom: number): MapC
   });
 }
 
-/** Alerts and sightings open the alert; found animals open the found report. */
+/**
+ * Alerts and sightings open the alert; found animals open the found report; organizations
+ * open their profile.
+ */
 export function mapItemRoute(item: MapItem): Href | null {
   switch (item.type) {
     case 'ALERT':
@@ -55,7 +58,6 @@ export function mapItemRoute(item: MapItem): Href | null {
     case 'FOUND':
       return `/found/${encodeURIComponent(item.id)}`;
     case 'ORG':
-      // The organization profile screen comes with the organizations app slice (spec §8).
-      return null;
+      return item.slug ? `/organizations/${encodeURIComponent(item.slug)}` : null;
   }
 }

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
 import { mapItemRoute } from './clusters';
@@ -26,6 +27,7 @@ export function MapItemCard({ item, onClose }: Props) {
   const router = useRouter();
   const route = mapItemRoute(item);
   const tint = typeColor(item.type, colors);
+  const isOrg = item.type === 'ORG';
 
   return (
     <View
@@ -42,13 +44,21 @@ export function MapItemCard({ item, onClose }: Props) {
           />
         ) : (
           <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.background }]}>
-            <Ionicons name="paw" size={26} color={colors.muted} accessibilityElementsHidden />
+            <Ionicons
+              name={isOrg ? 'business' : 'paw'}
+              size={26}
+              color={isOrg ? colors.verified : colors.muted}
+              accessibilityElementsHidden
+            />
           </View>
         )}
         <View style={styles.body}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            {mapItemTitle(item, t)}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+              {mapItemTitle(item, t)}
+            </Text>
+            {isOrg ? <VerifiedBadge variant="compact" /> : null}
+          </View>
           <View style={[styles.typePill, { borderColor: tint }]}>
             <View style={[styles.dot, { backgroundColor: tint }]} />
             <Text style={[styles.typeText, { color: colors.text }]}>
@@ -56,14 +66,22 @@ export function MapItemCard({ item, onClose }: Props) {
             </Text>
           </View>
           <Text style={[styles.meta, { color: colors.muted }]}>
-            {formatRelativeTime(item.at, new Date(), i18n.language, t)}
+            {isOrg && item.orgKind
+              ? t(`org.kind.${item.orgKind}`)
+              : formatRelativeTime(item.at, new Date(), i18n.language, t)}
           </Text>
         </View>
         <IconButton icon="close" accessibilityLabel={t('map.closeCard')} onPress={onClose} />
       </View>
       {route ? (
         <Button
-          label={item.type === 'FOUND' ? t('map.openFound') : t('map.openAlert')}
+          label={
+            isOrg
+              ? t('org.statusScreen.viewProfile')
+              : item.type === 'FOUND'
+                ? t('map.openFound')
+                : t('map.openAlert')
+          }
           onPress={() => router.push(route)}
         />
       ) : null}
@@ -88,7 +106,8 @@ const styles = StyleSheet.create({
   thumb: { width: THUMB, height: THUMB, borderRadius: radius.sm },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: spacing.xs },
-  title: { fontSize: 17, fontWeight: '700' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  title: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
   typePill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

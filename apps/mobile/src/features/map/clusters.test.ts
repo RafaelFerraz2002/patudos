@@ -70,6 +70,18 @@ describe('mapItemRoute', () => {
     expect(mapItemRoute(item(3, { type: 'FOUND', alertId: null }))).toBe(`/found/${item(3).id}`);
   });
 
+  it('opens the profile for organizations', () => {
+    const org = item(5, {
+      type: 'ORG',
+      species: null,
+      alertId: null,
+      orgKind: 'VET',
+      slug: 'clinica-veterinaria-exemplo-lisboa',
+    });
+    expect(mapItemRoute(org)).toBe('/organizations/clinica-veterinaria-exemplo-lisboa');
+    expect(mapItemRoute({ ...org, slug: null })).toBeNull();
+  });
+
   it('returns null for a sighting without its alert', () => {
     expect(mapItemRoute(item(4, { type: 'SIGHTING', alertId: null }))).toBeNull();
   });

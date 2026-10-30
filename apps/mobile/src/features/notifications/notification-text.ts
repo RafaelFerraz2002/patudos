@@ -18,11 +18,12 @@ export function notificationText(
 ): string {
   const { payload } = notification;
   if (notification.type === 'ORG_VERIFICATION') {
-    return t(
-      payload.status === 'VERIFIED'
-        ? 'notifications.ORG_VERIFICATION.approvedTitle'
-        : 'notifications.ORG_VERIFICATION.rejectedTitle',
-    );
+    if (payload.status === 'VERIFIED') return t('notifications.ORG_VERIFICATION.approvedTitle');
+    const title = t('notifications.ORG_VERIFICATION.rejectedTitle');
+    // Rejected or revoked: the reason is what to fix before resubmitting.
+    return typeof payload.reason === 'string' && payload.reason.trim()
+      ? `${title}. ${t('notifications.ORG_VERIFICATION.rejectedBody', { reason: payload.reason.trim().replace(/\.$/, '') })}`
+      : title;
   }
   const text = (key: string) => {
     const value = payload[key];
