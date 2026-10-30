@@ -42,7 +42,7 @@ export const auth = {
     title: 'Criar conta',
     submit: 'Criar conta',
     termsNote:
-      'Ao criar conta aceitas os Termos de utilização e a Política de privacidade. Podes apagar a conta a qualquer momento.',
+      'Ao criar conta aceitas os Termos de utilização e confirmas que leste a Política de privacidade. Podes apagar a conta a qualquer momento.',
     hasAccount: 'Já tens conta?',
     login: 'Iniciar sessão',
   },

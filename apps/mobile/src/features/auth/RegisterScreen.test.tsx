@@ -36,7 +36,7 @@ jest.mock('@/i18n/locale-storage', () => ({
 const api = authApi as jest.Mocked<typeof authApi>;
 const ORIGINAL = process.env.EXPO_PUBLIC_WEB_URL;
 const NOTE =
-  'Ao criar conta aceitas os Termos de utilização e a Política de privacidade. Podes apagar a conta a qualquer momento.';
+  'Ao criar conta aceitas os Termos de utilização e confirmas que leste a Política de privacidade. Podes apagar a conta a qualquer momento.';
 
 const user: PrivateUser = {
   id: '5f2b4d4e-0d8b-4f3c-9a2b-1c2d3e4f5a6b',

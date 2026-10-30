@@ -21,7 +21,7 @@ export const termsOfUse: LegalDocument = {
     'As regras de utilização da app e do site Patudos: conta, conduta, conteúdo, Perdidos & Achados, organizações e moderação.',
   intro: [
     [
-      'Estes termos regulam a utilização da app Patudos e do site. Ao criar conta aceitas estes termos e a ',
+      'Estes termos regulam a utilização da app Patudos e do site. Ao criar conta aceitas estes termos e confirmas que leste a ',
       privacyLink,
       '. Se não concordares, não cries conta.',
     ],
@@ -33,10 +33,10 @@ export const termsOfUse: LegalDocument = {
       heading: 'O serviço',
       blocks: [
         p(
-          'A Patudos, de [NOME DO RESPONSÁVEL], é uma app gratuita para quem tem animais de estimação: perfis dos animais, uma rede social, um boletim de saúde e Perdidos & Achados — alertas de desaparecimento, avistamentos, registos de animais encontrados, correspondências automáticas, chat e coleiras com código QR. O site mostra as páginas públicas de alertas, coleiras e organizações verificadas.',
+          'O Patudos, de [NOME DO RESPONSÁVEL], é uma app gratuita para quem tem animais de estimação: perfis dos animais, uma rede social, um boletim de saúde e Perdidos & Achados — alertas de desaparecimento, avistamentos, registos de animais encontrados, correspondências automáticas, chat e coleiras com código QR. O site mostra as páginas públicas de alertas, coleiras e organizações verificadas.',
         ),
         p(
-          'A app não tem publicidade nem compras. A Patudos põe as pessoas em contacto, mas não é parte do que os utilizadores combinam entre si.',
+          'A app não tem publicidade nem compras. O Patudos põe as pessoas em contacto, mas não é parte do que os utilizadores combinam entre si.',
         ),
         p(
           'Podemos mudar ou deixar de oferecer funcionalidades. Se terminarmos o serviço, avisamos com antecedência razoável para poderes exportar os teus dados.',
@@ -63,7 +63,7 @@ export const termsOfUse: LegalDocument = {
           'Uma conta de organização pode pedir verificação. A equipa Patudos analisa cada pedido manualmente (nome, tipo e, se indicado, NIF) e, se o aprovar, a organização ganha uma página pública e o selo Verificado.',
         ),
         p(
-          'O selo só indica que confirmámos que a conta pertence à organização indicada. Não é um aval, uma recomendação, uma certificação da qualidade dos serviços nem uma parceria com a Patudos.',
+          'O selo só indica que confirmámos que a conta pertence à organização indicada. Não é um aval, uma recomendação, uma certificação da qualidade dos serviços nem uma parceria com o Patudos.',
         ),
         p(
           'A verificação pode ser retirada a qualquer momento, com indicação do motivo — por exemplo, se os dados deixarem de corresponder à realidade ou se estes termos forem violados. Mudar o nome, o tipo ou o NIF volta a pôr a organização em análise.',
@@ -77,7 +77,7 @@ export const termsOfUse: LegalDocument = {
       id: 'conduta',
       heading: 'Regras de conduta',
       blocks: [
-        p('Na Patudos não é permitido:'),
+        p('No Patudos não é permitido:'),
         list([
           'criar alertas, avistamentos ou registos falsos, ou sobre animais de outra pessoa sem autorização dela;',
           'burlas: pedir dinheiro, pagamentos adiantados, dados bancários ou códigos para devolver um animal ou dar informações sobre ele;',
@@ -88,7 +88,7 @@ export const termsOfUse: LegalDocument = {
           'spam, publicidade, contas falsas, automatizar pedidos ou contornar limites e medidas de segurança.',
         ]),
         p(
-          'A Patudos nunca te pede pagamentos nem dados bancários por mensagem. Se alguém o fizer no chat, não pagues e denuncia a conta.',
+          'O Patudos nunca te pede pagamentos nem dados bancários por mensagem. Se alguém o fizer no chat, não pagues e denuncia a conta.',
         ),
       ],
     },
@@ -97,7 +97,7 @@ export const termsOfUse: LegalDocument = {
       heading: 'O teu conteúdo',
       blocks: [
         p(
-          'O que publicas (fotografias, textos, alertas, avistamentos, mensagens) continua a ser teu. Dás à Patudos uma licença gratuita e não exclusiva para o guardar, adaptar ao formato da app (por exemplo, reduzir fotografias) e mostrar dentro do serviço — incluindo nas páginas públicas do site e nos cartazes de alerta que gerares — enquanto o conteúdo estiver no serviço.',
+          'O que publicas (fotografias, textos, alertas, avistamentos, mensagens) continua a ser teu. Dás ao Patudos uma licença gratuita e não exclusiva para o guardar, adaptar ao formato da app (por exemplo, reduzir fotografias) e mostrar dentro do serviço — incluindo nas páginas públicas do site e nos cartazes de alerta que gerares — enquanto o conteúdo estiver no serviço.',
         ),
         p(
           'Só publiques fotografias e textos que sejam teus ou que tenhas autorização para usar. Fotografias em que apareçam outras pessoas, só com o consentimento delas.',
@@ -114,13 +114,13 @@ export const termsOfUse: LegalDocument = {
       heading: 'Perdidos & Achados',
       blocks: [
         p(
-          'A Patudos ajuda a procurar, mas não garante que um animal seja encontrado, que os avisos cheguem a alguém ou a tempo, nem que as correspondências automáticas estejam certas. As notificações dependem de serviços de terceiros e das definições de cada telemóvel.',
+          'O Patudos ajuda a procurar, mas não garante que um animal seja encontrado, que os avisos cheguem a alguém ou a tempo, nem que as correspondências automáticas estejam certas. As notificações dependem de serviços de terceiros e das definições de cada telemóvel.',
         ),
         p(
           'Não verificamos os avistamentos, os registos de animais encontrados nem quem diz ter um animal. Confirma sempre: pede fotografias atuais e confirma o microchip num veterinário ou no canil municipal.',
         ),
         p(
-          'Recompensas: o valor indicado num alerta é uma promessa entre utilizadores. A Patudos não processa pagamentos e não guarda, garante nem responde por recompensas. Nunca pagues antes de veres o animal e de confirmares que é o teu.',
+          'Recompensas: o valor indicado num alerta é uma promessa entre utilizadores. O Patudos não processa pagamentos e não guarda, garante nem responde por recompensas. Nunca pagues antes de veres o animal e de confirmares que é o teu.',
         ),
         p(
           'Encontros: combina em locais públicos e movimentados, de dia e, se possível, acompanhado. Não partilhes a tua morada no chat e não te ponhas em perigo para recolher um animal.',
@@ -135,7 +135,7 @@ export const termsOfUse: LegalDocument = {
       heading: 'Boletim de saúde',
       blocks: [
         p(
-          'O boletim de saúde é um registo pessoal que preenches tu. Não substitui o boletim sanitário oficial nem o aconselhamento de um médico veterinário, e a Patudos não verifica o que lá escreves.',
+          'O boletim de saúde é um registo pessoal que preenches tu. Não substitui o boletim sanitário oficial nem o aconselhamento de um médico veterinário, e o Patudos não verifica o que lá escreves.',
         ),
         p(
           'Os lembretes são enviados por melhor esforço: podem atrasar-se ou não chegar (por exemplo, sem rede, com as notificações desligadas ou por falha de um serviço de terceiros). Não confies só neles para vacinas ou tratamentos.',

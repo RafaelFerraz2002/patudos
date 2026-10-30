@@ -1,6 +1,6 @@
 # Lançamento na Play Store — Patudos
 
-Guia para pôr a Patudos num **teste fechado** na Google Play e, depois, em produção. Tudo o que aqui se afirma
+Guia para pôr o Patudos num **teste fechado** na Google Play e, depois, em produção. Tudo o que aqui se afirma
 sobre dados vem do inventário de dados (`docs/superpowers/plans/2026-10-30-launch-pack.md` §2) e foi conferido no
 código (evidência `ficheiro:linha` em cada resposta). Nada sai do repositório: a submissão, os formulários da Play
 Console e as contas são feitos pelo responsável (§8).
@@ -33,6 +33,10 @@ O que tem de existir antes de abrir a Play Console:
   - `google-services.json` de produção (`GOOGLE_SERVICES_JSON` como ficheiro secreto do EAS) e `EXPO_PROJECT_ID`;
   - `WEB_HOST` (App Link da coleira, `app.config.ts:15`).
 - [ ] **Conta de revisão** criada na API de produção (§4) — a app pede login para quase tudo.
+- [ ] **Locais OSM importados em produção** (`docs/operacoes.md` §10: `--dry-run` primeiro, depois a importação) —
+      sem isso "Encontra os veterinários, abrigos e canis mais próximos" da ficha mostra uma lista vazia (no
+      lançamento não há organizações verificadas). Confirmar `GET /v1/places/nearby` no Porto, em Lisboa e em Faro, e
+      pôr a reimportação no calendário (de poucos em poucos meses).
 
 ---
 
@@ -47,10 +51,10 @@ Limites da Play: nome ≤ 30 caracteres, descrição curta ≤ 80, descrição c
 
 **Descrição curta** (78): `Alertas de animais perdidos perto de ti, coleira QR e a rede dos teus patudos.`
 
-**Descrição completa** (1718):
+**Descrição completa** (1858):
 
 ```text
-Um animal perdeu-se? Com a Patudos, quem está perto fica a saber logo — e pode ajudar mesmo sem a app.
+Um animal perdeu-se? Cria um alerta em segundos, partilha a página no WhatsApp e no Facebook e avisa quem usa o Patudos perto de ti — quem o vir pode ajudar mesmo sem a app.
 
 PERDEU-SE UM ANIMAL
 • Cria um alerta em poucos toques: a ficha do animal (fotografias, raça, cores, sinais particulares) já vem preenchida.
@@ -65,7 +69,7 @@ ENCONTRASTE UM ANIMAL
 • Encontra os veterinários, abrigos e canis mais próximos para lerem o microchip.
 
 COLEIRA COM CÓDIGO QR
-• Gera uma chapa com código QR para a coleira. Quem encontrar o teu animal lê o código com a câmara do telemóvel e avisa-te, sem precisar da app e sem o teu número ficar à vista.
+• Gera o código QR da coleira e imprime-o ou manda gravá-lo numa chapa. Quem encontrar o teu animal lê o código com a câmara do telemóvel e avisa-te, sem precisar da app e sem o teu número ficar à vista.
 
 NO DIA A DIA
 • Um perfil para cada animal, com fotografias.
@@ -78,23 +82,27 @@ ORGANIZAÇÕES VERIFICADAS
 A TUA PRIVACIDADE
 • A tua zona de alertas nunca é pública.
 • Avistamentos e animais encontrados aparecem com a localização aproximada.
-• Microchip, email e telefone nunca são mostrados publicamente.
+• O microchip nunca é público; o teu email e o teu telefone só aparecem no chat se escolheres partilhá-los.
 • As fotografias perdem os metadados, incluindo o GPS, ao serem enviadas.
 • Exporta os teus dados ou apaga a conta na própria app.
 
 Sem anúncios.
 ```
 
-### 2.2 Inglês (en-GB)
+### 2.2 Inglês (en-GB e en-US)
+
+Publicar o mesmo texto como **en-GB e en-US** (Play Console → Traduções): a Play trata-as como línguas diferentes e
+muitos telemóveis de estrangeiros em Portugal estão em en-US — só com en-GB podem ver a ficha pt-PT. Confirmar na
+pré-visualização da Play Console.
 
 **Nome** (26): `Patudos: Lost & Found pets`
 
 **Descrição curta** (76): `Lost pet alerts near you, QR collar tags and a social network for your pets.`
 
-**Descrição completa** (1577):
+**Descrição completa** (1745):
 
 ```text
-Lost your pet? With Patudos, people nearby find out straight away — and they can help even without the app.
+Lost your pet? Create an alert in seconds, share its page on WhatsApp and Facebook and notify Patudos users nearby — anyone who sees your pet can help, even without the app.
 
 YOUR PET IS MISSING
 • Create an alert in a few taps: your pet's profile (photos, breed, colours, distinctive marks) is already filled in.
@@ -109,7 +117,7 @@ YOU FOUND A PET
 • Find the nearest vets, shelters and municipal kennels to read the microchip.
 
 QR COLLAR TAG
-• Create a QR tag for the collar. Whoever finds your pet scans it with their phone camera and lets you know, no app needed and without your number on show.
+• Generate a QR code for the collar and print it or have it engraved on a tag. Whoever finds your pet scans it with their phone camera and lets you know, no app needed and without your number on show.
 
 EVERY DAY
 • A profile for each pet, with photos.
@@ -122,7 +130,7 @@ VERIFIED ORGANISATIONS
 YOUR PRIVACY
 • Your alert zone is never public.
 • Sightings and found pets are shown at an approximate location.
-• Microchip, email and phone are never shown publicly.
+• Your pet's microchip is never public; your email and phone only appear in a chat if you choose to share them.
 • Photos lose their metadata, including GPS, when uploaded.
 • Export your data or delete your account right in the app.
 
@@ -180,17 +188,28 @@ Esperado: classificação baixa, com os descritores "Os utilizadores interagem" 
 
 ## 4. Público-alvo e conteúdo da app (Play Console → Política → Conteúdo da app)
 
-| Secção                      | Resposta                                                                                                                                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Público-alvo                | **16 e mais** (proposta; `[IDADE MÍNIMA]` nos termos — decisão 202). Não se dirige a crianças.                                                                                                                                      |
-| Anúncios                    | **Não contém anúncios**                                                                                                                                                                                                             |
-| Acesso à app                | **Algumas funcionalidades exigem login** → criar a `[CONTA DE REVISÃO]` em produção, com um animal, um alerta ativo e uma conversa, e pôr email + palavra-passe + instruções ("Perfil → …") no formulário. Não usar contas do seed. |
-| App de notícias             | Não                                                                                                                                                                                                                                 |
-| App governamental           | Não                                                                                                                                                                                                                                 |
-| Funcionalidades financeiras | Nenhuma (a recompensa de um alerta é um número mostrado, sem pagamentos — `schema.prisma:537`)                                                                                                                                      |
-| Apps de saúde               | Sem funcionalidades de saúde **humana**; o boletim é veterinário. Confirmar no formulário que nenhuma categoria se aplica.                                                                                                          |
-| Permissões sensíveis        | Sem localização em segundo plano (só `locationWhenInUsePermission`, `app.config.ts:62-68`); sem SMS/chamadas; fotos: ver §7 (decisão 203).                                                                                          |
-| Política de famílias        | Não aplicável (não se dirige a crianças)                                                                                                                                                                                            |
+| Secção                      | Resposta                                                                                                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Público-alvo                | **16 e mais** (proposta; `[IDADE MÍNIMA]` nos termos — decisão 202). Não se dirige a crianças.                                                                                                              |
+| Anúncios                    | **Não contém anúncios**                                                                                                                                                                                     |
+| Acesso à app                | **Algumas funcionalidades exigem login** → criar a `[CONTA DE REVISÃO]` em produção como diz a nota abaixo, e pôr email + palavra-passe + instruções ("Perfil → …") no formulário. Não usar contas do seed. |
+| App de notícias             | Não                                                                                                                                                                                                         |
+| App governamental           | Não                                                                                                                                                                                                         |
+| Funcionalidades financeiras | Nenhuma (a recompensa de um alerta é um número mostrado, sem pagamentos — `schema.prisma:537`)                                                                                                              |
+| Apps de saúde               | Sem funcionalidades de saúde **humana**; o boletim é veterinário. Confirmar no formulário que nenhuma categoria se aplica.                                                                                  |
+| Permissões sensíveis        | Sem localização em segundo plano (só `locationWhenInUsePermission`, `app.config.ts:62-68`); sem SMS/chamadas; fotos: ver §7 (decisão 203).                                                                  |
+| Política de famílias        | Não aplicável (não se dirige a crianças)                                                                                                                                                                    |
+
+**Conta de revisão sem enganar ninguém.** Um alerta ativo em produção envia push a quem tem uma zona de alertas a
+cobrir o ponto ("<nome> desapareceu a 2 km de ti") e aparece no mapa, na página `/a` e no feed — um alerta falso
+viola os próprios termos (`conduta`). Por isso:
+
+- o animal chama-se **"Demo — não é real"** e a descrição diz que é uma conta de revisão da Google Play;
+- o último local visto fica **no mar, a mais de 25 km da costa** (o raio máximo de uma zona é 20 km), para nenhuma
+  zona o cobrir e não aparecer nos mapas de quem procura em terra;
+- a conversa faz-se com uma segunda conta de demonstração (um avistamento dela no mesmo alerta), nunca com
+  utilizadores reais;
+- depois da revisão, **cancelar o alerta** (Alerta → Cancelar) e voltar a criá-lo só para a revisão seguinte.
 
 ---
 
@@ -221,7 +240,7 @@ opcional** (opcional = a pessoa pode usar a app sem fornecer) · **Finalidades**
 Análise, Comunicações do programador, Publicidade ou marketing, Prevenção de fraude/segurança/conformidade,
 Personalização, Gestão da conta).
 
-| Categoria → tipo                                             | Recolhido | Partilhado | Efémero | Obrig./opc. | Finalidades                                   | O que é, na Patudos                                                                                                                 | Evidência                                                                                                   |
+| Categoria → tipo                                             | Recolhido | Partilhado | Efémero | Obrig./opc. | Finalidades                                   | O que é, no Patudos                                                                                                                 | Evidência                                                                                                   |
 | ------------------------------------------------------------ | --------- | ---------- | ------- | ----------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Localização → **Aproximada**                                 | Sim       | Não        | Não     | Opcional    | Funcionalidade                                | zona de alertas (já deslocada), local das publicações (já deslocado)                                                                | `schema.prisma:701`; `alert-zone.service.ts:62`; `posts.service.ts:151`                                     |
 | Localização → **Precisa**                                    | Sim       | Não        | Não     | Opcional    | Funcionalidade                                | último local visto do alerta, avistamentos, animais encontrados, "Encontrei" da coleira; GPS para "Perto de ti"/mapa (não guardado) | `schema.prisma:535`, `:572`, `:602`, `:740`; `feed/use-location.ts:84`                                      |
@@ -235,7 +254,7 @@ Personalização, Gestão da conta).
 | Mensagens → **Outras mensagens na app**                      | Sim       | Não        | Não     | Opcional    | Funcionalidade                                | chat                                                                                                                                | `schema.prisma:687`                                                                                         |
 | Atividade na app → **Outro conteúdo gerado pelo utilizador** | Sim       | Não        | Não     | Opcional    | Funcionalidade                                | publicações, comentários, alertas, avistamentos, notas, boletim de saúde, denúncias, descrição da organização                       | `schema.prisma:330`, `:390`, `:524`, `:817`, `:453`                                                         |
 | Atividade na app → **Outras ações**                          | Sim       | Não        | Não     | Opcional    | Funcionalidade                                | gostos, seguir, bloquear                                                                                                            | `schema.prisma:379`, `:404`, `:417`                                                                         |
-| Atividade na app → **Interações com a app**                  | Sim       | Não        | Não     | Obrigatório | Análise                                       | só pelo SDK do Google Maps ("map interaction events", segundo a divulgação da Google); a Patudos não recolhe                        | [divulgação do Maps SDK](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure) |
+| Atividade na app → **Interações com a app**                  | Sim       | Não        | Não     | Obrigatório | Análise                                       | só pelo SDK do Google Maps ("map interaction events", segundo a divulgação da Google); o Patudos não recolhe                        | [divulgação do Maps SDK](https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure) |
 | Info e desempenho → **Registos de falhas**                   | Sim       | Não        | Não     | Obrigatório | Análise                                       | Sentry (se houver DSN) e falhas do SDK do Google Maps                                                                               | `apps/mobile/app/_layout.tsx:28`; divulgação do Maps SDK                                                    |
 | Info e desempenho → **Diagnóstico**                          | Sim       | Não        | Não     | Obrigatório | Análise                                       | contexto do erro no Sentry (modelo, SO, versão), metadados de pedidos do Maps SDK                                                   | idem                                                                                                        |
 | IDs do dispositivo ou outros                                 | Sim       | Não        | Não     | Obrigatório | Funcionalidade, Análise                       | token de push da Expo (só com notificações autorizadas) e identificador pseudónimo do Maps SDK                                      | `schema.prisma:715`; divulgação do Maps SDK                                                                 |
@@ -261,7 +280,8 @@ Notas:
 ## 6. Capturas de ecrã
 
 Telemóvel: 2 a 8 capturas; para a app poder aparecer em destaque, pelo menos 4 com ≥ 1080 px no lado menor.
-Build `preview` com a API de produção (conta de demonstração) ou o seed; barra de estado limpa (modo demo do
+Build `preview` contra uma API com o seed (local ou de staging) — **nunca** a de produção, onde os alertas de
+demonstração notificariam pessoas reais (§4); barra de estado limpa (modo demo do
 Android: `adb shell settings put global sysui_demo_allowed 1` e os comandos `com.android.systemui.demo`);
 fotografias de animais **reais e com direitos** (`[FOTOS PARA AS CAPTURAS]`) — o seed só tem patas geradas.
 

@@ -36,9 +36,9 @@ const retentionLink = { href: `${LEGAL_PATHS.privacy}#conservacao`, text: 'Por q
 export const privacyPolicy: LegalDocument = {
   title: 'Política de privacidade',
   description:
-    'Que dados pessoais a Patudos trata, para quê, durante quanto tempo, com quem os partilha e como apagar a conta.',
+    'Que dados pessoais o Patudos trata, para quê, durante quanto tempo, com quem os partilha e como apagar a conta.',
   intro: [
-    'Esta política explica que dados pessoais a Patudos trata quando usas a app Patudos ou o site, para quê, com que fundamento, durante quanto tempo, com quem são partilhados e como exerces os teus direitos ao abrigo do Regulamento Geral sobre a Proteção de Dados (RGPD).',
+    'Esta política explica que dados pessoais o Patudos trata quando usas a app Patudos ou o site, para quê, com que fundamento, durante quanto tempo, com quem são partilhados e como exerces os teus direitos ao abrigo do Regulamento Geral sobre a Proteção de Dados (RGPD).',
     'Descrevemos o que a app faz hoje. Quando um prazo ainda não está definido, dizemo-lo.',
   ],
   sections: [
@@ -47,7 +47,7 @@ export const privacyPolicy: LegalDocument = {
       heading: 'Quem somos',
       blocks: [
         p(
-          'A Patudos é uma app para quem tem animais de estimação em Portugal: perfis dos animais, uma rede social, um boletim de saúde e Perdidos & Achados — alertas de desaparecimento, avistamentos, registos de animais encontrados e coleiras com código QR. O site mostra as páginas públicas dos alertas, das coleiras e das organizações verificadas, e estas páginas legais.',
+          'O Patudos é uma app para quem tem animais de estimação em Portugal: perfis dos animais, uma rede social, um boletim de saúde e Perdidos & Achados — alertas de desaparecimento, avistamentos, registos de animais encontrados e coleiras com código QR. O site mostra as páginas públicas dos alertas, das coleiras e das organizações verificadas, e estas páginas legais.',
         ),
         p(
           'O responsável pelo tratamento dos dados é [NOME DO RESPONSÁVEL], NIF [NIF DO RESPONSÁVEL], com morada em [MORADA DO RESPONSÁVEL].',
@@ -553,7 +553,7 @@ export const privacyPolicy: LegalDocument = {
       heading: 'Idade mínima',
       blocks: [
         p([
-          'A Patudos destina-se a pessoas com [IDADE MÍNIMA] anos ou mais (ver os ',
+          'O Patudos destina-se a pessoas com [IDADE MÍNIMA] anos ou mais (ver os ',
           { href: LEGAL_PATHS.terms, text: 'Termos de utilização' },
           '). A app tem chat com desconhecidos e alertas com locais públicos, por isso não é feita para crianças. Se souberes que uma criança criou conta, avisa-nos e apagamo-la.',
         ]),

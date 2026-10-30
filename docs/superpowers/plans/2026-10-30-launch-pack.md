@@ -109,7 +109,8 @@ blocks: (Paragraph | List | Table)[] }] }`, em pt-PT) e são desenhados por um �
 - **R7 Registo: sai "Os teus dados ficam na UE"** (188) — a frase atual (`auth.register.privacyNote`) não é
   verdadeira para tudo: as pushes passam pela Expo (EUA) e pelo FCM da Google, o SDK do Google Maps fala com a
   Google e o Sentry só fica na UE se a organização for criada lá (§2.3). Passa a: "Ao criar conta aceitas os
-  Termos de utilização e a Política de privacidade. Podes apagar a conta a qualquer momento." seguida de duas
+  Termos de utilização e confirmas que leste a Política de privacidade. Podes apagar a conta a qualquer momento."
+  (decisão 227) seguida de duas
   `TextLink` (alvos ≥ 44 pt; não ligações dentro do parágrafo, que ficavam com alvos de 18 pt). Sem
   `EXPO_PUBLIC_WEB_URL`: a frase fica, as duas ligações não.
 - **R8 Perfil: "Política de privacidade" e "Termos de utilização"** (189) — duas `ActionRow` (ícones
@@ -570,9 +571,10 @@ veterinário; lembretes por melhor esforço) · `moderacao` (denúncias, oculta�
 
 ## 9. i18n (`packages/shared/src/i18n/{pt-PT,en}`; paridade testada)
 
-- `auth.ts`: `register.termsNote` ("Ao criar conta aceitas os Termos de utilização e a Política de privacidade.
-  Podes apagar a conta a qualquer momento." / "By creating an account you accept the Terms of use and the Privacy
-  policy. You can delete your account at any time."); **remove** `register.privacyNote`.
+- `auth.ts`: `register.termsNote` ("Ao criar conta aceitas os Termos de utilização e confirmas que leste a Política
+  de privacidade. Podes apagar a conta a qualquer momento." / "By creating an account you accept the Terms of use
+  and confirm you have read the Privacy policy. You can delete your account at any time." — a política informa, não
+  se aceita: decisão 227); **remove** `register.privacyNote`.
 - `common.ts`: `legal.privacy` ("Política de privacidade"), `legal.terms` ("Termos de utilização"),
   `legal.opensBrowser` (dica acessível "Abre no navegador").
 - `moderation.ts`: `stats.*` — `title` ("Estatísticas"), `entry`, `range.{7,30,90}` ("7 dias"…), `rangeLabel`,

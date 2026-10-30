@@ -44,7 +44,7 @@ export const auth: DeepStringify<typeof ptAuth> = {
     title: 'Create account',
     submit: 'Create account',
     termsNote:
-      'By creating an account you accept the Terms of use and the Privacy policy. You can delete your account at any time.',
+      'By creating an account you accept the Terms of use and confirm you have read the Privacy policy. You can delete your account at any time.',
     hasAccount: 'Already have an account?',
     login: 'Sign in',
   },
