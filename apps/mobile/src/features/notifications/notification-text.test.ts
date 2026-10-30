@@ -1,4 +1,4 @@
-import { type Notification } from '@patudos/shared';
+import { addDaysIso, type Notification } from '@patudos/shared';
 import { i18n, initI18n } from '@/i18n';
 import { notificationText } from './notification-text';
 
@@ -109,6 +109,39 @@ describe('notificationText (pt-PT)', () => {
         n('QR_SCAN', { animalId: ALERT, scanId: ALERT, animalName: 'Bolinhas', hasContact: true }),
       ),
     ).toBe('Alguém leu o QR de Bolinhas');
+  });
+
+  it('HEALTH_REMINDER: built from the payload dates and the day it is read', () => {
+    const today = '2026-11-06';
+    const payload = {
+      animalId: ALERT,
+      animalName: 'Bolinhas',
+      items: [
+        { entryId: ALERT, type: 'VACCINE', title: 'Raiva', dueOn: today, milestone: 'DUE' },
+        {
+          entryId: ALERT,
+          type: 'DEWORMING_INTERNAL',
+          title: 'Milbemax',
+          dueOn: addDaysIso(today, 7),
+          milestone: 'EARLY',
+        },
+      ],
+      moreCount: 0,
+    };
+    const reminder = n('HEALTH_REMINDER', payload);
+    expect(notificationText(reminder, i18n.t.bind(i18n), 'pt-PT', today)).toBe(
+      'Bolinhas: cuidados de saúde. Vacina (Raiva) — hoje; a seguir: desparasitação interna (Milbemax) — dia 13/11',
+    );
+    // Read two days later, the same row no longer says "hoje".
+    expect(notificationText(reminder, i18n.t.bind(i18n), 'pt-PT', addDaysIso(today, 2))).toBe(
+      'Bolinhas: cuidados de saúde. Vacina (Raiva) — dia 06/11; a seguir: desparasitação interna (Milbemax) — dia 13/11',
+    );
+  });
+
+  it('HEALTH_REMINDER with a malformed payload: the generic line', () => {
+    expect(text(n('HEALTH_REMINDER', { animalId: ALERT, animalName: 'Bolinhas', items: [] }))).toBe(
+      'Lembrete de saúde de Bolinhas',
+    );
   });
 
   it('never shows raw placeholders when the payload is incomplete', () => {

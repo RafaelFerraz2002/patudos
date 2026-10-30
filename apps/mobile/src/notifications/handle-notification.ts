@@ -55,6 +55,11 @@ export function routeForNotification(
       const animalId = id(data, 'animalId');
       return animalId ? `/animals/${animalId}/qr` : null;
     }
+    case 'HEALTH_REMINDER': {
+      // The animal's "Saúde" tab: what is due is at its top.
+      const animalId = id(data, 'animalId');
+      return animalId ? `/animals/${animalId}?tab=health` : null;
+    }
     case 'ORG_VERIFICATION':
       // Approved, rejected or revoked: the status screen says which and what to do next.
       return '/profile/organization';

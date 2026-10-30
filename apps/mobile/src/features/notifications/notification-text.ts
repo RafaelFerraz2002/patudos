@@ -1,4 +1,11 @@
-import { type Notification, SPECIES, type Species } from '@patudos/shared';
+import {
+  healthReminderPayloadSchema,
+  healthReminderText,
+  localTodayIso,
+  type Notification,
+  SPECIES,
+  type Species,
+} from '@patudos/shared';
 import { formatKm } from '@/lib/format';
 
 export type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -10,13 +17,23 @@ const isSpecies = (value: unknown): value is Species =>
  * One-line text of an in-app notification (`notifications.types.<type>` interpolated with the
  * payload, see NOTIFICATION_TYPES). Species codes are translated (lower case, mid-sentence) and
  * distances formatted with the locale. Missing fields become empty strings, never "{{x}}".
+ * A HEALTH_REMINDER is rebuilt from its dates against `today` (the phone's day), so a row read
+ * days later says "dia 06/11", not "hoje" (R8).
  */
 export function notificationText(
   notification: Pick<Notification, 'type' | 'payload'>,
   t: Translate,
   locale: string,
+  today: string = localTodayIso(new Date()),
 ): string {
   const { payload } = notification;
+  if (notification.type === 'HEALTH_REMINDER') {
+    const parsed = healthReminderPayloadSchema.safeParse(payload);
+    if (parsed.success) {
+      const { title, body } = healthReminderText(parsed.data, today, t);
+      return `${title}. ${body}`;
+    }
+  }
   if (notification.type === 'ORG_VERIFICATION') {
     if (payload.status === 'VERIFIED') return t('notifications.ORG_VERIFICATION.approvedTitle');
     // A revoked verification is not a rejected request (no "resubmit" invitation).
