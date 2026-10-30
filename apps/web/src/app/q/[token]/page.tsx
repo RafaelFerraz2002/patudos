@@ -5,7 +5,7 @@ import { ShareButtons } from '@/components/ShareButtons';
 import { StatusBadge } from '@/components/StatusBadge';
 import { animalAttributes } from '@/lib/alerts';
 import { copy } from '@/lib/copy';
-import { interpolate, t } from '@/lib/i18n';
+import { interpolate, sexContext, t } from '@/lib/i18n';
 import { getPublicQr, qrDescription, qrPageUrl, qrShare, qrTitle } from '@/lib/qr';
 import { SIGHTING_FORM_ANCHOR } from '@/lib/submit';
 
@@ -44,7 +44,10 @@ export default async function QrPage({ params }: Props) {
         <section className="card qr-alert" aria-labelledby="qr-alert-title">
           <StatusBadge status={activeAlert.status} />
           <p id="qr-alert-title" className="qr-alert__text">
-            {t('qr.found.activeAlertBanner', { name: animal.name })}
+            {t('qr.found.activeAlertBanner', {
+              name: animal.name,
+              context: sexContext(animal.sex),
+            })}
           </p>
           <div className="qr-alert__links">
             {/* Plain links: a full load lets the alert page open its form from the fragment. */}
