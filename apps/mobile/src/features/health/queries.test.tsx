@@ -73,7 +73,10 @@ function wrapper({ children }: PropsWithChildren) {
 beforeEach(() => {
   jest.clearAllMocks();
   client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
   });
   useSession.setState({
     status: 'signedIn',

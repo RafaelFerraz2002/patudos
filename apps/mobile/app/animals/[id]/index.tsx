@@ -22,6 +22,7 @@ import { ButtonRow } from '@/components/ui/ButtonRow';
 import { Notice } from '@/components/ui/Notice';
 import { PostGrid } from '@/components/ui/PostGrid';
 import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StateView } from '@/components/ui/StateView';
 import { computeAge } from '@/features/animals/age';
 import { AnimalModerationMenu } from '@/features/animals/AnimalModerationMenu';
@@ -33,6 +34,7 @@ import { chunkRows, toGridItems } from '@/features/animals/posts-grid';
 import { useAnimalPosts } from '@/features/animals/posts-grid-queries';
 import { useAnimal, useDeleteAnimal } from '@/features/animals/queries';
 import { getErrorCode } from '@/features/auth/error-message';
+import { HealthTab } from '@/features/health/HealthTab';
 import { useQrInfo } from '@/features/qr/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
 
@@ -74,6 +76,8 @@ export default function AnimalDetailScreen() {
   );
 }
 
+type AnimalTab = 'profile' | 'health';
+
 function AnimalDetail({ animal }: { animal: Animal }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -81,6 +85,12 @@ function AnimalDetail({ animal }: { animal: Animal }) {
   const me = useMe();
   const isOwner = animal.qrToken !== undefined || me.data?.id === animal.owner.id;
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  // "Perfil | Saúde" lives in the URL (?tab=health): the HEALTH_REMINDER push opens it, and
+  // coming back from the entry form lands on it again (R12). Only the owner has the tabs.
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const tab: AnimalTab = isOwner && tabParam === 'health' ? 'health' : 'profile';
+  const setTab = (next: AnimalTab) =>
+    router.setParams({ tab: next === 'health' ? next : undefined });
 
   const age = computeAge(animal.birthDate, animal.birthPrecision);
   const rows: { label: string; value: string }[] = [
@@ -153,8 +163,51 @@ function AnimalDetail({ animal }: { animal: Animal }) {
           <FollowButton animal={animal} onError={(text) => setNotice({ kind: 'error', text })} />
         ) : null}
         {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
+        {isOwner ? (
+          <SegmentedControl
+            segments={[
+              { key: 'profile', label: t('health.profileTab') },
+              { key: 'health', label: t('health.tab') },
+            ]}
+            value={tab}
+            onChange={setTab}
+            accessibilityLabel={t('health.tabsLabel', { name: animal.name })}
+            testID="animal-tab"
+          />
+        ) : null}
       </View>
 
+      {tab === 'health' ? (
+        <HealthTab animal={animal} />
+      ) : (
+        <ProfileSections
+          animal={animal}
+          isOwner={isOwner}
+          rows={rows}
+          onEdit={() => router.push(`/animals/${animal.id}/edit`)}
+        />
+      )}
+    </ScrollView>
+  );
+}
+
+/** "Perfil": numbers, details, "Desapareceu?", collar QR, the owner's panel and the posts. */
+function ProfileSections({
+  animal,
+  isOwner,
+  rows,
+  onEdit,
+}: {
+  animal: Animal;
+  isOwner: boolean;
+  rows: { label: string; value: string }[];
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <>
       <View style={styles.stats}>
         <Stat
           value={animal.followersCount}
@@ -191,12 +244,10 @@ function AnimalDetail({ animal }: { animal: Animal }) {
 
       {isOwner ? <QrEntry animalId={animal.id} /> : null}
 
-      {isOwner ? (
-        <OwnerPanel animal={animal} onEdit={() => router.push(`/animals/${animal.id}/edit`)} />
-      ) : null}
+      {isOwner ? <OwnerPanel animal={animal} onEdit={onEdit} /> : null}
 
       <PostsSection animalId={animal.id} />
-    </ScrollView>
+    </>
   );
 }
 
