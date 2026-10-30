@@ -21,7 +21,12 @@ beforeAll(() => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
-  usePushPromptStore.setState({ declined: [], dismissedBanners: [], pending: null });
+  usePushPromptStore.setState({
+    declined: [],
+    dismissedBanners: [],
+    pending: null,
+    pendingAlertId: null,
+  });
   getPermissions.mockResolvedValue(UNDETERMINED);
 });
 
@@ -68,5 +73,29 @@ describe('PushPromptHost', () => {
       pending: null,
       declined: ['chatMessage'],
     });
+  });
+
+  it('"Agora não" after publishing an alert also closes that alert\'s banner (one ask per moment)', async () => {
+    await render(<PushPromptHost />);
+    await act(async () =>
+      usePushPromptStore.getState().setPending('alertCreated', { alertId: 'alert-1' }),
+    );
+    await fireEvent.press(screen.getAllByText('Agora não')[0]!);
+
+    expect(usePushPromptStore.getState()).toMatchObject({
+      pending: null,
+      pendingAlertId: null,
+      dismissedBanners: ['alert-1'],
+    });
+  });
+
+  it('refusing in the system prompt after publishing an alert closes its banner too', async () => {
+    requestPermissions.mockResolvedValue({ granted: false, status: 'denied', canAskAgain: true });
+    await render(<PushPromptHost />);
+    await act(async () =>
+      usePushPromptStore.getState().setPending('alertCreated', { alertId: 'alert-1' }),
+    );
+    await fireEvent.press(screen.getByTestId('push-prompt-allow'));
+    expect(usePushPromptStore.getState().dismissedBanners).toEqual(['alert-1']);
   });
 });

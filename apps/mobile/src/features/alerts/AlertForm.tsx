@@ -103,13 +103,16 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
     }
     setErrors({});
     create.mutate(result.body, {
-      onSuccess: (outcome) => {
+      onSuccess: async (outcome) => {
         // Sightings and "Está comigo" only reach the owner in time as pushes (PROD-01).
-        void askForPushAt('alertCreated');
         if (outcome.queued) {
+          void askForPushAt('alertCreated');
           setQueued(true);
           return;
         }
+        // Queued before opening the alert, so its banner never shows under the sheet (it
+        // waits for the answer, and a "no" there closes it too).
+        await askForPushAt('alertCreated', { alertId: outcome.result.id });
         router.replace({ pathname: '/alerts/[id]', params: { id: outcome.result.id } });
       },
       onError: (err) => {

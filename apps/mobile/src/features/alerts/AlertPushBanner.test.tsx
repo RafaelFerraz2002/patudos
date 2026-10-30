@@ -27,7 +27,12 @@ beforeAll(() => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
-  usePushPromptStore.setState({ declined: [], dismissedBanners: [], pending: null });
+  usePushPromptStore.setState({
+    declined: [],
+    dismissedBanners: [],
+    pending: null,
+    pendingAlertId: null,
+  });
 });
 
 describe('AlertPushBanner', () => {
@@ -76,5 +81,16 @@ describe('AlertPushBanner', () => {
     await waitFor(() => expect(getPermissions).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByTestId('alert-push-banner')).toBeNull();
+  });
+
+  it('waits while the "why notifications" sheet is open (one prompt per moment)', async () => {
+    getPermissions.mockResolvedValue(permission('undetermined'));
+    usePushPromptStore.setState({ pending: 'alertCreated' });
+    await render(<AlertPushBanner alertId={ALERT_ID} animalName="Bolinhas" />);
+    await act(async () => {});
+    expect(screen.queryByTestId('alert-push-banner')).toBeNull();
+
+    await act(async () => usePushPromptStore.setState({ pending: null }));
+    expect(await screen.findByTestId('alert-push-banner')).toBeTruthy();
   });
 });

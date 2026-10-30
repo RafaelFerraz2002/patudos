@@ -46,9 +46,18 @@ interface PushPromptState {
   dismissedBanners: string[];
   /** The explanation sheet to show now (PushPromptHost); not persisted. */
   pending: PushPromptMoment | null;
+  /**
+   * The alert the sheet was asked for (after publishing it): answering "no" there also closes
+   * that alert's banner, so the owner is asked once per moment, never sheet then banner.
+   */
+  pendingAlertId: string | null;
   decline: (moment: PushPromptMoment) => void;
   dismissBanner: (alertId: string) => void;
-  setPending: (moment: PushPromptMoment | null) => void;
+  setPending: (moment: PushPromptMoment | null, context?: PushPromptContext) => void;
+}
+
+export interface PushPromptContext {
+  alertId?: string;
 }
 
 /** Push-prompt preferences of this phone (persisted in AsyncStorage; kept across sign-outs). */
@@ -58,6 +67,7 @@ export const usePushPromptStore = create<PushPromptState>()(
       declined: [],
       dismissedBanners: [],
       pending: null,
+      pendingAlertId: null,
       decline: (moment) =>
         set((s) => (s.declined.includes(moment) ? s : { declined: [...s.declined, moment] })),
       dismissBanner: (alertId) =>
@@ -66,7 +76,8 @@ export const usePushPromptStore = create<PushPromptState>()(
             -DISMISSED_BANNERS_MAX,
           ),
         })),
-      setPending: (pending) => set({ pending }),
+      setPending: (pending, context) =>
+        set({ pending, pendingAlertId: pending ? (context?.alertId ?? null) : null }),
     }),
     {
       name: 'patudos.push-prompt',
@@ -81,10 +92,13 @@ export const usePushPromptStore = create<PushPromptState>()(
  * permission can still be asked for and the user did not refuse at this moment before. Never
  * shows the system prompt by itself and never throws.
  */
-export async function askForPushAt(moment: PushPromptMoment): Promise<void> {
+export async function askForPushAt(
+  moment: PushPromptMoment,
+  context?: PushPromptContext,
+): Promise<void> {
   if (!pushSupported()) return;
   const state = await readPushState();
   const store = usePushPromptStore.getState();
   if (store.pending || !shouldPromptForPush(state, moment, store.declined)) return;
-  store.setPending(moment);
+  store.setPending(moment, context);
 }

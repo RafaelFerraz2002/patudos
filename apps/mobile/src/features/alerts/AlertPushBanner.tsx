@@ -24,8 +24,11 @@ export function AlertPushBanner({ alertId, animalName }: Props) {
   const { state, asking, allow } = usePushPermission();
   const dismissed = usePushPromptStore((s) => s.dismissedBanners.includes(alertId));
   const dismiss = usePushPromptStore((s) => s.dismissBanner);
+  // The "why notifications" sheet (e.g. right after publishing) is the ask of this moment: the
+  // banner waits until it is answered.
+  const sheetOpen = usePushPromptStore((s) => s.pending !== null);
 
-  if (!shouldShowPushBanner(state, dismissed)) return null;
+  if (sheetOpen || !shouldShowPushBanner(state, dismissed)) return null;
   const blocked = state === 'blocked';
 
   return (
