@@ -5,7 +5,13 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { type NotificationType } from '@patudos/shared';
+import {
+  addDaysIso,
+  healthEntryIssues,
+  healthSeriesKey,
+  lisbonTodayIso,
+  type NotificationType,
+} from '@patudos/shared';
 import sharp from 'sharp';
 import { AlertsService } from '../src/alerts/alerts.service.js';
 import { SightingsService } from '../src/alerts/sightings.service.js';
@@ -24,6 +30,7 @@ import { PostsService } from '../src/posts/posts.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { QrService } from '../src/qr/qr.service.js';
 import { BREEDS } from './data/breeds.js';
+import { SEED_HEALTH } from './data/seed-health.js';
 import {
   SEED_ALERTS,
   SEED_CONVERSATIONS,
@@ -171,6 +178,11 @@ async function main() {
 
     const qrScans = await seedQr();
     console.log(`seed: ${qrScans} new QR scans`);
+
+    const health = await seedHealth();
+    console.log(
+      `seed: ${health} health booklet entries (dates relative to ${lisbonTodayIso(new Date())})`,
+    );
 
     const orgs = await seedOrganizations(passwordHash);
     console.log(
@@ -547,6 +559,58 @@ async function main() {
    * `found()` itself has no idempotency (anonymous finds never do), so the natural key is
    * checked here: animal + scanner-or-anonymous + message.
    */
+  /**
+   * Health booklet entries with fixed ids: every run rewrites their dates from Lisbon's today and
+   * clears the reminder marks (data/seed-health.ts). Rules checked with healthEntryIssues.
+   */
+  async function seedHealth() {
+    const today = lisbonTodayIso(new Date());
+    const day = (offset: number) =>
+      new Date(`${addDaysIso(today, offset)}T00:00:00.000Z`);
+    for (const e of SEED_HEALTH) {
+      const animal = await prisma.animal.findFirst({
+        where: { owner: { email: e.ownerEmail }, name: e.animalName },
+        select: { id: true },
+      });
+      if (!animal) throw new Error(`seed: unknown animal ${e.animalName}`);
+      const issues = healthEntryIssues(
+        {
+          type: e.type,
+          date: addDaysIso(today, e.dateOffset),
+          title: e.title,
+          weightKg: e.weightKg ?? null,
+          nextDueAt:
+            e.nextDueOffset === null
+              ? null
+              : addDaysIso(today, e.nextDueOffset),
+        },
+        today,
+      );
+      if (issues.length) {
+        throw new Error(
+          `seed: invalid health entry ${e.id}: ${JSON.stringify(issues)}`,
+        );
+      }
+      const data = {
+        animalId: animal.id,
+        type: e.type,
+        date: day(e.dateOffset),
+        title: e.title,
+        seriesKey: healthSeriesKey(e.type, e.title),
+        weightKg: e.weightKg ?? null,
+        nextDueAt: e.nextDueOffset === null ? null : day(e.nextDueOffset),
+        earlyRemindedFor: null,
+        dueRemindedFor: null,
+      };
+      await prisma.healthEntry.upsert({
+        where: { id: e.id },
+        create: { id: e.id, ...data },
+        update: data,
+      });
+    }
+    return SEED_HEALTH.length;
+  }
+
   async function seedQr() {
     const qr = app.get(QrService);
     const users = await prisma.user.findMany({
