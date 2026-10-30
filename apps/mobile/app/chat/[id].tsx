@@ -20,6 +20,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
+import { UserName } from '@/components/ui/UserName';
 import { blockErrorKey } from '@/features/animals/moderation';
 import { conversationContext } from '@/features/chat/context-title';
 import { type ChatItem, groupByDay, toChatItems } from '@/features/chat/group-messages';
@@ -213,6 +214,10 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
     <>
       <Stack.Screen
         options={{
+          // An organization's name carries the "Verificado" seal and opens its profile.
+          headerTitle: other?.org
+            ? () => <UserName user={other} style={styles.headerTitle} />
+            : undefined,
           headerRight: () => (
             <IconButton
               icon="information-circle-outline"
@@ -338,6 +343,7 @@ function ConversationView({ conversation }: { conversation: Conversation }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  headerTitle: { fontSize: 18, fontWeight: '600' },
   context: {
     fontSize: 13,
     paddingHorizontal: spacing.md,

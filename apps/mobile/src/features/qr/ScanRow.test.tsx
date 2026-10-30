@@ -4,6 +4,8 @@ import { SightingRow } from '@/features/alerts/SightingRow';
 import { initI18n } from '@/i18n';
 import { ScanRow } from './ScanRow';
 
+// The reporter's name links to an organization's profile (UserName).
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
   setStoredLocale: jest.fn(),

@@ -3,6 +3,7 @@ import { type FoundReport } from '@patudos/shared';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { formatKm } from '@/lib/format';
 import { formatRelativeTime } from '@/features/posts/time';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
@@ -26,6 +27,7 @@ export function FoundCard({ report, onPress, showDistance }: Props) {
   const when = formatRelativeTime(report.foundAt, new Date(), i18n.language, t);
   const custody = t(`found.form.custody${report.custody}`);
   const colours = report.colors.map((c) => t(`animals.colors.${c}`)).join(', ');
+  const heldAt = report.heldAt ? t('org.heldAt', { name: report.heldAt.name }) : null;
   const distance =
     showDistance && report.distanceKm !== undefined
       ? t('alerts.detail.distance', { km: formatKm(report.distanceKm, i18n.language) })
@@ -39,7 +41,7 @@ export function FoundCard({ report, onPress, showDistance }: Props) {
         t(`found.status.${report.status}`),
         colours,
         when,
-        custody,
+        heldAt ? `${heldAt}, ${t('org.badge.a11y')}` : custody,
         distance,
       ]
         .filter(Boolean)
@@ -77,8 +79,16 @@ export function FoundCard({ report, onPress, showDistance }: Props) {
           {colours}
         </Text>
         <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-          {[when, custody].join(' · ')}
+          {heldAt ? when : [when, custody].join(' · ')}
         </Text>
+        {heldAt ? (
+          <View style={styles.heldAt} testID="found-card-held-at">
+            <Text style={[styles.heldAtText, { color: colors.verified }]} numberOfLines={1}>
+              {heldAt}
+            </Text>
+            <VerifiedBadge variant="compact" size={14} />
+          </View>
+        ) : null}
         {distance ? (
           <Text style={[styles.meta, { color: colors.text }]} numberOfLines={1}>
             {distance}
@@ -106,4 +116,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
   meta: { fontSize: 14 },
+  heldAt: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  heldAtText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
 });

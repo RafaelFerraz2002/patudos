@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { IconButton } from '@/components/ui/IconButton';
+import { UserName } from '@/components/ui/UserName';
 import { Avatar } from '@/features/profile/Avatar';
 import { spacing, useTheme } from '@/theme';
 import { type Feedback } from './PostCard';
@@ -78,9 +79,7 @@ export function CommentRow({
       />
       <View style={styles.body}>
         <View style={styles.meta}>
-          <Text style={[styles.author, { color: colors.text }]} numberOfLines={1}>
-            {comment.author.displayName}
-          </Text>
+          <UserName user={comment.author} style={styles.author} />
           <Text style={[styles.time, { color: colors.muted }]}>
             {formatRelativeTime(comment.createdAt, new Date(), i18n.language, t)}
           </Text>

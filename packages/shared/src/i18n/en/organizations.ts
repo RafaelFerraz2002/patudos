@@ -89,6 +89,8 @@ export const org: DeepStringify<typeof ptOrg> = {
     submittedAt: 'Sent on {{date}}',
   },
   profile: {
+    title: 'Organization',
+    openHint: 'Opens the organization profile.',
     notFound: 'Organization not found',
     notFoundBody: 'This organization does not exist or is no longer available.',
     loadError: "Couldn't load the organization.",
@@ -119,6 +121,8 @@ export const org: DeepStringify<typeof ptOrg> = {
     loadError: "Couldn't load the requests.",
     requestedBy: 'Requested by {{name}}',
     submittedAt: 'Sent on {{date}}',
+    requesterLabel: 'Requested by',
+    submittedLabel: 'Sent',
     accountEmail: 'Account email',
     nif: 'Tax number',
     noNif: 'No tax number',

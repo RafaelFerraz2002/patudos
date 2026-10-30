@@ -11,12 +11,14 @@ type ColorToken =
   | 'success'
   | 'border'
   | 'borderStrong'
-  | 'tabInactive';
+  | 'tabInactive'
+  | 'verified';
 
 // All text/background pairs meet WCAG AA (≥ 4.5:1). `border` is for separators and cards only;
 // control outlines (fields, chips, secondary buttons, the off switch track) use `borderStrong`,
 // which meets the 3:1 non-text contrast of WCAG 1.4.11 against `surface` and `background`
-// (light 3.58:1 / 3.38:1, dark 3.93:1 / 4.27:1 — checked in theme.test.ts).
+// (light 3.58:1 / 3.38:1, dark 3.93:1 / 4.27:1 — checked in theme.test.ts). `verified` (blue) is
+// the "Verificado" badge and the organization pins and filter; it is text-grade (AA) on both.
 const light: Record<ColorToken, string> = {
   background: '#FFF7ED',
   surface: '#FFFFFF',
@@ -29,6 +31,7 @@ const light: Record<ColorToken, string> = {
   border: '#EADFD5',
   borderStrong: '#968476',
   tabInactive: '#7C6A5D',
+  verified: '#1D4ED8',
 };
 
 const dark: typeof light = {
@@ -43,6 +46,7 @@ const dark: typeof light = {
   border: '#3A2F28',
   borderStrong: '#8A7769',
   tabInactive: '#A8968A',
+  verified: '#93C5FD',
 };
 
 export type ThemeColors = typeof light;

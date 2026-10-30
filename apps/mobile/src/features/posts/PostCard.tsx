@@ -9,6 +9,7 @@ import { useSession } from '@/auth/session-store';
 import { ActionSheet, type ActionSheetAction } from '@/components/ui/ActionSheet';
 import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
+import { UserName } from '@/components/ui/UserName';
 import { useDeletePost, useToggleLike } from '@/features/feed/queries';
 import { Avatar } from '@/features/profile/Avatar';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
@@ -153,9 +154,7 @@ export function PostCard({ post, variant, showDistance, onDeleted }: Props) {
           accessibilityLabel={t('social.post.avatar', { name: post.author.displayName })}
         />
         <View style={styles.identity}>
-          <Text style={[styles.author, { color: colors.text }]} numberOfLines={1}>
-            {post.author.displayName}
-          </Text>
+          <UserName user={post.author} style={styles.author} />
           <View style={styles.metaRow}>
             <Text style={[styles.meta, { color: colors.muted }]}>{time}</Text>
             {post.visibility === 'FOLLOWERS' ? (

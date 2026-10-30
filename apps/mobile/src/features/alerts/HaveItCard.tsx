@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { TextLink } from '@/components/ui/TextLink';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { ContactActions } from '@/features/contact/ContactActions';
 import { formatRelativeTime } from '@/features/posts/time';
 import { radius, spacing, useTheme } from '@/theme';
@@ -81,9 +82,12 @@ export function HaveItCard({
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {t('alerts.detail.haveItCardTitle', { name: animalName })}
           </Text>
-          <Text style={[styles.meta, { color: colors.muted }]}>
-            {t('alerts.detail.haveItCardMeta', { who, when })}
-          </Text>
+          <View style={styles.metaRow}>
+            <Text style={[styles.meta, { color: colors.muted }]}>
+              {t('alerts.detail.haveItCardMeta', { who, when })}
+            </Text>
+            {sighting.reporter?.org ? <VerifiedBadge variant="compact" /> : null}
+          </View>
         </View>
       </View>
       {sighting.note ? (
@@ -125,6 +129,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   title: { fontSize: 18, fontWeight: '800' },
-  meta: { fontSize: 14 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  meta: { fontSize: 14, flexShrink: 1 },
   note: { fontSize: 16, lineHeight: 22 },
 });

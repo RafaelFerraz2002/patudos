@@ -18,6 +18,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
+import { UserName } from '@/components/ui/UserName';
 import { type ActionNotice } from '@/features/alerts/use-alert-actions';
 import { formatDateTime } from '@/features/alerts/DateTimeField';
 import { getErrorCode } from '@/features/auth/error-message';
@@ -27,6 +28,7 @@ import { ImmediateMatches } from '@/features/found/ImmediateMatches';
 import { useFoundReport, useUpdateFoundReport } from '@/features/found/queries';
 import { StaticPointMap } from '@/features/found/StaticPointMap';
 import { useDismissFoundMatch } from '@/features/matches/queries';
+import { HeldAtCard } from '@/features/organizations/HeldAtCard';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatRelativeTime } from '@/features/posts/time';
@@ -221,9 +223,13 @@ function FoundDetail({
               t(`animals.sex.${report.sex}`),
             ].join(' · ')}
           </Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>
-            {t('found.detail.reporterLine', { name: report.reporter.displayName })}
-          </Text>
+          <UserName
+            user={report.reporter}
+            style={{ ...styles.muted, color: colors.muted }}
+            numberOfLines={2}
+            format={(name) => t('found.detail.reporterLine', { name })}
+          />
+          {report.heldAt ? <HeldAtCard org={report.heldAt} /> : null}
           {notice ? <Notice kind={notice.kind} text={notice.text} /> : null}
         </View>
 
@@ -365,7 +371,7 @@ const styles = StyleSheet.create({
   block: { paddingHorizontal: spacing.md, gap: spacing.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   name: { fontSize: 26, fontWeight: '800' },
-  muted: { fontSize: 15 },
+  muted: { fontSize: 15, fontWeight: '400' },
   card: {
     marginHorizontal: spacing.md,
     borderWidth: 1,

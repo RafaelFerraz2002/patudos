@@ -87,6 +87,8 @@ export const org = {
     submittedAt: 'Enviado a {{date}}',
   },
   profile: {
+    title: 'Organização',
+    openHint: 'Abre o perfil da organização.',
     notFound: 'Organização não encontrada',
     notFoundBody: 'Esta organização não existe ou já não está disponível.',
     loadError: 'Não foi possível carregar a organização.',
@@ -117,6 +119,8 @@ export const org = {
     loadError: 'Não foi possível carregar os pedidos.',
     requestedBy: 'Pedido por {{name}}',
     submittedAt: 'Enviado a {{date}}',
+    requesterLabel: 'Pedido por',
+    submittedLabel: 'Enviado',
     accountEmail: 'Email da conta',
     nif: 'NIF',
     noNif: 'Sem NIF',
