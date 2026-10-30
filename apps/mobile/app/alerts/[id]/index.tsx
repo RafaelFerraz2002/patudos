@@ -105,14 +105,11 @@ function AlertDetail({
   focus,
   refreshing,
   onRefresh,
-  onPoll,
 }: {
   alert: Alert;
   focus: string | null;
   refreshing: boolean;
   onRefresh: () => void;
-  /** Background re-read (no spinner). */
-  onPoll: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();

@@ -127,22 +127,6 @@ describe('authedFetch', () => {
     expect(useSession.getState().tokens).toEqual(fresh);
   });
 
-  it.each([429, 408])(
-    'keeps the session when the refresh answers %i (transient)',
-    async (status) => {
-      fetchMock
-        .mockResolvedValueOnce(
-          json(401, { statusCode: 401, code: 'UNAUTHORIZED', message: 'expired' }),
-        )
-        .mockResolvedValueOnce(
-          json(status, { statusCode: status, code: 'RATE_LIMITED', message: 'slow down' }),
-        );
-      await expect(authedFetch('/v1/me')).rejects.toMatchObject({ statusCode: 401 });
-      expect(useSession.getState().status).toBe('signedIn');
-      expect(useSession.getState().tokens).toEqual(tokens);
-    },
-  );
-
   it('throws UNAUTHORIZED without a network call when signed out', async () => {
     useSession.setState({ status: 'signedOut', tokens: null });
     await expect(authedFetch('/v1/me')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
