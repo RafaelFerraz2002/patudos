@@ -3,6 +3,7 @@
 import { QR_MESSAGE_MAX } from '@patudos/shared';
 import { copy } from '@/lib/copy';
 import { interpolate, t } from '@/lib/i18n';
+import type { MapPoint } from './AlertMapClient';
 import { HaveItForm } from './HaveItForm';
 
 /**
@@ -10,9 +11,19 @@ import { HaveItForm } from './HaveItForm';
  * 10+ character message (anonymous), and no map until the finder asks for one (there is no
  * last-seen point to open on).
  */
-export function QrFoundForm({ token, name }: { token: string; name: string }) {
+export function QrFoundForm({
+  token,
+  name,
+  onSent,
+}: {
+  token: string;
+  name: string;
+  /** The location the finder sent (null if none): see HaveItForm. */
+  onSent?: (location: MapPoint | null) => void;
+}) {
   return (
     <HaveItForm
+      onSent={onSent}
       url={`/api/qr/${encodeURIComponent(token)}/found`}
       idPrefix="found"
       noteField="message"
