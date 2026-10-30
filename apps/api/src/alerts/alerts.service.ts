@@ -440,7 +440,8 @@ export class AlertsService {
         await this.geo.setLastSeen(tx, id, dto.lastSeenLocation);
     });
     // Where/when the animal was last seen drives the matching: look again (after the
-    // response, like on creation). Existing matches keep their dismissals.
+    // response, like on creation). Existing matches keep their dismissals. Moving the point
+    // does not notify the new neighbourhood nor recompute `notifiedCount` (decision 57).
     if (dto.lastSeenLocation || lastSeenAt) {
       afterResponse('alert-updated', () => this.matching.runForAlert(id));
     }

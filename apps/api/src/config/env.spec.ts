@@ -51,6 +51,7 @@ describe('validateEnv', () => {
     expect(env.THROTTLE_PUBLIC_LIMIT).toBe(5);
     expect(env.THROTTLE_DEVICES_LIMIT).toBe(10);
     expect(env.PROXIMITY_PUSH_DAILY_MAX).toBe(5);
+    expect(env.PROXIMITY_INBOX_DAILY_MAX).toBe(30);
     expect(env.PUSH_ENABLED).toBe(true);
     expect(env.PROXY_SHARED_SECRET).toBeUndefined();
     expect(env.EXPO_ACCESS_TOKEN).toBeUndefined();
