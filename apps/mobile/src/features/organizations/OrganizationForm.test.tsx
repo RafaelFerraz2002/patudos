@@ -12,17 +12,21 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter, Stack: { Screen: 
 jest.mock('@/api/organizations', () => ({
   myOrganizationApi: { get: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn() },
 }));
+const mockUsePin = jest.fn();
 jest.mock('@/features/alerts/use-pin-location', () => ({
-  // The pin starts at the saved place; a new request gets the device position.
-  usePinLocation: (initial: { lat: number; lng: number } | null) => ({
-    pin: initial ?? { lat: 41.15, lng: -8.61 },
-    showLocationCard: false,
-    location: { status: 'idle' },
-    dismissAsk: jest.fn(),
-    onChange: jest.fn(),
-    locateMe: jest.fn(),
-    locating: false,
-  }),
+  // The pin starts at the saved place; a new request gets a pin placed by the user.
+  usePinLocation: (initial: { lat: number; lng: number } | null, options: unknown) => {
+    mockUsePin(initial, options);
+    return {
+      pin: initial ?? { lat: 41.15, lng: -8.61 },
+      showLocationCard: false,
+      location: { status: 'idle' },
+      dismissAsk: jest.fn(),
+      onChange: jest.fn(),
+      locateMe: jest.fn(),
+      locating: false,
+    };
+  },
 }));
 jest.mock('@/features/animals/use-photo-uploads', () => ({
   usePhotoUploads: () => ({
@@ -80,8 +84,11 @@ describe('organization request / edit form', () => {
   it('a new request explains the review and the public place, and validates before sending', async () => {
     await renderScreen(null);
     expect(screen.getByText(/A equipa Patudos confirma cada pedido/)).toBeTruthy();
-    expect(screen.getByText('Só a equipa Patudos vê o NIF.')).toBeTruthy();
+    expect(screen.getByText(/Só a equipa Patudos vê o NIF/)).toBeTruthy();
+    expect(screen.getByText('NIF (opcional)')).toBeTruthy();
     expect(screen.getByText('Enviar pedido')).toBeTruthy();
+    // The public, exact pin is never pre-placed at the device position.
+    expect(mockUsePin).toHaveBeenCalledWith(null, { autoLocate: false });
 
     await fireEvent.press(screen.getByTestId('org-submit'));
     expect(api.create).not.toHaveBeenCalled();
@@ -129,11 +136,12 @@ describe('organization request / edit form', () => {
     await fireEvent.changeText(screen.getByTestId('org-phone'), '+351222000111');
     expect(screen.queryByText(REVIEW_WARNING)).toBeNull();
     await fireEvent.changeText(screen.getByTestId('org-name'), 'Patas Novas');
-    expect(screen.getByText(REVIEW_WARNING)).toBeTruthy();
+    expect(screen.getAllByText(REVIEW_WARNING)).toHaveLength(2);
     await fireEvent.changeText(screen.getByTestId('org-name'), 'Associação Patas de Exemplo');
     expect(screen.queryByText(REVIEW_WARNING)).toBeNull();
     await fireEvent.press(screen.getByTestId('org-kind-VET'));
-    expect(screen.getByText(REVIEW_WARNING)).toBeTruthy();
+    // Under the name and again next to the button.
+    expect(screen.getAllByText(REVIEW_WARNING)).toHaveLength(2);
   });
 
   it('PENDING: no notice (it is already under review)', async () => {

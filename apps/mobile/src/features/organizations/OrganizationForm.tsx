@@ -49,7 +49,8 @@ export function OrganizationForm({ org }: Props) {
   const { colors } = useTheme();
   const router = useRouter();
   const save = useSaveOrganization();
-  const pin = usePinLocation(org?.location ?? null);
+  // The place is public and exact (O5): never pre-place it at the device (often the home).
+  const pin = usePinLocation(org?.location ?? null, { autoLocate: false });
   const logo = usePhotoUploads(org?.logo ? [org.logo] : [], 1);
   const [values, setValues] = useState<OrgFormValues>(() =>
     org ? orgFormFromOwn(org) : emptyOrgForm(),
@@ -109,7 +110,9 @@ export function OrganizationForm({ org }: Props) {
 
   return (
     <FormScreen>
-      <Notice kind="info" text={t('org.form.intro')} />
+      {org?.verificationStatus === 'VERIFIED' ? null : (
+        <Notice kind="info" text={t('org.form.intro')} />
+      )}
 
       <Section title={t('org.form.kind')} error={message('kind')}>
         <View style={styles.chips} accessibilityRole="radiogroup">
@@ -141,7 +144,7 @@ export function OrganizationForm({ org }: Props) {
 
       <TextArea
         testID="org-description"
-        label={t('org.form.description')}
+        label={t('org.form.optional', { label: t('org.form.description') })}
         value={values.description}
         onChangeText={bind('description')}
         helper={t('org.form.descriptionHint')}
@@ -207,7 +210,7 @@ export function OrganizationForm({ org }: Props) {
       />
       <TextField
         testID="org-website"
-        label={t('org.form.website')}
+        label={t('org.form.optional', { label: t('org.form.website') })}
         value={values.website}
         onChangeText={bind('website')}
         helper={t('org.form.websiteHint')}
@@ -221,7 +224,7 @@ export function OrganizationForm({ org }: Props) {
       />
       <TextField
         testID="org-email"
-        label={t('org.form.contactEmail')}
+        label={t('org.form.optional', { label: t('org.form.contactEmail') })}
         value={values.contactEmail}
         onChangeText={bind('contactEmail')}
         helper={t('org.form.contactEmailHint')}
@@ -235,7 +238,7 @@ export function OrganizationForm({ org }: Props) {
       />
       <TextArea
         testID="org-hours"
-        label={t('org.form.openingHours')}
+        label={t('org.form.optional', { label: t('org.form.openingHours') })}
         value={values.openingHours}
         onChangeText={bind('openingHours')}
         helper={t('org.form.openingHoursHint')}
@@ -245,7 +248,10 @@ export function OrganizationForm({ org }: Props) {
         editable={!busy}
       />
 
-      <Section title={t('org.form.logo')} error={message('logoPhotoId')}>
+      <Section
+        title={t('org.form.optional', { label: t('org.form.logo') })}
+        error={message('logoPhotoId')}
+      >
         {logo.permissionPrompt ? (
           <View
             style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -296,7 +302,7 @@ export function OrganizationForm({ org }: Props) {
 
       <TextField
         testID="org-nif"
-        label={t('org.form.nif')}
+        label={t('org.form.optional', { label: t('org.form.nif') })}
         value={values.nif}
         onChangeText={bind('nif')}
         helper={t('org.form.nifHint')}
@@ -308,6 +314,8 @@ export function OrganizationForm({ org }: Props) {
       />
 
       {apiError ? <Notice kind="error" text={apiError} /> : null}
+      {/* Again next to the button: the edited field (NIF, type) may be far from the name. */}
+      {backToReview ? <Notice kind="info" text={t('org.form.reviewWarning')} /> : null}
       <Button testID="org-submit" label={submitLabel} onPress={submit} loading={busy} />
       <Button
         label={t('common.cancel')}
