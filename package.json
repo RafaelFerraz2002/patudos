@@ -22,10 +22,13 @@
     "prepare": "husky"
   },
   "//": [
-    "pnpm.auditConfig: high advisories with no fix inside the current majors, both only reachable through the prisma CLI (latest 7.10.0 pins them).",
+    "pnpm.auditConfig: high advisories with no usable fix inside the current majors.",
     "CVE-2026-40345 deepmerge-ts <8 (prisma > @prisma/config pins 7.1.5): stack exhaustion merging recursive objects; it only merges our own prisma.config.ts.",
     "GHSA-3f6p-5ww8-9rcr mysql2 <3.22 (prisma pins 3.15.3): MySQL auth downgrade; we only connect to PostgreSQL.",
-    "Remove each entry once prisma ships the patched version (Renovate opens the PR)."
+    "GHSA-86w9-cpqp-85rv node-forge <=1.4.0, no patched release (expo > @expo/cli): RSA signature forgery; dev tooling only (dev-server certificates), never in the app bundle or the API.",
+    "GHSA-qr28-fpjm-wq7f decode-uri-component <=0.5.0 (expo-router > query-string 7): quadratic decode of malformed URLs; 0.5.1 is ESM-only and query-string 7 require()s it, so it cannot be overridden; only parses deep links on the user's own device, never server-side.",
+    "Remove each entry once the parent ships the patched version (Renovate opens the PR).",
+    "pnpm.overrides: transitive fixes (shell-quote via react-native > react-devtools-core, source-map-js via postcss, body-parser via express 5.3.0, zod 3 via @expo/cli, which has no patched 3.x; its dev-tools schemas work on zod 4). Remove when the parents ship them. vite is a direct devDependency next to vitest because overrides do not reach auto-installed peers."
   ],
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",
@@ -41,12 +44,20 @@
     "*.{ts,tsx,js,mjs,json,md,yml,yaml}": "prettier --write"
   },
   "pnpm": {
+    "overrides": {
+      "@expo/cli>zod": "^4.6.7",
+      "body-parser@^2": "^2.4.0",
+      "shell-quote@<1.11.0": "^1.11.0",
+      "source-map-js@<1.2.2": "^1.2.2"
+    },
     "auditConfig": {
       "ignoreCves": [
         "CVE-2026-40345"
       ],
       "ignoreGhsas": [
-        "GHSA-3f6p-5ww8-9rcr"
+        "GHSA-3f6p-5ww8-9rcr",
+        "GHSA-86w9-cpqp-85rv",
+        "GHSA-qr28-fpjm-wq7f"
       ]
     }
   }
