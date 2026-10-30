@@ -64,7 +64,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 2 — contas de organização                    | [#11](https://github.com/RafaelFerraz2002/patudos/pull/11) | integrado |
 | 3 — orientação para quem encontra            | [#12](https://github.com/RafaelFerraz2002/patudos/pull/12) | integrado |
 | 4 — boletim de saúde                         | [#13](https://github.com/RafaelFerraz2002/patudos/pull/13) | integrado |
-| 5 — pacote de lançamento                     | #PRNUM                                                     | aberto    |
+| 5 — pacote de lançamento                     | [#14](https://github.com/RafaelFerraz2002/patudos/pull/14) | aberto    |
 
 ## Decisões que tomei
 
