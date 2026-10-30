@@ -125,7 +125,7 @@ export const privacyPolicy: LegalDocument = {
         dataTable('Conta', [
           [
             'Email',
-            'Iniciar sessão e recuperar a palavra-passe. Só é mostrado a outra pessoa no chat se ligares a partilha nessa conversa.',
+            'Iniciar sessão e recuperar a palavra-passe. Só é mostrado a outra pessoa no chat se ligares a partilha nessa conversa, e aos administradores quando analisam um pedido de organização.',
             CONTRACT,
             WHILE_ACCOUNT,
           ],
@@ -242,6 +242,12 @@ export const privacyPolicy: LegalDocument = {
             CONTRACT,
             'Não é guardada, exceto o ponto que confirmas num formulário',
           ],
+          [
+            'Localização do navegador, no site (só se a autorizares)',
+            'Pôr o marcador nos formulários sem conta e mostrar os veterinários e abrigos mais próximos de quem encontrou um animal.',
+            LEGITIMATE,
+            'Não é guardada, exceto o ponto que confirmas num formulário',
+          ],
         ]),
         dataTable('Mensagens e notificações', [
           [
@@ -333,7 +339,7 @@ export const privacyPolicy: LegalDocument = {
           'Comparação automática: quando crias um alerta ou registas um animal encontrado, a app compara-os por regras (espécie, porte, cores, sexo, distância e datas) e sugere possíveis correspondências ao dono do alerta e a quem encontrou o animal. É só uma sugestão para pessoas decidirem; não há decisões automáticas com efeitos jurídicos sobre ti (artigo 22.º do RGPD).',
         ),
         p(
-          'Os administradores veem contagens agregadas (por exemplo, quantos alertas acabam em reencontro). São calculadas no momento a partir dos dados existentes, não identificam ninguém e não são guardadas; quando uma conta é apagada, deixa de contar.',
+          'Os administradores veem contagens agregadas (por exemplo, quantos alertas acabam em reencontro). São calculadas no momento a partir dos dados existentes, não identificam ninguém e não são guardadas. O que é apagado (a conta, os seus animais e alertas) deixa de contar; os avistamentos anonimizados que ficam continuam a contar como números.',
         ),
       ],
     },
@@ -386,13 +392,20 @@ export const privacyPolicy: LegalDocument = {
         list([
           'Feed "Perto de ti" e mapa: a tua posição vai em cada pedido para escolher o que mostrar e não é guardada; os registos do servidor cortam esses parâmetros.',
           'Formulários (alerta, avistamento, animal encontrado, coleira): a posição só sugere o local; o que fica guardado é o ponto que confirmas no mapa.',
-          'Zona de alertas: guardamos um ponto deslocado cerca de 150 a 250 m e arredondado a uma grelha de 100 m, sempre igual para a mesma zona, para que várias gravações não revelem a tua morada.',
-          'Publicações: guardamos um ponto deslocado entre 550 e 750 m, igual para todas as tuas publicações na mesma zona, e mostramos só a distância arredondada ao quilómetro.',
+          'Zona de alertas: guardamos um ponto deslocado e arredondado a uma grelha de 100 m, que fica entre cerca de 80 e 320 m do local real e é sempre igual para a mesma zona, para que várias gravações não revelem a tua morada.',
+          'Publicações: reduzimos a posição a uma quadrícula de 500 m e deslocamo-la de forma fixa para essa quadrícula; o ponto guardado fica entre cerca de 200 m e 1,1 km do local real, é igual para todas as tuas publicações na mesma quadrícula, e só mostramos a distância arredondada ao quilómetro.',
           'Avistamentos e animais encontrados: além do ponto exato guardamos um ponto aproximado, deslocado 100 a 300 m, que é o único público.',
         ]),
         p(
           'Podes retirar a autorização a qualquer momento nas definições do telemóvel. A app continua a funcionar sem ela; nos formulários marcas o local no mapa.',
         ),
+        p(
+          'No site, a localização só é pedida pelo navegador quando tocas num botão que a usa, e podes recusar:',
+        ),
+        list([
+          'Formulários "Vi este animal" e "Encontrei este animal": a posição só põe o marcador no mapa; o que é enviado e guardado é o ponto que confirmas, como na app.',
+          '"Ver veterinários perto de mim", na página da coleira: a posição é arredondada a cerca de 100 m (3 casas decimais) antes de sair do servidor do site, serve só para escolher os locais mais próximos e não é guardada nem registada.',
+        ]),
       ],
     },
     {

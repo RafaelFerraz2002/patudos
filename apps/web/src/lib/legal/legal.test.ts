@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LEGAL_PATHS } from '@patudos/shared';
+import {
+  ALERT_ZONE_FUZZ_BOUNDS_M,
+  LEGAL_PATHS,
+  POINT_FUZZ_BOUNDS_M,
+  POST_LOCATION_FUZZ_BOUNDS_M,
+} from '@patudos/shared';
 import { LEGAL_PLACEHOLDERS } from './placeholders';
 import { privacyPolicy } from './privacy';
 import { termsOfUse } from './terms';
@@ -115,6 +120,32 @@ describe('privacy policy', () => {
       '[FORNECEDOR DE ARMAZENAMENTO]',
     ])
       expect(text).toContain(name);
+  });
+
+  // Decision 223: the distances come from the API's fuzz parameters (shared), never typed by hand.
+  it('states the location fuzz distances the API applies', () => {
+    const text = sectionText(privacyPolicy, 'localizacao');
+    const tens = (m: number) => Math.round(m / 10) * 10;
+    const km1 = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
+    expect(text).toContain(
+      `entre cerca de ${tens(ALERT_ZONE_FUZZ_BOUNDS_M.min)} e ${tens(ALERT_ZONE_FUZZ_BOUNDS_M.max)} m do local real`,
+    );
+    expect(text).toContain(
+      `entre cerca de ${tens(POST_LOCATION_FUZZ_BOUNDS_M.min)} m e ${km1(POST_LOCATION_FUZZ_BOUNDS_M.max)} km do local real`,
+    );
+    const points = `${POINT_FUZZ_BOUNDS_M.min} a ${POINT_FUZZ_BOUNDS_M.max} m`;
+    expect(text).toContain(points);
+    expect(sectionText(privacyPolicy, 'publico')).toContain(points);
+    // No other distance in metres than the ones above (and the 100 m grid / 500 m cell).
+    const metres = [...text.matchAll(/(\d+) m\b/g)].map((m) => Number(m[1]));
+    for (const m of metres) expect([80, 100, 200, 300, 320, 500]).toContain(m);
+  });
+
+  it('tells site visitors how their browser location is used', () => {
+    const text = sectionText(privacyPolicy, 'localizacao');
+    expect(text).toMatch(/No site, a localização só é pedida pelo navegador/);
+    expect(text).toMatch(/não é guardada nem registada/);
+    expect(sectionText(privacyPolicy, 'dados')).toContain('Localização do navegador');
   });
 
   it('names the CNPD and links to it', () => {

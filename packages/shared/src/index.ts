@@ -23,3 +23,4 @@ export * from './api/health-booklet.js';
 export * from './api/health-booklet-rules.js';
 export * from './api/admin-stats.js';
 export * from './legal.js';
+export * from './location-privacy.js';

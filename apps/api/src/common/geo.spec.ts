@@ -1,4 +1,8 @@
 import {
+  ALERT_ZONE_FUZZ_BOUNDS_M,
+  POST_LOCATION_FUZZ_BOUNDS_M,
+} from '@patudos/shared';
+import {
   FUZZ_MAX_M,
   FUZZ_MIN_M,
   fuzzDeterministic,
@@ -281,5 +285,37 @@ describe('fuzzPostLocation', () => {
       expect(haversineM(p, out)).toBeGreaterThanOrEqual(150);
     }
     expect(outs.size).toBeLessThanOrEqual(4);
+  });
+});
+
+// The privacy policy states these bounds (decision 223): the real point → stored point distance
+// must stay inside them for any input, not only at a cell centre.
+describe('fuzz bounds stated in the privacy policy', () => {
+  const rng = seeded(223);
+  const randomPoints = Array.from({ length: 400 }, () => ({
+    lat: 36.9 + rng() * 5.3,
+    lng: -9.5 + rng() * 3.3,
+  }));
+
+  it('keeps posts between POST_LOCATION_FUZZ_BOUNDS_M of the real point', () => {
+    let min = Infinity;
+    let max = 0;
+    randomPoints.forEach((p, i) => {
+      const d = haversineM(p, fuzzPostLocation(p, `author-${i}`, 'secret'));
+      min = Math.min(min, d);
+      max = Math.max(max, d);
+    });
+    expect(min).toBeGreaterThanOrEqual(POST_LOCATION_FUZZ_BOUNDS_M.min - 2);
+    expect(max).toBeLessThanOrEqual(POST_LOCATION_FUZZ_BOUNDS_M.max + 2);
+    // The bound is not loose: a post can really land ~200 m from home.
+    expect(min).toBeLessThan(POST_LOCATION_FUZZ_BOUNDS_M.min + 150);
+  });
+
+  it('keeps the alert zone between ALERT_ZONE_FUZZ_BOUNDS_M of the real point', () => {
+    randomPoints.forEach((p, i) => {
+      const d = haversineM(p, fuzzDeterministic(p, `zone-${i}`));
+      expect(d).toBeGreaterThanOrEqual(ALERT_ZONE_FUZZ_BOUNDS_M.min - 2);
+      expect(d).toBeLessThanOrEqual(ALERT_ZONE_FUZZ_BOUNDS_M.max + 2);
+    });
   });
 });
