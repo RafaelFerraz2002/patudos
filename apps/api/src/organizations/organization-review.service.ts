@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   COMMON_ERROR_CODES,
@@ -6,6 +7,7 @@ import {
 } from '@patudos/shared';
 import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
+import { type Env } from '../config/env.js';
 import {
   cursorOrderBy,
   cursorWhere,
@@ -36,12 +38,17 @@ import { orgNotFound } from './organizations.service.js';
  */
 @Injectable()
 export class OrganizationReviewService {
+  private readonly webBaseUrl: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
     private readonly geo: OrganizationsGeoRepository,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.webBaseUrl = config.get('WEB_BASE_URL', { infer: true });
+  }
 
   /** Organizations with `status` (default PENDING), newest first. */
   async list(
@@ -139,7 +146,9 @@ export class OrganizationReviewService {
     const points = await this.geo.readLocations(rows.map((r) => r.id));
     return rows.flatMap((row) => {
       const location = points.get(row.id);
-      return location ? [toAdminOrgDto(row, location, this.storage)] : [];
+      return location
+        ? [toAdminOrgDto(row, location, this.storage, this.webBaseUrl)]
+        : [];
     });
   }
 }

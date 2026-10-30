@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type CursorPage,
@@ -7,6 +8,7 @@ import {
 } from '@patudos/shared';
 import { makePublicSlug } from '../animals/animal-ids.js';
 import { AppError } from '../common/errors/app-error.js';
+import { type Env } from '../config/env.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { metresToKm1 } from '../common/geo.js';
 import { normalizePhone } from '../common/phone.js';
@@ -59,13 +61,18 @@ export function orgNotFound(): AppError {
 export class OrganizationsService {
   private readonly logger = new Logger(OrganizationsService.name);
 
+  private readonly webBaseUrl: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly blocks: BlocksService,
     private readonly found: FoundService,
     private readonly geo: OrganizationsGeoRepository,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.webBaseUrl = config.get('WEB_BASE_URL', { infer: true });
+  }
 
   // ---------- own organization ----------
 
@@ -349,7 +356,7 @@ export class OrganizationsService {
     const location = (await this.geo.readLocations([row.id])).get(row.id);
     // Always written with the row; a missing point would be a bug, not a user error.
     if (!location) throw new Error(`organization ${row.id} has no location`);
-    return toOwnOrgDto(row, location, this.storage);
+    return toOwnOrgDto(row, location, this.storage, this.webBaseUrl);
   }
 
   private async toPublicDtos(rows: OrgRow[]): Promise<PublicOrganizationDto[]> {

@@ -50,10 +50,16 @@ export function toPublicOrgDto(
   };
 }
 
+/** Public web page of an organization (`/o/[slug]`). */
+export function orgShareUrl(webBaseUrl: string, slug: string): string {
+  return `${webBaseUrl.replace(/\/+$/, '')}/o/${slug}`;
+}
+
 export function toOwnOrgDto(
   row: OrgRow,
   location: LatLng,
   storage: StorageService,
+  webBaseUrl: string,
 ): OwnOrganizationDto {
   return {
     ...toPublicOrgDto(row, location, storage),
@@ -63,6 +69,7 @@ export function toOwnOrgDto(
     rejectionReason: row.rejectionReason,
     submittedAt: row.submittedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
+    shareUrl: orgShareUrl(webBaseUrl, row.publicSlug),
   };
 }
 
@@ -70,9 +77,10 @@ export function toAdminOrgDto(
   row: OrgRow,
   location: LatLng,
   storage: StorageService,
+  webBaseUrl: string,
 ): AdminOrganizationDto {
   return {
-    ...toOwnOrgDto(row, location, storage),
+    ...toOwnOrgDto(row, location, storage, webBaseUrl),
     requester: {
       id: row.user.id,
       displayName: row.user.displayName,

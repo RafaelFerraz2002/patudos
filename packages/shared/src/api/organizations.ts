@@ -117,6 +117,8 @@ export const ownOrganizationSchema = publicOrganizationSchema.extend({
   /** Last (re)submission for review. */
   submittedAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
+  /** Web page `/o/<slug>` (only reachable while VERIFIED); the app shares it as is. */
+  shareUrl: z.url(),
 });
 export type OwnOrganization = z.infer<typeof ownOrganizationSchema>;
 

@@ -391,6 +391,8 @@ export class OwnOrganizationDto implements OwnOrganization {
   @ApiProperty({ description: 'Last (re)submission for review' })
   submittedAt!: string;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({ description: 'Web page /o/<slug> (reachable while VERIFIED)' })
+  shareUrl!: string;
 }
 
 export class OrganizationRequesterDto {

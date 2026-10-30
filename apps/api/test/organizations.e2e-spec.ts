@@ -90,6 +90,8 @@ describe('organizations (e2e)', () => {
       logo: null,
     });
     expect(org.publicSlug).toMatch(/^abrigo-da-maria-[a-z0-9]{6}$/);
+    // The app shares the web page without knowing the web host (like Alert.shareUrl).
+    expect(org.shareUrl).toBe(`http://localhost:3001/o/${org.publicSlug}`);
     expect(org.openingHours).toBe('Seg–Sex 10h–18h\nSáb 10h–13h');
 
     const me = await http().get('/v1/me').set(a.auth).expect(200);
