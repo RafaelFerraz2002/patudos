@@ -74,6 +74,11 @@ interface Props {
   idPrefix?: string;
   /** Render the disclosure already open (the form is the page's main action). */
   defaultOpen?: boolean;
+  /**
+   * After a successful submission, with the location that was sent (null if none was marked),
+   * before the picker is cleared: the collar page uses it for the nearest vets.
+   */
+  onSent?: (location: MapPoint | null) => void;
 }
 
 /**
@@ -90,6 +95,7 @@ export function HaveItForm({
   noteMax = SIGHTING_NOTE_MAX,
   idPrefix = 'haveit',
   defaultOpen = false,
+  onSent,
 }: Props) {
   const fields = { ...DEFAULT_FIELDS, ...overrides };
   const [location, setLocation] = useState<MapPoint | null>(null);
@@ -116,7 +122,10 @@ export function HaveItForm({
     // Anonymous: the owner can only answer through the phone or what the message says.
     codeFields: { CONTACT_REQUIRED: { field: 'contactPhone', message: contactRequired } },
     fallbackMessage: fields.failed,
-    onSuccess: () => setLocation(null),
+    onSuccess: () => {
+      onSent?.(location);
+      setLocation(null);
+    },
     prepare: (data) => {
       const note = String(data.get(noteField) ?? '').trim();
       const phone = String(data.get('contactPhone') ?? '').trim();

@@ -9,6 +9,8 @@ interface Props {
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
+  /** Screen-reader name when the visible label alone is ambiguous ("Ligar" → "Ligar para …"). */
+  accessibilityLabel?: string;
   style?: ViewStyle;
   /** E2E selector (Maestro flows in .maestro/). */
   testID?: string;
@@ -21,6 +23,7 @@ export function Button({
   disabled,
   loading,
   accessibilityHint,
+  accessibilityLabel,
   style,
   testID,
 }: Props) {
@@ -41,7 +44,7 @@ export function Button({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}

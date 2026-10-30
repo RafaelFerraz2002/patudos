@@ -1,9 +1,11 @@
 # "Encontrei um animal" (photo first, PROD-19 — skipped here): species, size, colour, place,
 # sex and custody → submit → the new report opens
-# with its immediate matches (or the "no matches yet" box).
+# with its immediate matches (or the "no matches yet" box) and, under them, the vet/microchip
+# guidance with the nearest places (or its empty advice: the emulator may not be in Porto).
 # testIDs: tab-lost-found, lost-found-found-cta, found-species-<SPECIES>, found-size-<SIZE>,
 #          found-color-<COLOR>, found-sex-<SEX>, found-custody-<CUSTODY>, location-use-mine,
-#          found-note, found-submit, found-status-badge, immediate-matches, immediate-matches-none
+#          found-note, found-submit, found-status-badge, immediate-matches, immediate-matches-none,
+#          found-guidance, found-guidance-list, found-guidance-empty
 appId: pt.patudos.app
 name: Report a found animal
 env:
@@ -79,14 +81,16 @@ env:
 # The "why notifications" sheet (foundReport moment) opens with the new report; it is a modal,
 # so the screen underneath is out of Maestro's reach until "Agora não" closes it.
 - extendedWaitUntil:
-    visible: 'Agora não|Por reencontrar'
+    visible: 'Agora não|Por reencontrar|Leva-o a um veterinário.*'
     timeout: 15000
 - tapOn:
     text: 'Agora não'
     optional: true
+# A fresh report opens on its immediate matches (seeded by the creation, no extra request) and,
+# just under them, the vet/microchip guidance; the report's details follow further down.
 - extendedWaitUntil:
     visible:
-      id: found-status-badge
+      id: 'immediate-matches(-none)?'
     timeout: 10000
 - runFlow:
     when:
@@ -102,3 +106,35 @@ env:
     commands:
       - assertVisible:
           id: immediate-matches-none
+# Found-animal guidance (R10/R15). The list loads after the screen opens; scrolling until it (or
+# the empty advice) shows also waits for it, with up to 10 one-second pauses.
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-guidance
+- assertVisible: 'Leva-o a um veterinário para ler o microchip.*'
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: 'found-guidance-(list|empty)'
+- runFlow:
+    when:
+      visible:
+        id: found-guidance-list
+    commands:
+      - assertVisible:
+          id: found-guidance-list
+- runFlow:
+    when:
+      notVisible:
+        id: found-guidance-list
+    commands:
+      - assertVisible:
+          id: found-guidance-empty
+# Below the guidance: the report itself, open ("Por reencontrar").
+- runFlow:
+    file: subflows/scroll-to-id.yaml
+    env:
+      ID: found-status-badge
+- assertVisible:
+    id: found-status-badge

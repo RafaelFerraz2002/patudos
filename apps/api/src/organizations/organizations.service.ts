@@ -300,6 +300,19 @@ export class OrganizationsService {
     };
   }
 
+  /**
+   * Public profiles of the given organizations (only those still public), mapped exactly like
+   * the profile — for lists that rank organizations themselves, such as GET /places/nearby.
+   */
+  async publicSummariesByIds(ids: string[]): Promise<PublicOrganizationDto[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.organization.findMany({
+      where: { id: { in: ids }, ...publicOrgWhere },
+      include: orgInclude,
+    });
+    return this.toPublicDtos(rows);
+  }
+
   /** "Animais recolhidos" in the app: the organization's OPEN found reports. */
   async foundReports(
     slug: string,

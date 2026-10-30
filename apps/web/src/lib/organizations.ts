@@ -92,20 +92,8 @@ export function heldAtLine(
     : `${t('found.detail.custody')}: ${t(`found.form.custody${report.custody}`)}`;
 }
 
-/** OpenStreetMap directions to the exact (public) point. */
-export function directionsUrl(location: { lat: number; lng: number }): string {
-  return `https://www.openstreetmap.org/directions?to=${location.lat},${location.lng}`;
-}
-
-export function telHref(phone: string): string {
-  return `tel:${phone.replace(/\s+/g, '')}`;
-}
-
-/** "+351 200 000 001" for Portuguese numbers; anything else as stored. */
-export function formatPhone(phone: string): string {
-  const pt = /^\+351(\d{3})(\d{3})(\d{3})$/.exec(phone.replace(/\s+/g, ''));
-  return pt ? `+351 ${pt[1]} ${pt[2]} ${pt[3]}` : phone;
-}
+/** OpenStreetMap directions to the exact (public) point; contact links as on the guidance list. */
+export { directionsHref as directionsUrl, formatPhone, telHref } from './place-format';
 
 /** The organization's profile in the app (an Expo Router path, decision 40's pattern). */
 export function orgAppUrl(slug: string): string {

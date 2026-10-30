@@ -1,0 +1,152 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (hand-written fixture, invented names)",
+  "osm3s": {
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 1001,
+      "lat": 41.1579,
+      "lon": -8.6291,
+      "tags": {
+        "amenity": "veterinary",
+        "name": "  Clínica Veterinária Inventada  ",
+        "addr:street": "Rua Inventada",
+        "addr:housenumber": "12",
+        "addr:postcode": "4000-001",
+        "addr:city": "Porto",
+        "phone": "+351 220 000 001; +351 910 000 002",
+        "website": "https://example.org/vet",
+        "opening_hours": "Mo-Fr 09:00-19:00; Sa 09:00-13:00"
+      }
+    },
+    {
+      "type": "way",
+      "id": 2002,
+      "center": {
+        "lat": 38.7223,
+        "lon": -9.1393
+      },
+      "tags": {
+        "amenity": "veterinary",
+        "name": "Hospital Veterinário Fictício",
+        "addr:full": "Avenida do Exemplo 300, 1000-001 Lisboa",
+        "contact:phone": "213 000 003",
+        "contact:website": "http://example.org/hospital"
+      }
+    },
+    {
+      "type": "relation",
+      "id": 3003,
+      "center": {
+        "lat": 32.6669,
+        "lon": -16.9241
+      },
+      "tags": {
+        "amenity": "animal_shelter",
+        "name": "Abrigo Imaginário da Ilha",
+        "addr:place": "Funchal",
+        "website": "ftp://example.org/abrigo"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4004,
+      "lat": 41.27,
+      "lon": -8.08,
+      "tags": {
+        "amenity": "animal_shelter",
+        "name": "Canil Municipal de Exemplo",
+        "addr:street": "Travessa do Exemplo",
+        "phone": "255000004"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5005,
+      "lat": 37.7412,
+      "lon": -25.6756,
+      "tags": {
+        "amenity": "animal_shelter",
+        "name": "Recolha Animal de Exemplo",
+        "operator:type": "government",
+        "addr:suburb": "Ponta Delgada",
+        "addr:postcode": "9500-001"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6006,
+      "lat": 40.2033,
+      "lon": -8.4103,
+      "tags": {
+        "amenity": "veterinary"
+      }
+    },
+    {
+      "type": "way",
+      "id": 7007,
+      "tags": {
+        "amenity": "veterinary",
+        "name": "Sem Ponto de Exemplo"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1001,
+      "lat": 41.1579,
+      "lon": -8.6291,
+      "tags": {
+        "amenity": "veterinary",
+        "name": "Clínica Veterinária Inventada"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8008,
+      "lat": 41.5454,
+      "lon": -8.4265,
+      "tags": {
+        "amenity": "veterinary",
+        "name": "Consultório em Casa de Exemplo"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9009,
+      "lat": 39.7436,
+      "lon": -8.8071,
+      "tags": {
+        "amenity": "animal_shelter",
+        "name": "Associação Amigos de Exemplo",
+        "operator": "Associação Amigos de Exemplo",
+        "addr:postcode": "2400-001",
+        "phone": "12345"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10010,
+      "lat": 40.2,
+      "lon": -8.4,
+      "tags": {
+        "amenity": "animal_shelter",
+        "animal_shelter": "wildlife;bird",
+        "name": "Centro Imaginário de Recuperação de Fauna"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11011,
+      "lat": 40.3,
+      "lon": -8.5,
+      "tags": {
+        "amenity": "animal_shelter",
+        "animal_shelter": "dog;horse",
+        "name": "Quinta Inventada dos Animais"
+      }
+    }
+  ]
+}

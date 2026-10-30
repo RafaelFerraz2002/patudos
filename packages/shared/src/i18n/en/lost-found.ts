@@ -303,7 +303,8 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
     reasons: {
       SAME_SPECIES: 'same species',
       DISTANCE: '{{km}} km away',
-      TIME: '{{days}} days later',
+      TIME_one: '{{count}} day later',
+      TIME_other: '{{count}} days later',
       SAME_SIZE: 'same size',
       SIMILAR_SIZE: 'similar size',
       COLORS_MATCH: 'matching colours',

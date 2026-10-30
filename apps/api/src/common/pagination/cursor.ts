@@ -45,17 +45,24 @@ export function encodeCursor(key: CursorKey): string {
   ).toString('base64url');
 }
 
+const CURSOR_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A cursor's id in canonical UUID form. Anything looser reaches a `::uuid` cast or a Prisma
+ * UUID filter and becomes a 500 instead of 400 INVALID_CURSOR.
+ */
+export function isCursorId(id: string | undefined): id is string {
+  return CURSOR_ID.test(id ?? '');
+}
+
 export function decodeCursor(cursor: string | undefined): CursorKey | null {
   if (!cursor) return null;
   const raw = Buffer.from(cursor, 'base64url').toString('utf8');
   const sep = raw.indexOf('|');
   const createdAt = new Date(raw.slice(0, sep));
   const id = raw.slice(sep + 1);
-  if (
-    sep < 1 ||
-    Number.isNaN(createdAt.getTime()) ||
-    !/^[0-9a-f-]{36}$/.test(id)
-  ) {
+  if (sep < 1 || Number.isNaN(createdAt.getTime()) || !isCursorId(id)) {
     throw new AppError(
       'INVALID_CURSOR',
       HttpStatus.BAD_REQUEST,

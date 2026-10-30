@@ -26,6 +26,7 @@ import { LocationPicker } from '@/features/alerts/LocationPicker';
 import { usePinLocation } from '@/features/alerts/use-pin-location';
 import { usePhotoUploads } from '@/features/animals/use-photo-uploads';
 import { LocationCard } from '@/features/feed/LocationCard';
+import { FoundGuidanceCard } from '@/features/places/FoundGuidanceCard';
 import { askForPushAt } from '@/notifications/push-prompt';
 import { radius, spacing, useTheme } from '@/theme';
 import { describeFoundError } from './api-errors';
@@ -302,6 +303,8 @@ export function FoundForm() {
       {queued ? (
         <>
           <Notice kind="info" text={t('found.form.queued')} />
+          {/* The pin is required, so a queued report always has one; offline the list waits (R10). */}
+          {pin.pin ? <FoundGuidanceCard point={pin.pin} custody={values.custody} /> : null}
           <Button label={t('common.back')} onPress={() => router.back()} />
         </>
       ) : (

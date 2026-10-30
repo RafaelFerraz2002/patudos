@@ -11,6 +11,9 @@ const ANIMAL_NAME = 'Bolinhas';
 // The finds below leave a message and no phone: no promise that the owner will call.
 const THANKS = `Obrigado! Enviámos o teu aviso ao dono de ${ANIMAL_NAME}. Sem telefone, ele só sabe o que escreveste na mensagem.`;
 
+const GUIDANCE_TITLE = 'Leva-o a um veterinário para ler o microchip';
+const SEEDED_ORG = { name: 'Associação Patas de Exemplo', href: '/o/associacao-patas-de-exemplo' };
+
 interface QrInfo {
   token: string;
   scansCount: number;
@@ -63,6 +66,27 @@ async function gotoQr(page: Page, token: string) {
 
 function foundForm(page: Page): Locator {
   return page.getByRole('form', { name: 'Encontrei este animal' });
+}
+
+/** "Se não conseguires falar com o dono": the nearest vets, loaded only on demand. */
+function guidance(page: Page): Locator {
+  return page.getByRole('region', { name: 'Se não conseguires falar com o dono' });
+}
+
+/** Around central Porto the seeded verified association comes first, with its badge. */
+async function expectSeededPlaces(section: Locator) {
+  const org = section.getByRole('link', { name: SEEDED_ORG.name, exact: true });
+  await expect(org).toHaveAttribute('href', SEEDED_ORG.href);
+  await expect(
+    section
+      .getByRole('listitem')
+      // `has` is matched inside each item, so the inner locator starts from the page.
+      .filter({ has: section.page().getByRole('link', { name: SEEDED_ORG.name, exact: true }) })
+      .getByText('Verificado'),
+  ).toBeVisible();
+  await expect(
+    section.getByRole('link', { name: /© contribuidores do OpenStreetMap/ }),
+  ).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
 }
 
 async function submitFound(page: Page, form: Locator): Promise<number> {
@@ -144,6 +168,49 @@ test.describe('collar QR page', () => {
     await expect.poll(async () => (await qrInfo()).scansCount).toBe(before + 1);
     const scan = (await latestScans()).find((s) => s.message === message);
     expect(scan?.location?.lat).toBeCloseTo(41.1579, 3);
+    // The point just sent fills the guidance list by itself.
+    await expectSeededPlaces(guidance(page));
+    await expect(
+      guidance(page).getByRole('heading', { name: 'Mais perto do local que indicaste' }),
+    ).toBeVisible();
+  });
+
+  test('the guidance waits for the finder, then lists the nearest vets around them', async ({
+    page,
+  }) => {
+    await gotoQr(page, token);
+    const section = guidance(page);
+    await expect(section.getByRole('heading', { name: GUIDANCE_TITLE })).toBeVisible();
+    await expect(section.getByRole('listitem')).toHaveCount(0);
+
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith('/api/places/nearby') && r.request().method() === 'POST',
+    );
+    await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
+    const res = await response;
+    expect(res.status()).toBe(200);
+    expect(res.request().postDataJSON()).toEqual({ lat: 41.158, lng: -8.629 });
+    await expect(section.getByRole('listitem').first()).toBeVisible();
+    await expectSeededPlaces(section);
+    await expect(section.getByRole('heading', { name: 'Mais perto de ti' })).toBeVisible();
+    // One "Usar a minha localização" on the page (the form's map); the guidance has its own name.
+    await expect(page.getByRole('button', { name: 'Usar a minha localização' })).toHaveCount(1);
+  });
+
+  test('without the location permission the guidance explains what failed', async ({
+    page,
+    context,
+  }) => {
+    await context.clearPermissions();
+    await gotoQr(page, token);
+    const section = guidance(page);
+    await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
+    await expect(
+      section.getByText(
+        'Não conseguimos saber onde estás. Verifica a permissão de localização do browser.',
+      ),
+    ).toBeVisible();
+    await expect(section.getByRole('listitem')).toHaveCount(0);
   });
 
   test('a filled honeypot looks like success but stores no scan', async ({ page }) => {

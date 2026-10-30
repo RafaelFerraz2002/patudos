@@ -205,9 +205,9 @@ describe('page texts', () => {
 });
 
 describe('links', () => {
-  it('builds the OSM directions link to the exact point', () => {
+  it('builds the directions link to the exact point', () => {
     expect(directionsUrl({ lat: 41.1525, lng: -8.6183 })).toBe(
-      'https://www.openstreetmap.org/directions?to=41.1525,-8.6183',
+      'https://www.google.com/maps/dir/?api=1&destination=41.1525,-8.6183',
     );
   });
 

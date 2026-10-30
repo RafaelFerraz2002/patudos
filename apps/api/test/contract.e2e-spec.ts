@@ -24,6 +24,7 @@ import {
   messagePageSchema,
   messageSchema,
   nearbyOrganizationPageSchema,
+  nearbyPlacePageSchema,
   notificationPageSchema,
   ownerAnimalSchema,
   ownOrganizationSchema,
@@ -156,6 +157,7 @@ const CONTRACTS: Contract[] = [
   c('post', '/v1/me/organization', '201', ownOrganizationSchema),
   c('patch', '/v1/me/organization', '200', ownOrganizationSchema),
   c('get', '/v1/organizations/nearby', '200', nearbyOrganizationPageSchema),
+  c('get', '/v1/places/nearby', '200', nearbyPlacePageSchema),
   c('get', '/v1/organizations/{slug}', '200', publicOrganizationSchema),
   c(
     'get',

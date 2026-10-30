@@ -87,3 +87,11 @@ export type OrganizationKind = (typeof ORGANIZATION_KINDS)[number];
 
 export const ORGANIZATION_VERIFICATION_STATUS = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 export type OrganizationVerificationStatus = (typeof ORGANIZATION_VERIFICATION_STATUS)[number];
+
+/** Kind of a place in "Leva-o a um veterinário" (found-animal guidance). */
+export const PLACE_KINDS = ['VET', 'SHELTER', 'KENNEL'] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+/** Where a nearby place comes from: an OpenStreetMap import or a verified organization. */
+export const PLACE_SOURCES = ['OSM', 'ORG'] as const;
+export type PlaceSource = (typeof PLACE_SOURCES)[number];

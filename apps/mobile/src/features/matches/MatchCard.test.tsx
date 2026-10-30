@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
 import { i18n, initI18n } from '@/i18n';
 import { palettes } from '@/theme';
-import { isWeakReason, MatchCard } from './MatchCard';
+import { isWeakReason, MatchCard, matchReasonLabels } from './MatchCard';
 
 jest.mock('@/i18n/locale-storage', () => ({
   getStoredLocale: () => 'pt-PT',
@@ -48,6 +48,9 @@ describe('MatchCard', () => {
     expect(screen.getByText('mesma espécie')).toBeTruthy();
     expect(screen.getByText('a 1,2 km')).toBeTruthy();
     expect(screen.getByText('2 dias depois')).toBeTruthy();
+    expect(
+      matchReasonLabels({ reasons: [{ code: 'TIME', params: { days: 1 } }] }, i18n.t, 'pt-PT'),
+    ).toEqual(['1 dia depois']);
     expect(screen.getByText(/Está comigo/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('match-card-open'));

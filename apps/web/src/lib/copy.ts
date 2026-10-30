@@ -38,6 +38,7 @@ export const copy = {
     alreadyFound: 'Já foi encontrado 🎉',
     helpTitle: 'Viste-o ou está contigo?',
     shareTitle: 'Partilha para chegar a mais pessoas',
+    guidanceTitle: 'Se não conseguires falar com o dono',
   },
   form: {
     honeypot: 'Não preenchas este campo',
@@ -91,6 +92,7 @@ export const copy = {
     appTitle: 'Tens a app Patudos?',
     ogBody: 'Avisa o meu dono por esta página.',
     shareTitle: 'Partilha para ajudar {{name}} a voltar para casa',
+    guidanceTitle: 'Se não conseguires falar com o dono',
   },
   orgPage: {
     title: '{{name}} — Patudos',

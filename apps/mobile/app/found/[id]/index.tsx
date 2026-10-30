@@ -29,6 +29,7 @@ import { useFoundReport, useUpdateFoundReport } from '@/features/found/queries';
 import { StaticPointMap } from '@/features/found/StaticPointMap';
 import { useDismissFoundMatch } from '@/features/matches/queries';
 import { HeldAtCard } from '@/features/organizations/HeldAtCard';
+import { FoundGuidanceCard } from '@/features/places/FoundGuidanceCard';
 import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { formatRelativeTime } from '@/features/posts/time';
@@ -111,6 +112,15 @@ function FoundDetail({
 
   const isMine = report.isMine;
   const open = report.status === 'OPEN';
+  // "Leva-o a um veterinário": only for my open report that no organization has taken in yet,
+  // around its exact point (the reporter sees it). Right after sending it sits under the
+  // immediate matches; on later visits at the end, after the actions (R10).
+  const guidance =
+    isMine && open && !report.heldAt ? (
+      <View style={styles.block}>
+        <FoundGuidanceCard point={report.location} custody={report.custody} />
+      </View>
+    ) : null;
   const closeSheet = () => setSheet(null);
   const errorText = (err: unknown) => {
     const generic = t('errors.INTERNAL_ERROR');
@@ -204,6 +214,7 @@ function FoundDetail({
             <ImmediateMatches reportId={report.id} onLongPress={setDismissId} />
           </View>
         ) : null}
+        {fresh ? guidance : null}
 
         {report.photos.length > 0 ? (
           <PhotoCarousel photos={report.photos} width={width} hiRes />
@@ -303,6 +314,7 @@ function FoundDetail({
             />
           ) : null}
         </View>
+        {fresh ? null : guidance}
       </ScrollView>
 
       <ActionSheet

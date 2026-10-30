@@ -516,6 +516,20 @@ describe('privacy sweep (e2e)', () => {
     ];
     for (const [label, body] of orgViews) assertNoLeak(label, body, orgOnly);
 
+    // Found-animal guidance: the organization as a place, anonymous (web) and signed in (app).
+    const placeViews: [string, unknown][] = [
+      ['places nearby anon', await get(`/v1/places/nearby?${near}`)],
+      ['places nearby as other', await get(`/v1/places/nearby?${near}`, other)],
+    ];
+    for (const [label, body] of placeViews) {
+      expect(JSON.stringify(body), label).toContain(org.id);
+      assertNoLeak(label, body, [
+        ...orgOnly,
+        '"verificationStatus"',
+        '"email"',
+      ]);
+    }
+
     // Where the organization appears as a person (PublicUser.id is its user id by design).
     const asAuthor: [string, unknown][] = [
       [

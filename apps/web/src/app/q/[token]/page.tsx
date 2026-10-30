@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { PhotoStrip } from '@/components/PhotoStrip';
-import { QrFoundForm } from '@/components/QrFoundForm';
+import { QrFinder } from '@/components/QrFinder';
 import { ShareButtons } from '@/components/ShareButtons';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
@@ -88,9 +88,7 @@ export default async function QrPage({ params }: Props) {
         </dl>
       ) : null}
 
-      <section aria-label={t('qr.found.title')}>
-        <QrFoundForm token={token} name={animal.name} />
-      </section>
+      <QrFinder token={token} name={animal.name} />
 
       <section aria-labelledby="app-title">
         <h2 id="app-title">{copy.qr.appTitle}</h2>

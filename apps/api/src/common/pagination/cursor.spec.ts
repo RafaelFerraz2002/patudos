@@ -13,6 +13,11 @@ describe('cursor pagination', () => {
     expect(() =>
       decodeCursor(Buffer.from('2026-01-01|not-a-uuid').toString('base64url')),
     ).toThrow();
+    for (const badId of ['-'.repeat(36), `${'0'.repeat(34)}ab`]) {
+      expect(() =>
+        decodeCursor(Buffer.from(`2026-01-01|${badId}`).toString('base64url')),
+      ).toThrow(/cursor/i);
+    }
   });
 
   it('builds a keyset where clause', () => {

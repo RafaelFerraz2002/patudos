@@ -304,7 +304,8 @@ const matches = {
   reasons: {
     SAME_SPECIES: 'mesma espécie',
     DISTANCE: 'a {{km}} km',
-    TIME: '{{days}} dias depois',
+    TIME_one: '{{count}} dia depois',
+    TIME_other: '{{count}} dias depois',
     SAME_SIZE: 'mesmo porte',
     SIMILAR_SIZE: 'porte parecido',
     COLORS_MATCH: 'cores iguais',

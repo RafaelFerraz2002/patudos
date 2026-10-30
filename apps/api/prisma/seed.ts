@@ -19,6 +19,7 @@ import { MediaService } from '../src/media/media.service.js';
 import { AlertZoneService } from '../src/notifications/alert-zone.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { OrganizationsGeoRepository } from '../src/organizations/organizations.geo.repository.js';
+import { PlacesGeoRepository } from '../src/places/places.geo.repository.js';
 import { PostsService } from '../src/posts/posts.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { QrService } from '../src/qr/qr.service.js';
@@ -35,6 +36,7 @@ import {
   SEED_ORG_VERIFIER,
   SEED_ORGANIZATIONS,
 } from './data/seed-organizations.js';
+import { SEED_PLACES } from './data/seed-places.js';
 import { SEED_QR_SCANS } from './data/seed-qr.js';
 import { SEED_FOLLOWS, SEED_POSTS } from './data/seed-social.js';
 import {
@@ -174,6 +176,9 @@ async function main() {
     console.log(
       `seed: ${orgs.organizations} organizations (password "${SEED_PASSWORD}"), ${orgs.found} new found reports by them`,
     );
+
+    const places = await seedPlaces();
+    console.log(`seed: ${places} fictional places (vets, shelters, kennels)`);
   } finally {
     await app.close();
   }
@@ -584,6 +589,18 @@ async function main() {
     // main() closes the app (and the Prisma connection) under it.
     if (created > 0) await settleAfterResponse();
     return created;
+  }
+
+  /**
+   * Fictional places (negative osmId) for the found-animal guidance — never OSM data, which
+   * only the manual import (places/import) writes. Idempotent: an upsert by (osmType, osmId).
+   */
+  async function seedPlaces() {
+    const geo = app.get(PlacesGeoRepository);
+    await prisma.$transaction((tx) =>
+      geo.upsertOsm(tx, SEED_PLACES, new Date()),
+    );
+    return SEED_PLACES.length;
   }
 
   /**

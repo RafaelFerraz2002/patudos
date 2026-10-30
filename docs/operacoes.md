@@ -312,3 +312,57 @@ porque não guardam nada que identifique diretamente a pessoa.
 
 Guia passo a passo para o Galaxy S24 (USB, rede local, chaves, dev build, push, checklist dos fluxos da Fase 3):
 [docs/testar-no-telemovel.md](testar-no-telemovel.md). Perfis EAS em `apps/mobile/eas.json`.
+
+## 10. Locais OSM (importação manual)
+
+A orientação "Leva-o a um veterinário para ler o microchip (SIAC)" lista veterinários, abrigos e canis municipais
+perto de um ponto (`GET /v1/places/nearby`): as organizações verificadas da Patudos mais os locais do
+OpenStreetMap guardados na tabela `Place`. Estes chegam **só** por uma importação manual a partir da Overpass API
+(`apps/api/src/places/import/`) — nunca em runtime, nunca no seed (o seed tem 7 locais fictícios com `osmId`
+negativo, que a importação nunca apaga).
+
+**Quando correr**: antes do lançamento e, depois, de poucos em poucos meses (os veterinários mudam pouco). Uma
+consulta por execução, fora de horas: a [política de uso da Overpass](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
+pede poucos pedidos pesados e um `User-Agent` identificável (o script envia
+`Patudos-places-import/1.0 (+https://github.com/RafaelFerraz2002/patudos)`). Para repetir sem voltar a carregar a
+Overpass, guardar a resposta e usar `--file`.
+
+**Localmente** (precisa do `@patudos/shared` compilado, como o `pnpm dev`, e de `apps/api/.env`):
+
+```bash
+pnpm --filter api places:import -- --dry-run     # descarrega, faz o parse e mostra o resumo; não escreve
+pnpm --filter api places:import                  # escreve numa transação (upsert + apaga o que saiu do OSM)
+```
+
+**Produção** (o script está no `dist` da imagem; o `DATABASE_URL` já está no ambiente do contentor):
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec api \
+  node apps/api/dist/places/import/import-osm-places.js --dry-run
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec api \
+  node apps/api/dist/places/import/import-osm-places.js
+```
+
+Flags: `--dry-run` (nada é escrito), `--allow-shrink` (ver abaixo), `--file <overpass.json>` (uma resposta
+guardada em vez da rede). `OVERPASS_URL` muda o servidor (por omissão `https://overpass-api.de/api/interpreter`).
+Código de saída ≠ 0 em qualquer falha (rede, resposta parcial, recusa).
+
+**O que o resumo deve mostrar**: `parsed`, `skipped` por motivo (`unnamed` — locais sem nome, ignorados —,
+`noPoint`, `duplicate`, `excluded`, `unknownKind`, `notPets` — abrigos só de fauna selvagem, aves ou cavalos), totais por tipo e por região (continente / Madeira / Açores) e
+quantas linhas importadas já há na BD. Ordem de grandeza no `--dry-run` de 30-10-2026: **638** locais (552
+veterinários, 52 abrigos, 34 canis municipais; 591 no continente, 32 na Madeira, 15 nos Açores) e 112 sem nome.
+Um aviso aparece se a Madeira ou os Açores ficarem a 0 (a consulta da área falhou).
+
+**Proteções**: a escrita é uma transação; é recusada se a resposta trouxer menos de 70 % das linhas OSM atuais
+(a Overpass às vezes devolve resultados parciais) — confirmar no OSM que a queda é real e só então repetir com
+`--allow-shrink`; uma resposta vazia nunca é escrita; respostas 200 com erro no `remark` (tempo ou memória
+esgotados) são recusadas, também quando vêm de `--file`; 429/504 têm uma nova tentativa ao fim de 60 s.
+
+**Pedidos de remoção** (ex.: um veterinário que trabalha em casa e não quer aparecer): acrescentar o elemento a
+`EXCLUDED_OSM_ELEMENTS` em `apps/api/src/places/import/excluded.ts` (com data e motivo), fazer deploy e correr a
+importação — a linha é apagada e não volta. Pedir também que corrija o OSM, que é a fonte.
+
+**Licença**: os dados do OpenStreetMap são © contribuidores do OpenStreetMap, licença
+[ODbL](https://www.openstreetmap.org/copyright). Qualquer UI que liste locais `OSM` mostra
+"© contribuidores do OpenStreetMap" com ligação a `https://www.openstreetmap.org/copyright` (chave i18n
+`places.attribution`). Os locais são dados públicos de negócios: sem impacto no export nem no apagar conta (RGPD).

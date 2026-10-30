@@ -27,5 +27,7 @@ import { PublicOrganizationsController } from './public-organizations.controller
     OrganizationReviewService,
     OrganizationsGeoRepository,
   ],
+  // GET /places/nearby merges public organizations with OSM places.
+  exports: [OrganizationsService],
 })
 export class OrganizationsModule {}

@@ -75,10 +75,11 @@ export function proxyHeaders(ip: string | undefined): Record<string, string> {
 export async function apiGet<T>(
   path: string,
   schema: ZodType<T>,
-  opts: { ip?: string } = {},
+  opts: { ip?: string; timeoutMs?: number } = {},
 ): Promise<T> {
   const res = await fetch(`${apiUrl()}${path}`, {
     headers: { accept: 'application/json', ...proxyHeaders(opts.ip) },
+    ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
   });
   if (!res.ok) throw await toApiError(res);
   return schema.parse(await res.json());
