@@ -209,6 +209,8 @@ viola os próprios termos (`conduta`). Por isso:
   zona o cobrir e não aparecer nos mapas de quem procura em terra;
 - a conversa faz-se com uma segunda conta de demonstração (um avistamento dela no mesmo alerta), nunca com
   utilizadores reais;
+- mesmo no mar o alerta continua visível a quem arrastar o mapa até lá, na lista de alertas perto de quem está na
+  costa, e pode gerar correspondências com encontrados: **criá-lo só quando a revisão começa**;
 - depois da revisão, **cancelar o alerta** (Alerta → Cancelar) e voltar a criá-lo só para a revisão seguinte.
 
 ---
