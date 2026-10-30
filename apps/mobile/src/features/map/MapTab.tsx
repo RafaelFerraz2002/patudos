@@ -31,6 +31,7 @@ import { MapItemCard } from './MapItemCard';
 import { MapMarker } from './MapMarker';
 import { useMapStore } from './map-store';
 import { useDebouncedRegion, useMapItems } from './queries';
+import { useMapStyle } from './map-style';
 
 /** Mainland Portugal, zoomed out: where the map opens when the position is unknown. */
 export const PORTUGAL_REGION: MapRegion = {
@@ -46,6 +47,7 @@ const NEARBY_DELTA = 0.1;
 export function MapTab() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const mapStyle = useMapStyle();
   const { width } = useWindowDimensions();
   const mapRef = useRef<MapView>(null);
 
@@ -142,6 +144,7 @@ export function MapTab() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        customMapStyle={mapStyle}
         initialRegion={PORTUGAL_REGION}
         onRegionChangeComplete={setRegion}
         onPress={onMapPress}

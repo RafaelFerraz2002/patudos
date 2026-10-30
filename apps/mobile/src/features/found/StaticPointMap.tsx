@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { MAP_HEIGHT } from '@/features/alerts/LocationPicker';
 import { radius, spacing, useTheme } from '@/theme';
+import { useMapStyle } from '@/features/map/map-style';
 
 interface Props {
   point: LatLng;
@@ -18,6 +19,7 @@ const DELTA = 0.01;
 /** Read-only map centred on one marker (found report location). */
 export function StaticPointMap({ point, mapLabel, markerLabel, note }: Props) {
   const { colors } = useTheme();
+  const mapStyle = useMapStyle();
   const coordinate = { latitude: point.lat, longitude: point.lng };
   return (
     <View style={styles.container}>
@@ -25,6 +27,7 @@ export function StaticPointMap({ point, mapLabel, markerLabel, note }: Props) {
         <MapView
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          customMapStyle={mapStyle}
           region={{ ...coordinate, latitudeDelta: DELTA, longitudeDelta: DELTA }}
           accessibilityLabel={mapLabel}
           toolbarEnabled={false}

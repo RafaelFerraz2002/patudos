@@ -10,6 +10,7 @@ import MapView, {
   PROVIDER_GOOGLE,
 } from 'react-native-maps';
 import { radius, useTheme } from '@/theme';
+import { useMapStyle } from '@/features/map/map-style';
 
 const MAP_HEIGHT = 280;
 const METRES_PER_DEG = 111_320;
@@ -28,6 +29,7 @@ const toMap = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 export function ZoneMap({ centre, radiusM, onChange }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const mapStyle = useMapStyle();
   const mapRef = useRef<MapView>(null);
   // Moves made on the map must not re-centre it; the others (GPS, saved point, radius) must.
   const internal = useRef<LatLng | null>(null);
@@ -54,6 +56,7 @@ export function ZoneMap({ centre, radiusM, onChange }: Props) {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        customMapStyle={mapStyle}
         initialRegion={{ ...toMap(centre), latitudeDelta: delta, longitudeDelta: delta }}
         onPress={(e: MapPressEvent) => move(e.nativeEvent.coordinate)}
         accessibilityLabel={t('zone.mapLabel')}
