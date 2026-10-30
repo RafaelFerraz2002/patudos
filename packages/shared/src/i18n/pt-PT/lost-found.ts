@@ -49,6 +49,7 @@ const alerts = {
     title: 'Alerta de desaparecimento',
     animal: 'Animal',
     pickAnimal: 'Escolhe o animal que desapareceu',
+    alreadyActive: 'Já tem alerta ativo · Abrir',
     lastSeenAt: 'Quando foi visto pela última vez',
     lastSeenWhere: 'Onde foi visto pela última vez',
     pinHint: 'Arrasta o marcador ou toca no mapa para o pores no sítio certo.',

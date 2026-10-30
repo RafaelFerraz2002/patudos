@@ -2,7 +2,7 @@ import { ALERT_DESCRIPTION_MAX } from '@patudos/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { type Animal } from '@/api/animals';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
@@ -11,9 +11,10 @@ import { Notice } from '@/components/ui/Notice';
 import { Section } from '@/components/ui/Section';
 import { TextArea } from '@/components/ui/TextArea';
 import { TextField } from '@/components/ui/TextField';
+import { TextLink } from '@/components/ui/TextLink';
 import { LocationCard } from '@/features/feed/LocationCard';
 import { askForPushAt } from '@/notifications/push-prompt';
-import { spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 import { describeAlertError } from './api-errors';
 import { DateTimeField } from './DateTimeField';
 import {
@@ -24,7 +25,7 @@ import {
   validateAlertForm,
 } from './form-mapping';
 import { LocationPicker } from './LocationPicker';
-import { useCreateAlert } from './queries';
+import { useCreateAlert, useMyAlerts } from './queries';
 import { usePinLocation } from './use-pin-location';
 
 interface Props {
@@ -45,9 +46,13 @@ function pickInitialAnimal(animals: Animal[], requested?: string): Animal | null
  */
 export function AlertForm({ animals, initialAnimalId }: Props) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const router = useRouter();
   const create = useCreateAlert();
   const pin = usePinLocation();
+  // An animal can only have one ACTIVE alert: say so on its chip instead of failing at the end.
+  const myActive = useMyAlerts('ACTIVE');
+  const activeAlertOf = new Map((myActive.data ?? []).map((a) => [a.animal.id, a.id]));
 
   const initialAnimal = pickInitialAnimal(animals, initialAnimalId);
   const [animalId, setAnimalId] = useState<string | null>(initialAnimal?.id ?? null);
@@ -63,12 +68,25 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
   const clearError = (field: AlertField) =>
     setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
-  const selectAnimal = (animal: Animal) => {
+  const selectAnimal = (animal: Animal | null) => {
     clearError('animalId');
-    setAnimalId(animal.id);
+    setAnimalId(animal?.id ?? null);
     // Prefill with the new animal's marks unless the owner already wrote something.
-    if (!descriptionTouched) setDescription(animal.distinctiveMarks ?? '');
+    if (!descriptionTouched) setDescription(animal?.distinctiveMarks ?? '');
   };
+
+  // Once the active alerts are known (and whenever they change): drop a selection that already
+  // has one, and pick the only eligible animal when there is exactly one (DES-10). Adjusted
+  // during render (React's "state from previous render" pattern), not in an effect.
+  const activeKey = myActive.isSuccess ? [...activeAlertOf.keys()].sort().join(',') : null;
+  const [syncedKey, setSyncedKey] = useState<string | null>(null);
+  if (activeKey !== null && activeKey !== syncedKey) {
+    setSyncedKey(activeKey);
+    if (!animalId || activeAlertOf.has(animalId)) {
+      const eligible = animals.filter((a) => !activeAlertOf.has(a.id));
+      selectAnimal(eligible.length === 1 ? (eligible[0] ?? null) : null);
+    }
+  }
 
   const submit = () => {
     setApiError(null);
@@ -120,10 +138,26 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
               label={animal.name}
               selected={animal.id === animalId}
               onPress={() => selectAnimal(animal)}
-              disabled={locked}
+              disabled={locked || activeAlertOf.has(animal.id)}
             />
           ))}
         </View>
+        {animals
+          .filter((animal) => activeAlertOf.has(animal.id))
+          .map((animal) => (
+            <View key={animal.id} style={styles.activeRow}>
+              <Text style={[styles.activeName, { color: colors.muted }]}>{animal.name}</Text>
+              <TextLink
+                label={t('alerts.form.alreadyActive')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/alerts/[id]',
+                    params: { id: activeAlertOf.get(animal.id) ?? '' },
+                  })
+                }
+              />
+            </View>
+          ))}
       </Section>
 
       <DateTimeField
@@ -217,4 +251,6 @@ export function AlertForm({ animals, initialAnimalId }: Props) {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  activeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
+  activeName: { fontSize: 15, fontWeight: '600' },
 });

@@ -50,6 +50,7 @@ export const lostFoundDicts: DeepStringify<typeof ptLostFoundDicts> = {
       title: 'Missing pet alert',
       animal: 'Pet',
       pickAnimal: 'Choose the pet that went missing',
+      alreadyActive: 'Already has an active alert · Open',
       lastSeenAt: 'When it was last seen',
       lastSeenWhere: 'Where it was last seen',
       pinHint: 'Drag the pin or tap the map to put it in the right spot.',
