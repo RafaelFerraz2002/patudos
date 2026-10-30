@@ -31,6 +31,8 @@ const publicSelect = {
       kind: true,
       name: true,
       verificationStatus: true,
+      // When the organization was requested: heldAt only for reports filed since (found.mapper).
+      createdAt: true,
       logoPhoto: { select: photoSelect },
     },
   },

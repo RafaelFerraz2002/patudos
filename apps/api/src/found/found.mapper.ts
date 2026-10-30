@@ -59,7 +59,12 @@ export function toFoundDto(
       .map((fp) => toPhotoDto(fp.photo, ctx.storage))
       .filter((p): p is PhotoDto => p !== null),
     reporter,
-    heldAt: heldAt(row.custody, reporter.org),
+    heldAt: heldAt(
+      row.custody,
+      reporter.org,
+      row.createdAt,
+      row.reporter.organization?.createdAt ?? null,
+    ),
     isMine,
     matchesCount: isMine ? row._count.matches : 0,
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
@@ -71,11 +76,32 @@ export function toFoundDto(
 
 /**
  * "Está em <organização>" (spec §3): the animal is with a public organization — the reporter
- * is one (`org` is only set for those) and has it (`WITH_ME`). The single rule for `heldAt`.
+ * is one (`org` is only set for those), has it (`WITH_ME`) and filed the report after
+ * requesting the organization (a report filed as a private person stays at their home,
+ * decision 97). The single rule for `heldAt`; `orgReportsWhere` is the same rule for lists.
  */
 export function heldAt(
   custody: FoundRow['custody'],
   reporterOrg: OrgRefDto | null,
+  reportCreatedAt: Date,
+  orgCreatedAt: Date | null,
 ): OrgRefDto | null {
-  return custody === 'WITH_ME' ? reporterOrg : null;
+  return custody === 'WITH_ME' &&
+    orgCreatedAt !== null &&
+    reportCreatedAt >= orgCreatedAt
+    ? reporterOrg
+    : null;
+}
+
+/** Reports an organization holds ("Animais recolhidos"): the list form of `heldAt`. */
+export function orgReportsWhere(
+  reporterId: string,
+  orgCreatedAt: Date,
+): Prisma.FoundReportWhereInput {
+  return {
+    reporterId,
+    status: 'OPEN',
+    custody: 'WITH_ME',
+    createdAt: { gte: orgCreatedAt },
+  };
 }

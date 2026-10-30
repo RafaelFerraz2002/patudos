@@ -307,7 +307,7 @@ export class OrganizationsService {
     query: { cursor?: string; limit: number },
   ): Promise<CursorPage<FoundReportDto>> {
     const org = await this.findVisibleOrThrow(slug, viewerId);
-    return this.found.listOpenByReporter(org.userId, viewerId, query);
+    return this.found.listHeldByOrganization(org, viewerId, query);
   }
 
   /** The web page `/o/[slug]`: anonymous, so blocks do not apply (decision 74). */
@@ -318,7 +318,7 @@ export class OrganizationsService {
     return {
       organization,
       foundReports: await this.found.publicOrgPageReports(
-        row.userId,
+        row,
         ORG_PAGE_FOUND_REPORTS,
       ),
     };

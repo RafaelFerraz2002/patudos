@@ -41,6 +41,7 @@ function row(custody: 'WITH_ME' | 'SEEN_ON_STREET'): FoundRow {
     reporter: {
       id: '22222222-2222-4222-8222-222222222222',
       createdAt: created,
+      organization: { createdAt: new Date('2026-10-01T00:00:00.000Z') },
     },
     _count: { matches: 0 },
   } as unknown as FoundRow;
@@ -58,10 +59,15 @@ const ctx = (org: typeof ORG | null) => ({
 });
 
 describe('heldAt (found.mapper)', () => {
-  it('is the organization only with WITH_ME custody', () => {
-    expect(heldAt('WITH_ME', ORG)).toEqual(ORG);
-    expect(heldAt('SEEN_ON_STREET', ORG)).toBeNull();
-    expect(heldAt('WITH_ME', null)).toBeNull();
+  it('is the organization only with WITH_ME custody, filed since the request', () => {
+    const before = new Date('2026-10-01T00:00:00.000Z');
+    expect(heldAt('WITH_ME', ORG, created, before)).toEqual(ORG);
+    expect(heldAt('WITH_ME', ORG, created, created)).toEqual(ORG);
+    expect(heldAt('SEEN_ON_STREET', ORG, created, before)).toBeNull();
+    expect(heldAt('WITH_ME', null, created, before)).toBeNull();
+    // Filed as a private person, before the organization was requested.
+    expect(heldAt('WITH_ME', ORG, before, created)).toBeNull();
+    expect(heldAt('WITH_ME', ORG, created, null)).toBeNull();
   });
 
   it('toFoundDto fills heldAt from the reporter badge and keeps the public point', () => {

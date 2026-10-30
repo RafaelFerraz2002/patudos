@@ -47,6 +47,7 @@ function row(overrides: Record<string, unknown> = {}) {
       kind: 'SHELTER' as const,
       name: 'Abrigo X',
       verificationStatus: 'VERIFIED' as const,
+      createdAt: created,
       logoPhoto: photo(LOGO),
     },
     ...overrides,

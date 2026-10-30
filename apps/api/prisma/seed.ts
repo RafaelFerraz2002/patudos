@@ -627,6 +627,9 @@ async function main() {
         rejectionReason: null,
         verifiedAt: verified ? new Date() : null,
         verifiedById: verified ? verifier.id : null,
+        // Older than the seeded found reports (backdated below): heldAt only counts reports
+        // filed since the organization was requested (decision 97).
+        createdAt: new Date(Date.now() - 30 * 86_400_000),
       };
       await prisma.$transaction(async (tx) => {
         const org = await tx.organization.upsert({

@@ -577,9 +577,15 @@ describe('organizations (e2e)', () => {
 
   it('"Animais recolhidos": OPEN found reports in the app list and, without location, on the web page', async () => {
     const a = await registerUser(app);
+    // Filed as a private person (at home), before the organization existed: never "Está em".
+    const { report: before } = await createTestFoundReport(app, a.auth);
     const org = await createTestOrganization(app, a.auth);
     await approve(org.id);
     const { report: open } = await createTestFoundReport(app, a.auth);
+    // Seen on the street: the organization does not have it.
+    const { report: street } = await createTestFoundReport(app, a.auth, {
+      custody: 'SEEN_ON_STREET',
+    });
     const { report: closed } = await createTestFoundReport(app, a.auth);
     await http()
       .patch(`/v1/found-reports/${closed.id}`)
@@ -593,6 +599,12 @@ describe('organizations (e2e)', () => {
     const page = foundReportPageSchema.parse(list.body);
     expect(page.items.map((r) => r.id)).toEqual([open.id]);
     expect(page.items[0]?.approximate).toBe(true);
+    expect(page.items[0]?.heldAt?.publicSlug).toBe(org.publicSlug);
+    const heldOf = async (id: string) =>
+      (await http().get(`/v1/found-reports/${id}`).set(a.auth).expect(200)).body
+        .heldAt as unknown;
+    expect(await heldOf(before.id)).toBeNull();
+    expect(await heldOf(street.id)).toBeNull();
 
     const web = await http()
       .get(`/v1/public/organizations/${org.publicSlug}`)

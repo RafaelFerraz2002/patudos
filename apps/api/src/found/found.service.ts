@@ -38,7 +38,12 @@ import {
   seesExactLocation,
 } from './found-visibility.js';
 import { FoundGeoRepository } from './found.geo.repository.js';
-import { foundInclude, type FoundRow, toFoundDto } from './found.mapper.js';
+import {
+  foundInclude,
+  type FoundRow,
+  orgReportsWhere,
+  toFoundDto,
+} from './found.mapper.js';
 
 export function foundReportNotFound(): AppError {
   return new AppError(
@@ -181,18 +186,18 @@ export class FoundService {
   }
 
   /**
-   * OPEN reports of one reporter (an organization's "Animais recolhidos"), newest first, with
-   * the usual visibility and location rules for `viewerId`.
+   * An organization's "Animais recolhidos" (`orgReportsWhere`), newest first, with the usual
+   * visibility and location rules for `viewerId`.
    */
-  async listOpenByReporter(
-    reporterId: string,
+  async listHeldByOrganization(
+    org: { userId: string; createdAt: Date },
     viewerId: string | null,
     query: { cursor?: string; limit: number },
   ): Promise<CursorPage<FoundReportDto>> {
     const rows = await this.prisma.foundReport.findMany({
       where: {
         AND: [
-          { reporterId, status: 'OPEN' },
+          orgReportsWhere(org.userId, org.createdAt),
           await this.visibleFor(viewerId),
           cursorWhere(decodeCursor(query.cursor)),
         ],
@@ -205,15 +210,15 @@ export class FoundService {
   }
 
   /**
-   * The newest `take` OPEN reports of one reporter for an organization's public web page:
-   * no location at all (the animal is at the organization's address), no reporter.
+   * The newest `take` "Animais recolhidos" for an organization's public web page: no location
+   * at all (the animal is at the organization's address), no reporter.
    */
   async publicOrgPageReports(
-    reporterId: string,
+    org: { userId: string; createdAt: Date },
     take: number,
   ): Promise<PublicOrgFoundReport[]> {
     const rows = await this.prisma.foundReport.findMany({
-      where: { reporterId, status: 'OPEN' },
+      where: orgReportsWhere(org.userId, org.createdAt),
       orderBy: [...cursorOrderBy],
       take,
       include: {
