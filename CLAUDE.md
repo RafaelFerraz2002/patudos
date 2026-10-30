@@ -8,7 +8,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 - Monorepo pnpm 10 workspaces (`node-linker=hoisted`, por causa do Metro) + Turborepo
 - `apps/api` NestJS 12 (ESM) + Prisma 7 (`@prisma/adapter-pg`) + PostgreSQL 16 (PostGIS + pgvector), class-validator, Swagger em `/docs`
 - `apps/mobile` Expo SDK 57 (dev build com FCM, não Expo Go) + Expo Router, TanStack Query, Zustand, react-native-maps
-- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]`, `/q/[token]` e `/o/[slug]` (organização verificada; `/p/[slug]`, perfil público: planeado, não implementado)
+- `apps/web` Next.js 16 (App Router, `output: standalone`) + Leaflet/OSM, só páginas públicas `/a/[slug]`, `/q/[token]`, `/o/[slug]` (organização verificada) e as legais `/privacidade` e `/termos` (`/p/[slug]`, perfil público: planeado, não implementado)
 - `packages/shared` schemas zod, enums, i18n (pt-PT/en), lógica pura de correspondência — compilado para `dist/` (turbo trata da ordem)
 - `packages/config` eslint flat config (ESLint 9), tsconfig base
 - TypeScript 6.0 em todo o repositório
@@ -23,7 +23,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 | `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)                        |
 | `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                                          |
 | `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)                 |
-| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`, `FoundGuidance`)             |
+| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`, `FoundGuidance`, legais)     |
 | `pnpm --filter web test:e2e`           | Playwright da página pública contra web + API a correr com o seed (docs/operacoes.md §6)         |
 | `maestro test apps/mobile/.maestro`    | fluxos Maestro de emergência no dev build (emulador/telemóvel + Metro)                           |
 | `k6 run apps/api/load/public-smoke.js` | smoke test de carga dos endpoints públicos (fora da CI; com `PROXY_SECRET`, ver operacoes.md §7) |
@@ -102,6 +102,7 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - **Web**
   - O browser nunca fala com a API: server components + route handlers com `API_URL`. A página de organização `/o/[slug]` (`src/lib/organizations.ts`: `getPublicOrganization`, `safeWebsite`) só existe para organizações públicas (404 caso contrário). Os formulários anónimos (`/api/alerts/[slug]/{sightings,have-it}`, `/api/qr/[token]/found`) validam com zod e reencaminham para `/v1/public/*`. Todas as chamadas à API (página, metadados, imagem OG, cartaz, formulários) levam o IP do visitante em `X-Forwarded-For` + `X-Patudos-Proxy-Secret` (`apiGet`/`apiPost`/`proxyHeaders` em `src/lib/api.ts`), com `PROXY_SHARED_SECRET` igual ao da API; `IP_FORWARD_ENABLED=false` deixa de ler o IP dos cabeçalhos de entrada quando não há proxy à frente da web.
   - Orientação "Leva-o a um veterinário" (item 3): `FoundGuidance` em `/a` (servidor, ponto público do alerta, só `ACTIVE`; uma falha mostra "Tentar outra vez", nunca parte a página) (depois de "Partilha", espera no máximo 2 s) e `/q` (`QrFinder`: "Ver veterinários perto de mim" ou o local enviado pelo `onSent` do `HaveItForm`); o título da lista diz de onde são as distâncias; coordenadas do visitante só por `POST /api/places/nearby`, arredondadas a 3 casas, nunca guardadas nem registadas. Funções puras (seguras no cliente) em `src/lib/place-format.ts`; arredondamento do ponto, horário (o `opening_hours` do OSM traduzido ou escondido) e atribuição em `packages/shared/src/api/place-format.ts`, iguais na app; atribuição OSM sempre que há itens `OSM`.
+  - Páginas legais (pacote de lançamento): `/privacidade` e `/termos` estáticas (`dynamic = 'force-static'`; nunca `headers()` nem `fetch` à API), desenhadas por `components/LegalDocument.tsx` a partir dos dados de `src/lib/legal/{privacy,terms}.ts` (exceção ao `copy.ts`); marcadores `[MAIÚSCULAS]` listados em `LEGAL_PLACEHOLDERS` e mostrados em `<mark>`; `LEGAL_DRAFT` (`lib/legal/status.ts`) controla a faixa de rascunho e o `noindex` (`legalMetadata`); versão/data de `LEGAL_VERSION` do shared (`formatLegalDate`). `SiteFooter` no layout raiz (todas as páginas, também o 404) liga a `LEGAL_PATHS` (privacidade, termos, `#apagar-conta`). Nos testes de componentes o `next/link` é trocado por um `<a>` (`vi.mock`; PLAN §8, 214).
   - Textos só da web em `src/lib/copy.ts` (pt-PT); o resto vem do i18n partilhado (`t('errors.X')`, não `common.errors.X` — o dicionário espalha `common`).
   - `agentRules: false` no `next.config.ts` impede o `next dev` de escrever `AGENTS.md`/`CLAUDE.md` em `apps/web`.
 - **Imagens**: nunca servir originais. Upload para bucket privado `incoming` → sharp remove EXIF/GPS e gera variantes WebP no bucket `public` → original apagado.
