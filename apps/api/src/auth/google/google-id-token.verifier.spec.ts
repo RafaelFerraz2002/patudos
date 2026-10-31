@@ -180,4 +180,25 @@ describe('GoogleAuthLibraryVerifier', () => {
       await rejection(verifier.verify(signJwt(claims({ sub: undefined })))),
     );
   });
+
+  it('answers 503 (not 401) when Google certificates cannot be fetched, without the token', async () => {
+    vi.mocked(
+      OAuth2Client.prototype.getFederatedSignonCertsAsync,
+    ).mockRejectedValue(new Error('getaddrinfo ENOTFOUND www.googleapis.com'));
+    const token = signJwt(claims());
+    const err = await rejection(verifier.verify(token));
+    expect(err.getStatus()).toBe(503);
+    expect(err.code).toBe('SERVICE_UNAVAILABLE');
+    expect(JSON.stringify(err.getResponse())).not.toContain(token);
+  });
+
+  // Fail closed: some old Google endpoints sent the string "true" (review CODE-8).
+  it('reads email_verified only as the boolean true', async () => {
+    for (const value of ['true', 'false', 1]) {
+      const result = await verifier.verify(
+        signJwt(claims({ email_verified: value })),
+      );
+      expect(result.emailVerified).toBe(false);
+    }
+  });
 });

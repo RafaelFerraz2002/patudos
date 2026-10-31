@@ -17,6 +17,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiServiceUnavailableResponse,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
@@ -76,6 +77,10 @@ export class AuthController {
   @ApiUnprocessableEntityResponse({
     description:
       'TERMS_REQUIRED (new account without termsVersion) or VALIDATION_ERROR',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      "SERVICE_UNAVAILABLE: Google's public certificates could not be fetched",
   })
   google(@Body() dto: GoogleSignInDto) {
     return this.auth.signInWithGoogle(dto);

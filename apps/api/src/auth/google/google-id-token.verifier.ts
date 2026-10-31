@@ -46,6 +46,21 @@ export function invalidGoogleToken(): AppError {
 }
 
 /**
+ * Google's certificates could not be fetched (egress, DNS, outage): the server's problem, not the
+ * token's — 503, so the app says "try again" and the filter reports it (review CODE-4).
+ */
+export function googleCertsUnavailable(): AppError {
+  return new AppError(
+    'SERVICE_UNAVAILABLE',
+    HttpStatus.SERVICE_UNAVAILABLE,
+    'Google sign-in is temporarily unavailable',
+  );
+}
+
+/** Upper bound for the certificate fetch, so a hanging request does not hold the sign-in. */
+const GOOGLE_CERTS_TIMEOUT_MS = 5_000;
+
+/**
  * Local verification with google-auth-library: signature against Google's public certificates
  * (fetched from www.googleapis.com and cached by the library), `aud` ∈ the configured client
  * IDs, `iss`, `iat`/`exp`. Nothing about the person is sent to Google.
@@ -55,10 +70,22 @@ export class GoogleAuthLibraryVerifier implements GoogleIdTokenVerifier {
   private readonly client: OAuth2Client;
 
   constructor(private readonly clientIds: string[]) {
-    this.client = new OAuth2Client({ issuers: GOOGLE_ISSUERS });
+    this.client = new OAuth2Client({
+      issuers: GOOGLE_ISSUERS,
+      transporterOptions: { timeout: GOOGLE_CERTS_TIMEOUT_MS },
+    });
   }
 
   async verify(idToken: string): Promise<GoogleClaims> {
+    try {
+      // Cached by the library; verifyIdToken below reads the same cache.
+      await this.client.getFederatedSignonCertsAsync();
+    } catch (err) {
+      this.logger.warn(
+        `Could not fetch Google certificates (${err instanceof Error ? err.name : 'unknown'})`,
+      );
+      throw googleCertsUnavailable();
+    }
     let payload;
     try {
       const ticket = await this.client.verifyIdToken({
