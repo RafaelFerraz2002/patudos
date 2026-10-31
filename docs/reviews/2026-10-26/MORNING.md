@@ -73,7 +73,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 3 — orientação para quem encontra            | [#12](https://github.com/RafaelFerraz2002/patudos/pull/12) | integrado |
 | 4 — boletim de saúde                         | [#13](https://github.com/RafaelFerraz2002/patudos/pull/13) | integrado |
 | 5 — pacote de lançamento                     | [#14](https://github.com/RafaelFerraz2002/patudos/pull/14) | integrado |
-| 6 — entrar com o Google                      | [#15](https://github.com/RafaelFerraz2002/patudos/pull/15) | aberto    |
+| 6 — entrar com o Google                      | [#15](https://github.com/RafaelFerraz2002/patudos/pull/15) | integrado |
 
 ## Decisões que tomei
 
