@@ -10,6 +10,7 @@ import {
 import request from 'supertest';
 import { type GoogleClaims } from '../src/auth/google/google-id-token.verifier.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { flushBackgroundJobs } from '../src/common/after-response.js';
 import { createTestApp } from './create-app.js';
 import { googleClaims, googleToken, withFakeGoogle } from './fake-google.js';
 import {
@@ -135,13 +136,51 @@ describe('auth: Google sign-in (e2e)', () => {
     });
     const res = await google(claims).expect(200);
     expect(res.body.user.id).toBe(existing.user.id);
-    expect(res.body.user.authMethods).toEqual(['PASSWORD', 'GOOGLE']);
+    expect(res.body.user.authMethods).toEqual(['GOOGLE']);
     expect(await identities({ userId: existing.user.id })).toHaveLength(1);
-    // The password still works.
+  });
+
+  it('linking drops a password Patudos never verified, and every other session (265)', async () => {
+    // Pre-account hijacking: someone registered the victim's Gmail with their own password.
+    const email = gmail('hijack');
+    const squatter = await registerUser(app, { email });
+    const pushToken = `ExponentPushToken[e2e-${squatter.user.id.slice(0, 8)}]`;
     await http()
+      .post('/v1/me/devices')
+      .set(squatter.auth)
+      .send({ expoPushToken: pushToken, platform: 'android' })
+      .expect(201);
+    await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+
+    const res = await google(googleClaims({ email })).expect(200);
+    expect(res.body.user.id).toBe(squatter.user.id);
+    expect(res.body.user.authMethods).toEqual(['GOOGLE']);
+    authTokensSchema.parse(res.body.tokens);
+
+    const login = await http()
       .post('/v1/auth/login')
       .send({ email, password: TEST_PASSWORD })
+      .expect(401);
+    expect(login.body.code).toBe('INVALID_CREDENTIALS');
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: squatter.tokens.refreshToken })
+      .expect(401);
+    expect(
+      await prisma.device.count({ where: { userId: squatter.user.id } }),
+    ).toBe(0);
+    expect(
+      await prisma.passwordResetCode.count({
+        where: { userId: squatter.user.id, usedAt: null },
+      }),
+    ).toBe(0);
+    // The new session works, and the inbox owner is told how to get a password back.
+    await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: res.body.tokens.refreshToken })
       .expect(200);
+    await flushBackgroundJobs();
+    expect(await latestMailText(email)).toContain('Google');
   });
 
   it('links a verified Google Workspace address (4)', async () => {
@@ -300,27 +339,44 @@ describe('auth: Google sign-in (e2e)', () => {
   });
 
   it('an account with both methods deletes with either (13)', async () => {
-    const withPassword = await registerUser(app, { email: gmail('both') });
-    const claims = googleClaims({ email: withPassword.email });
-    await google(claims).expect(200);
+    // Both methods = a Google account that later set a password by "forgot password" (15):
+    // linking drops a password set before (265).
+    const withBoth = async () => {
+      const account = await googleAccount();
+      const email = account.claims.email;
+      await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
+      const code = /\b(\d{6})\b/.exec(await latestMailText(email))?.[1];
+      await http()
+        .post('/v1/auth/password/reset')
+        .send({ email, code, newPassword: TEST_PASSWORD })
+        .expect(204);
+      const login = await http()
+        .post('/v1/auth/login')
+        .send({ email, password: TEST_PASSWORD })
+        .expect(200);
+      expect(login.body.user.authMethods).toEqual(['PASSWORD', 'GOOGLE']);
+      return {
+        claims: account.claims,
+        userId: account.user.id,
+        auth: { Authorization: `Bearer ${login.body.tokens.accessToken}` },
+      };
+    };
+
+    const a = await withBoth();
     await http()
       .delete('/v1/me')
-      .set(withPassword.auth)
+      .set(a.auth)
       .send({ password: TEST_PASSWORD })
       .expect(204);
-    expect(await identities({ subject: claims.sub })).toHaveLength(0);
+    expect(await identities({ subject: a.claims.sub })).toHaveLength(0);
 
-    const withGoogle = await registerUser(app, { email: gmail('both') });
-    const claims2 = googleClaims({ email: withGoogle.email });
-    await google(claims2).expect(200);
+    const b = await withBoth();
     await http()
       .delete('/v1/me')
-      .set(withGoogle.auth)
-      .send({ googleIdToken: googleToken(claims2) })
+      .set(b.auth)
+      .send({ googleIdToken: googleToken(b.claims) })
       .expect(204);
-    expect(await prisma.user.count({ where: { id: withGoogle.user.id } })).toBe(
-      0,
-    );
+    expect(await prisma.user.count({ where: { id: b.userId } })).toBe(0);
   });
 
   it('a Google-only account answers a password login like an unknown email (14)', async () => {

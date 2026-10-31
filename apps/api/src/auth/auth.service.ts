@@ -6,6 +6,7 @@ import {
   COMMON_ERROR_CODES,
   displayNameFromGoogle,
 } from '@patudos/shared';
+import { afterResponse } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { type Env } from '../config/env.js';
@@ -228,13 +229,7 @@ export class AuthService {
       case 'link':
         // A suspended account never gains an identity (decision 240).
         assertNotSuspended(byEmail!);
-        return this.prisma.user.update({
-          where: { id: decision.userId },
-          data: {
-            identities: { create: { provider: 'GOOGLE', subject: claims.sub } },
-          },
-          include: this.users.privateInclude,
-        });
+        return this.linkGoogle(decision.userId, claims.sub);
       case 'create':
         return this.prisma.user.create({
           data: {
@@ -249,6 +244,44 @@ export class AuthService {
           include: this.users.privateInclude,
         });
     }
+  }
+
+  /**
+   * Links Google to the account with its email (decision 265). Registration never verifies the
+   * email, so a password already there may belong to whoever registered someone else's address
+   * (pre-account hijacking): Google has just proven control of the inbox, so in the same
+   * transaction the password and open reset codes go, every refresh token is revoked and the
+   * account's push devices are dropped (this phone registers again after signing in). The
+   * owner can set a new password with "forgot password"; an email says so.
+   */
+  private async linkGoogle(
+    userId: string,
+    subject: string,
+  ): Promise<PrivateUserRow> {
+    const now = new Date();
+    const user = await this.prisma.$transaction(async (tx) => {
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.passwordResetCode.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: now },
+      });
+      await tx.device.deleteMany({ where: { userId } });
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash: null,
+          identities: { create: { provider: 'GOOGLE', subject } },
+        },
+        include: this.users.privateInclude,
+      });
+    });
+    afterResponse('google link notice', () =>
+      this.mail.sendGoogleLinked(user.email, user.locale),
+    );
+    return user;
   }
 
   async refresh(refreshToken: string): Promise<AuthResponseDto> {

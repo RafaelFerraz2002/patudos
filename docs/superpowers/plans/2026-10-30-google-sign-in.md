@@ -29,7 +29,7 @@ Google**: a API recebe um verificador falso (unitários e e2e) e a app um módul
 **Fora de âmbito** (não construir; ficam em `MORNING.md` como propostas): desligar a conta Google ("unlink" — não é
 trivial: uma conta só-Google tinha de definir antes uma palavra-passe, e pede endpoint, ecrã e e2e próprios), ligar
 o Google a partir do Perfil com sessão iniciada, Sign in with Apple, entrar com o Google no site (a web só tem
-páginas públicas), email/notificação "ligámos a tua conta Google", importar a fotografia do Google, sincronizar o
+páginas públicas), notificação na app "ligámos a tua conta Google" (o email entrou com a decisão 265), importar a fotografia do Google, sincronizar o
 email quando muda no Google, o módulo pago "Universal Sign In" (Credential Manager / One Tap), iOS (o plugin fica
 preparado, §6.2), reaceitação dos termos.
 
@@ -126,7 +126,11 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 233–2
   com a tua palavra-passe; se não a souberes, usa 'Esqueci-me da palavra-passe'."). Consequência aceite: quem tem
   conta com `ana@empresa.pt` e uma conta Google pessoal com esse email continua a entrar com a palavra-passe
   (ligar a partir do Perfil fica fora de âmbito). As mensagens da API ficam em inglês, como todas; o texto pt-PT
-  vem do i18n pelo código (`CLAUDE.md`).
+  vem do i18n pelo código (`CLAUDE.md`). **Ao ligar** (revisão, decisão 265): o registo nunca verifica o email, por
+  isso a palavra-passe de uma conta encontrada pelo email pode ser de quem registou o endereço de outra pessoa
+  (_pre-account hijacking_). Na mesma transação da ligação: `passwordHash = null`, códigos de recuperação abertos
+  usados, todos os refresh tokens revogados e os `Device` da conta apagados; depois da resposta, um email ao dono
+  da caixa explica que a palavra-passe foi removida e como definir outra ("Esqueci-me da palavra-passe").
 - **R6 Conta nova exige email verificado; o email da conta não segue o Google** (238) — `emailVerified` falso numa
   conta nova → 403 `GOOGLE_EMAIL_UNVERIFIED` (raro: o Google verifica o email ao criar a conta). Um email verificado
   mas não autoritativo pode criar conta (não há conta para tomar). Depois de criada, a chave é
@@ -230,9 +234,9 @@ profile` por omissão); `hasPlayServices({ showPlayServicesUpdateDialog: true })
   pela autenticação que faz (sabe que a pessoa entrou no Patudos); o servidor não lhe envia nada. Data safety: os
   tipos "Endereço de email", "Nome" e "IDs de utilizador" já estão declarados; muda o método de criação de conta
   (+ OAuth / "Iniciar sessão com o Google"). Detalhe em §8.
-- **R21 Sem aviso de ligação nem "desligar" neste item** (253) — um email "a tua conta foi ligada ao Google" é boa
-  prática mas pede modelo de email e i18n; com R5 o risco é baixo. Fica como proposta em `MORNING.md`, com o
-  "desligar" (que exige primeiro uma palavra-passe ou outro método).
+- **R21 Sem "desligar" neste item** (253; o aviso de ligação entrou com a decisão 265) — o email "a tua conta foi
+  ligada ao Google; a palavra-passe anterior foi removida" é enviado ao ligar (R5). O "desligar" (que exige primeiro
+  uma palavra-passe ou outro método) fica como proposta em `MORNING.md`.
 - **R22 Testes sem Google: verificador falso que lê as claims do próprio token** (254) — `test/fake-google.ts`:
   `googleToken(claims)` devolve `fake.<base64url(JSON)>`; o `FakeGoogleVerifier` decodifica e devolve as claims, e
   lança o 401 de R4 com `fake.invalid` ou qualquer coisa que não decodifique. `createTestApp(override?)` ganha um
@@ -443,11 +447,16 @@ equivalente en; `auth.errors.<código>` para os 6 códigos de §2.2 que têm tex
 
 - `apagar-conta`: "Confirmas com a tua palavra-passe **ou, se entraste com o Google, com a tua conta Google**"; a
   lista do que é apagado ganha "a ligação à tua conta Google"; uma frase: "Apagar a conta Patudos não apaga a tua
-  conta Google; podes retirar o acesso do Patudos em myaccount.google.com → Segurança."
+  conta Google; podes retirar o acesso do Patudos em myaccount.google.com/connections" (ligação direta).
 - `dados` → tabela Conta: linha "Conta Google ligada (se usares 'Continuar com o Google')" — "Identificador da tua
-  conta Google, para te reconhecer quando entras. Recebemos também o email, se está confirmado e o nome; não
-  recebemos a fotografia nem acesso a mais nada da tua conta Google." · contrato · enquanto a conta existir. Na
-  linha da palavra-passe: "Se entraste só com o Google, não há palavra-passe."
+  conta Google, para te reconhecer quando entras. Recebemos também o email, a indicação de que o Google o confirmou,
+  o nome e, em contas Google Workspace, o domínio da organização (…não guardado). O token do Google traz ainda o
+  endereço da tua fotografia de perfil, que não usamos nem guardamos. Não temos acesso a mais nada da tua conta
+  Google." (revisão CODE-5/PROD-7: o token traz `picture`, `given_name`, `family_name` e `hd`) · contrato ·
+  enquanto a conta existir. Na linha da palavra-passe: "Se entraste só com o Google, não há palavra-passe. Se
+  ligares o Google a uma conta que já tinha palavra-passe, apagamos essa palavra-passe, terminamos as outras
+  sessões e avisamos-te por email…" (decisão 265); a linha do email e a do `[FORNECEDOR DE EMAIL]` ganham o aviso
+  de ligação ao Google.
 - `partilha`: o Google como serviço de início de sessão, responsável independente, com ligação para a
   [Política de Privacidade da Google](https://policies.google.com/privacy); `transferencias`: o Google já está na
   frase das transferências (mesmo `[MECANISMO DE TRANSFERÊNCIA]`).
@@ -510,8 +519,9 @@ parágrafo "Apagar conta": `DELETE /v1/me` com password **ou** confirmação Goo
 3. **Identidade existente**: o mesmo `sub` outra vez (sem `termsVersion`, email diferente no token) → 200, o mesmo
    `user.id`, sem segunda identidade, email da conta inalterado.
 4. **Ligar email verificado**: `registerUser` com `x@gmail.com`; token com `X@Gmail.com` verificado → 200 mesmo
-   id, `authMethods = ['PASSWORD', 'GOOGLE']`; o login com palavra-passe continua a funcionar. Workspace
-   (`empresa.pt` + `hd`) verificado → liga.
+   id, `authMethods = ['GOOGLE']`. Workspace (`empresa.pt` + `hd`) verificado → liga. Depois de ligar (265): a
+   palavra-passe antiga dá `INVALID_CREDENTIALS`, o refresh token antigo 401, nenhum `Device` nem código de
+   recuperação aberto, a nova sessão funciona e chega o email do aviso.
 5. **Recusar email não verificado**: gmail com `emailVerified: false` → 409 `GOOGLE_LINK_REQUIRES_PASSWORD`, nenhuma
    `AuthIdentity`; `ana@empresa.pt` verificado sem `hd` → 409 igual.
 6. **Conta nova com email não verificado** → 403 `GOOGLE_EMAIL_UNVERIFIED`.
@@ -658,6 +668,6 @@ guides`. Verde: `pnpm --filter web test`, `pnpm format:check`.
    email não autoritativo, terminar sessão e escolher outra conta, apagar uma conta só-Google.
 7. Data safety: método de conta "OAuth"; confirmar na documentação da Google se o SDK Google Sign-In
    (`play-services-auth`) declara recolha própria; o jurista revê o texto novo da política (§8.2).
-8. Decidir mais tarde (propostas em `MORNING.md`): aviso por email ao ligar uma conta Google; "desligar o Google"
+8. Decidir mais tarde (propostas em `MORNING.md`): "desligar o Google"
    e "ligar a partir do Perfil"; migração para Credential Manager (Universal Sign In pago ou módulo próprio); iOS
    (cliente iOS + `GOOGLE_IOS_URL_SCHEME`).

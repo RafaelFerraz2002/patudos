@@ -1,5 +1,6 @@
 import { type ConfigService } from '@nestjs/config';
 import { LEGAL_VERSION } from '@patudos/shared';
+import { flushBackgroundJobs } from '../common/after-response.js';
 import { AppError } from '../common/errors/app-error.js';
 import { type Env } from '../config/env.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -50,7 +51,16 @@ function setup(
       create: vi.fn(),
       update: vi.fn(),
     },
+    refreshToken: { updateMany: vi.fn() },
+    passwordResetCode: { updateMany: vi.fn() },
+    device: { deleteMany: vi.fn() },
+    // Interactive transactions run against the same mocks.
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation(
+    async (fn: (tx: typeof prisma) => unknown) => fn(prisma),
+  );
+  const mail = { sendGoogleLinked: vi.fn(async () => undefined) };
   const users = {
     privateInclude: {},
     toPrivateDto: vi.fn((u: { id: string }) => ({ id: u.id })),
@@ -62,11 +72,11 @@ function setup(
     users as unknown as UsersService,
     {} as PasswordService,
     tokens as unknown as TokenService,
-    {} as MailService,
+    mail as unknown as MailService,
     config,
     verifier,
   );
-  return { service, prisma, tokens };
+  return { service, prisma, tokens, mail };
 }
 
 async function rejection(promise: Promise<unknown>): Promise<AppError> {
@@ -161,10 +171,12 @@ describe('AuthService.signInWithGoogle', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
-  it('links with the identity only, never touching the terms', async () => {
-    const { service, prisma } = setup();
+  it('links dropping the password and other sessions, never touching the terms (265)', async () => {
+    const { service, prisma, mail } = setup();
     prisma.user.findUnique.mockResolvedValue(userRow());
-    prisma.user.update.mockResolvedValue(userRow());
+    prisma.user.update.mockResolvedValue(
+      userRow({ email: 'ana@gmail.com', locale: 'pt-PT' }),
+    );
     await service.signInWithGoogle({
       idToken: TOKEN,
       termsVersion: LEGAL_VERSION,
@@ -173,9 +185,24 @@ describe('AuthService.signInWithGoogle', () => {
       expect.objectContaining({
         where: { id: USER_ID },
         data: {
+          passwordHash: null,
           identities: { create: { provider: 'GOOGLE', subject: 'sub-a' } },
         },
       }),
+    );
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: USER_ID, revokedAt: null } }),
+    );
+    expect(prisma.passwordResetCode.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: USER_ID, usedAt: null } }),
+    );
+    expect(prisma.device.deleteMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID },
+    });
+    await flushBackgroundJobs();
+    expect(mail.sendGoogleLinked).toHaveBeenCalledWith(
+      'ana@gmail.com',
+      'pt-PT',
     );
   });
 

@@ -60,7 +60,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in (or sign up) with a Google ID token',
     description:
-      'Signs in the linked account; links an account with the same email only when Google is authoritative for it (Gmail, or verified Workspace); otherwise creates an account (needs termsVersion). Always 200 on success.',
+      'Signs in the linked account; links an account with the same email only when Google is authoritative for it (Gmail, or verified Workspace), removing its password and ending its other sessions (the email was never verified at registration); otherwise creates an account (needs termsVersion). Always 200 on success.',
   })
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiNotFoundResponse({
