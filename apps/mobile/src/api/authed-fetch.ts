@@ -1,4 +1,4 @@
-import { type AuthTokens, authTokensSchema } from '@patudos/shared';
+import { AUTH_ERROR_CODES, type AuthTokens, authTokensSchema } from '@patudos/shared';
 import { z } from 'zod';
 import { useSession } from '@/auth/session-store';
 import { ApiClientError, apiFetch, type ApiRequestOptions } from './client';
@@ -43,7 +43,8 @@ export async function refreshTokens(): Promise<AuthTokens | null> {
 }
 
 /**
- * apiFetch with the current access token attached. On 401 it refreshes once and retries;
+ * apiFetch with the current access token attached. On a 401 that is not an auth code it
+ * refreshes once and retries;
  * if the refresh is rejected the session is cleared and the original error is rethrown.
  */
 export async function authedFetch<T = void>(
@@ -58,6 +59,9 @@ export async function authedFetch<T = void>(
     return await apiFetch(path, { ...options, token: tokens.accessToken });
   } catch (err) {
     if (!(err instanceof ApiClientError) || err.statusCode !== 401) throw err;
+    // An auth code (WRONG_PASSWORD, GOOGLE_ACCOUNT_MISMATCH, INVALID_GOOGLE_TOKEN) is the
+    // request's own answer, not an expired access token: never resent (decision 268).
+    if (Object.hasOwn(AUTH_ERROR_CODES, err.code)) throw err;
     const fresh = await refreshTokens();
     if (!fresh) throw err;
     return apiFetch(path, { ...options, token: fresh.accessToken });

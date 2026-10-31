@@ -81,17 +81,43 @@ describe('signInWithGoogle', () => {
   it('returns the ID token and email; configures once with the web client ID only', async () => {
     mockNative.signIn.mockResolvedValue({
       type: 'success',
-      data: { idToken: 'id-token-xyz', user: { email: 'marta@gmail.com' } },
+      data: { idToken: 'id-token-xyz', user: { email: 'marta@gmail.com', name: 'Marta Sousa' } },
     });
     const google = load();
     await expect(google.signInWithGoogle()).resolves.toEqual({
       idToken: 'id-token-xyz',
       email: 'marta@gmail.com',
+      name: 'Marta Sousa',
     });
     await google.signInWithGoogle();
     expect(mockNative.configure).toHaveBeenCalledTimes(1);
     expect(mockNative.configure).toHaveBeenCalledWith({ webClientId: CLIENT_ID });
     expect(mockNative.hasPlayServices).toHaveBeenCalledWith({ showPlayServicesUpdateDialog: true });
+  });
+
+  // The legacy SDK returns the last account without the chooser until signOut (review CODE-2,
+  // PROD-3): after a refused account, or before deleting, the person always picks again.
+  it('forgets the previous Google account first, so the chooser always opens', async () => {
+    const order: string[] = [];
+    mockNative.signOut.mockImplementationOnce(async () => {
+      order.push('signOut');
+      return null;
+    });
+    mockNative.signIn.mockImplementationOnce(async () => {
+      order.push('signIn');
+      return { type: 'success', data: { idToken: 'id-token-xyz', user: { email: 'a@gmail.com' } } };
+    });
+    await expect(load().signInWithGoogle()).resolves.toMatchObject({ name: null });
+    expect(order).toEqual(['signOut', 'signIn']);
+  });
+
+  it('a failed signOut does not stop the sign-in', async () => {
+    mockNative.signOut.mockRejectedValueOnce(new Error('nothing to sign out'));
+    mockNative.signIn.mockResolvedValueOnce({
+      type: 'success',
+      data: { idToken: 'id-token-xyz', user: { email: 'a@gmail.com' } },
+    });
+    await expect(load().signInWithGoogle()).resolves.toMatchObject({ idToken: 'id-token-xyz' });
   });
 
   it('a cancelled chooser (response or error code) and a sign-in in progress → null', async () => {

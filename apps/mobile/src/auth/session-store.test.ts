@@ -123,10 +123,19 @@ describe('session store', () => {
     });
   });
 
+  it('signOut of a password-only account never touches Google', async () => {
+    apiFetchMock.mockResolvedValue(undefined);
+    jest.mocked(signOutOfGoogle).mockClear();
+    await useSession.getState().signIn({ user, tokens });
+    await useSession.getState().signOut();
+    expect(signOutOfGoogle).not.toHaveBeenCalled();
+  });
+
   it('signOut also signs out of Google, and a Google failure never breaks it', async () => {
     apiFetchMock.mockResolvedValue(undefined);
+    jest.mocked(signOutOfGoogle).mockClear();
     jest.mocked(signOutOfGoogle).mockRejectedValueOnce(new Error('play services'));
-    await useSession.getState().signIn({ user, tokens });
+    await useSession.getState().signIn({ user: { ...user, authMethods: ['GOOGLE'] }, tokens });
     await expect(useSession.getState().signOut()).resolves.toBeUndefined();
     expect(signOutOfGoogle).toHaveBeenCalledTimes(1);
     expect(useSession.getState().status).toBe('signedOut');

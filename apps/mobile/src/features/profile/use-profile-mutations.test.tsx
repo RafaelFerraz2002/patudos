@@ -10,7 +10,7 @@ import { setRegisteredPushToken } from '@/notifications/push-token';
 import { dropPhotos } from '@/offline/outbox-photos';
 import { useOutbox } from '@/offline/outbox-store';
 import { revokeGoogleAccess, signInWithGoogle, signOutOfGoogle } from '@/features/auth/google';
-import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
+import { REVOKE_GOOGLE_TIMEOUT_MS, useDeleteAccount, useUpdateMe } from './use-profile-mutations';
 
 jest.mock('@/features/auth/google', () => ({
   signInWithGoogle: jest.fn(),
@@ -152,9 +152,10 @@ describe('useDeleteAccount', () => {
   });
 
   it('with Google: deletes with the ID token, revokes the Google access, then signs out', async () => {
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
     jest
       .mocked(signInWithGoogle)
-      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'a@gmail.com' });
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'a@gmail.com', name: null });
     api.delete.mockResolvedValue(undefined);
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
@@ -168,6 +169,44 @@ describe('useDeleteAccount', () => {
     expect(signOutOfGoogle).toHaveBeenCalled();
     expect(useSession.getState().status).toBe('signedOut');
   });
+
+  it('with the password: also revokes the Google access when Google is linked', async () => {
+    useSession.setState({ user: { ...user, authMethods: ['PASSWORD', 'GOOGLE'] } });
+    api.delete.mockResolvedValue(undefined);
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+    await act(async () => {
+      result.current.mutate({ password: 'secret123' });
+    });
+    await waitFor(() => expect(result.current.data).toBe('deleted'));
+    expect(revokeGoogleAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('with the password and no Google: never touches Google', async () => {
+    api.delete.mockResolvedValue(undefined);
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+    await act(async () => {
+      result.current.mutate({ password: 'secret123' });
+    });
+    await waitFor(() => expect(result.current.data).toBe('deleted'));
+    expect(revokeGoogleAccess).not.toHaveBeenCalled();
+    expect(signOutOfGoogle).not.toHaveBeenCalled();
+  });
+
+  it('a revoke that never answers does not keep the deleted account signed in', async () => {
+    jest
+      .mocked(signInWithGoogle)
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'a@gmail.com', name: null });
+    jest.mocked(revokeGoogleAccess).mockReturnValueOnce(new Promise(() => {}));
+    api.delete.mockResolvedValue(undefined);
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+    await act(async () => {
+      result.current.mutate({ google: true });
+    });
+    await waitFor(() => expect(result.current.data).toBe('deleted'), {
+      timeout: REVOKE_GOOGLE_TIMEOUT_MS + 2000,
+    });
+    expect(useSession.getState().status).toBe('signedOut');
+  }, 10_000);
 
   it('with Google: a closed chooser deletes nothing', async () => {
     jest.mocked(signInWithGoogle).mockResolvedValue(null);

@@ -72,7 +72,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   signOut: async () => {
-    const { tokens } = get();
+    const { tokens, user } = get();
     const expoPushToken = getRegisteredPushToken();
     setRegisteredPushToken(null);
     await Promise.all([tokenStorage.clear(), persistUser(null)]);
@@ -87,6 +87,7 @@ export const useSession = create<SessionState>((set, get) => ({
       apiFetch('/v1/auth/logout', { method: 'POST', body }).catch(() => {});
     }
     // Best effort, never awaited by the UI path; a no-op without the Google client ID (decision 250).
-    signOutOfGoogle().catch(() => {});
+    // Only for accounts with Google: a password-only sign-out never wakes Play services (268).
+    if (user?.authMethods?.includes('GOOGLE')) signOutOfGoogle().catch(() => {});
   },
 }));

@@ -32,6 +32,8 @@ export interface GoogleAccount {
   idToken: string;
   /** Shown on the new-account card ("Ainda não há uma conta Patudos para …"). */
   email: string;
+  /** The Google name, for "Vais aparecer como …" on the new-account card (decision 267). */
+  name: string | null;
 }
 
 type GoogleModule = typeof import('@react-native-google-signin/google-signin');
@@ -68,10 +70,22 @@ export async function signInWithGoogle(): Promise<GoogleAccount | null> {
   try {
     mod = await loadGoogle(clientId);
     await mod.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    // The legacy SDK hands back the last account without the chooser until it is signed out:
+    // after a refused account (409, suspended, …) or before deleting the account, the person
+    // must be able to pick (again) on purpose (decision 268).
+    try {
+      await mod.GoogleSignin.signOut();
+    } catch {
+      // Nothing signed in yet.
+    }
     const res = await mod.GoogleSignin.signIn();
     if (res.type === 'cancelled') return null;
     if (!res.data.idToken) throw new GoogleSignInError('failed', 'NO_ID_TOKEN');
-    return { idToken: res.data.idToken, email: res.data.user.email };
+    return {
+      idToken: res.data.idToken,
+      email: res.data.user.email,
+      name: res.data.user.name ?? null,
+    };
   } catch (err) {
     if (err instanceof GoogleSignInError) {
       console.warn(err.message);
