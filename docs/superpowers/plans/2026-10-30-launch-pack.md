@@ -221,8 +221,9 @@ constraint }[]`:
 Uma linha por tipo de dado. **Onde** = `Modelo.campo` em `apps/api/prisma/schema.prisma` (ou armazenamento do
 dispositivo). **Fundamento** = art. 6.º, n.º 1 RGPD: (b) contrato — é preciso para o serviço que a pessoa pediu;
 (f) interesse legítimo; (a) consentimento; (c) obrigação legal. **Conservação** = o que o código faz hoje, com
-evidência; "enquanto a conta existir" = apagado em cascata pelo `DELETE /me` (`users.service.ts:164`), que também
-apaga as fotos do S3 (`:179`). **Gx** remete para as lacunas de §2.4. Os fundamentos são a proposta desta
+evidência; "enquanto a conta existir" = apagado em cascata pelo `DELETE /me` (`UsersService.deleteAccount`), que
+também apaga as fotos do S3. Os números de linha (`ficheiro:linha`) são do commit do pacote de lançamento (`d98c38b`)
+e envelhecem: procurar pelo `Modelo.campo` ou pelo símbolo (o `docs/lancamento.md` §5 já só usa símbolos). **Gx** remete para as lacunas de §2.4. Os fundamentos são a proposta desta
 especificação para o jurista rever; não são parecer jurídico.
 
 Subcontratantes e terceiros (pormenor em §2.3): **Alojamento** = servidor VPS + Postgres
