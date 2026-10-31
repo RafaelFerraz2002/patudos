@@ -85,6 +85,8 @@ export const health = {
     rowNextA11y: '{{type}}: {{title}}, {{date}}. Próximo: {{next}}',
     rowNextOverdueA11y: '{{type}}: {{title}}, {{date}}. Próximo: {{next}}, {{when}}',
     remindersOn: 'Lembretes: ligados',
+    pausedLost:
+      'Lembretes em pausa enquanto o alerta de desaparecimento de {{name}} estiver ativo. O que vencer entretanto não volta a ser lembrado: confirma aqui depois do reencontro.',
     remindersOff: 'Lembretes: desligados',
     remindersAppOnly: 'Lembretes: só na app (notificações desligadas no telemóvel)',
     seeAllUpcoming: 'Ver todos os próximos cuidados',
@@ -162,6 +164,7 @@ export const health = {
     remindersError: 'Não foi possível mudar os lembretes. Tenta outra vez.',
     markDone: 'Registar como feito',
     markDoneA11y: 'Registar {{title}} como feito',
+    pausedRow: 'Lembretes em pausa: alerta de desaparecimento ativo',
     seeAll: 'Ver todos',
     rowA11y: '{{animal}}: {{item}}, {{when}}',
   },

@@ -218,7 +218,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       </View>
 
       {tab === 'health' ? (
-        <HealthTab animal={animal} />
+        <HealthTab animal={animal} lost={Boolean(animal.activeAlert)} />
       ) : (
         <ProfileSections
           animal={animal}

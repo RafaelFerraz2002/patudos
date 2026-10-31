@@ -1,8 +1,10 @@
 import { type HealthEntryType } from '@patudos/shared';
 
 /**
- * Health booklet seed (item 4): a few entries on Ana's Bolinhas and Mia — one due tomorrow, one
- * overdue, a weight history — and one on Rui's Thor (Ana must never see it). Fixed ids, `upsert`
+ * Health booklet seed (item 4): a few entries on Ana's Bolinhas and Mia — due tomorrow, one
+ * overdue, a weight history — and one on Rui's Thor (Ana must never see it). Bolinhas has the
+ * seed's ACTIVE alert, so its entries get no reminders (decision 175: the app says "em pausa");
+ * Mia's pipette, due tomorrow too, is the one the 09:00 job really pushes. Fixed ids, `upsert`
  * by id; dates are offsets from Lisbon's today, recomputed (and the reminder marks cleared) on
  * every `pnpm seed`, so the emulator always shows "amanhã" and "em atraso" (decision 159).
  */
@@ -33,7 +35,7 @@ export const SEED_HEALTH: SeedHealthEntry[] = [
     dateOffset: -730,
     nextDueOffset: -364,
   },
-  // Due tomorrow: the 09:00 job sends its EARLY milestone never (too late) and its DUE one tomorrow.
+  // Due tomorrow, but Bolinhas is lost (ACTIVE alert): no push, "Lembretes em pausa" in the app.
   {
     id: id(2),
     ownerEmail: ANA,
@@ -107,8 +109,9 @@ export const SEED_HEALTH: SeedHealthEntry[] = [
     animalName: 'Mia',
     type: 'DEWORMING_EXTERNAL',
     title: 'Pipeta antiparasitária',
-    dateOffset: -25,
-    nextDueOffset: 5,
+    // Monthly, due tomorrow: the 09:00 job of tomorrow sends its DUE milestone to Ana.
+    dateOffset: -29,
+    nextDueOffset: 1,
   },
   {
     id: id(10),
