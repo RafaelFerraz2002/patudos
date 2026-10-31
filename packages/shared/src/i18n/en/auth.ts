@@ -116,7 +116,9 @@ export const auth: DeepStringify<typeof ptAuth> = {
     title: 'Delete account',
     warningTitle: 'This action is permanent',
     warningBody:
-      'Deleting your account permanently removes your animals, photos, posts, missing-pet alerts and messages, as required by the GDPR. Nothing can be recovered afterwards.',
+      'Deleting your account permanently removes your animals and their health records, photos, posts, missing-pet alerts, the found animals you reported and messages, as required by the GDPR. Nothing can be recovered afterwards.',
+    organizationNote:
+      '{{name}}\'s public page, the "Verified" badge and the map pin are removed too; a new account has to request verification again.',
     exportHint: 'If you want to keep a copy, export your data first.',
     passwordHelp: 'To confirm, enter your password.',
     submit: 'Delete my account',

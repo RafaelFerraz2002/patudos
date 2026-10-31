@@ -24,6 +24,7 @@ import {
 } from '@/features/profile/use-profile-mutations';
 import { legalUrl, openLegal } from '@/lib/legal-links';
 import { radius, spacing, useTheme } from '@/theme';
+import { useMyOrganization } from '@/features/organizations/queries';
 
 export default function DeleteAccountScreen() {
   const { t } = useTranslation();
@@ -34,6 +35,10 @@ export default function DeleteAccountScreen() {
   const outboxGuard = usePendingOutboxGuard();
   const me = useMe();
   const sessionUser = useSession((s) => s.user);
+  // A verified organization also loses its public page and seal: say so (final review FDES-02).
+  const isOrg = (me.data ?? sessionUser)?.accountType === 'ORGANIZATION';
+  const myOrg = useMyOrganization(isOrg);
+  const verifiedOrgName = myOrg.data?.verificationStatus === 'VERIFIED' ? myOrg.data.name : null;
   const googleAvailable = useGoogleAvailable();
   const providers = useAuthProviders();
   // First providers answer still on its way: a spinner, neither the button nor the notice.
@@ -95,6 +100,11 @@ export default function DeleteAccountScreen() {
           <Text style={[styles.body, { color: colors.text }]}>
             {t('auth.deleteAccount.warningBody')}
           </Text>
+          {verifiedOrgName ? (
+            <Text style={[styles.body, { color: colors.text }]} testID="delete-account-org-note">
+              {t('auth.deleteAccount.organizationNote', { name: verifiedOrgName })}
+            </Text>
+          ) : null}
           <Text style={[styles.body, { color: colors.muted }]}>
             {t('auth.deleteAccount.exportHint')}
           </Text>
