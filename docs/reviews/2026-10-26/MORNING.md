@@ -3,6 +3,10 @@
 Trabalho feito pelo `/loop` a partir de [`docs/superpowers/plans/2026-10-26-night-backlog.md`](../../superpowers/plans/2026-10-26-night-backlog.md).
 Ler por esta ordem: **Decisões para ti** → **PRs integrados** → **Decisões que tomei** → **Testar no S24**.
 
+## Resumo da noite
+
+**Os 7 itens do backlog estão feitos** e integrados em `main` com o CI verde (#7–#16): auditoria completa com correções (segurança/privacidade da API, fluxos de Perdidos & Achados, design), contas de organização, orientação "Leva-o a um veterinário", boletim de saúde com lembretes, pacote de lançamento (páginas legais em rascunho, ficha da Play Store, estatísticas de admin) e entrar com o Google (desligado até criares os clientes OAuth). Cada item passou pela revisão de 4 lentes; todos os BLOCKER foram corrigidos e confirmados por uma segunda revisão. **Nada ficou bloqueado.** O que precisa de ti: as decisões abaixo (1–54), as contas e chaves da lista "Bloqueado / por fazer" e o teste no S24 (recompilar a app primeiro).
+
 ## Decisões para ti
 
 _(propostas dos revisores que não apliquei: cortes de funcionalidades, mudanças grandes, perguntas de produto)_
@@ -61,6 +65,12 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 48. **Frescura do token Google ao apagar a conta** (revisão LOGIC-5) — a app já mostra sempre a escolha de conta antes de apagar (decisão 268), mas a API aceita qualquer ID token válido (até 1 h). _(Recomendo: recusar `iat` com mais de ~5 min no `confirmIdentity`.)_
 49. **"Definir palavra-passe" numa conta só-Google** (revisão PROD-9) — funciona por "Esqueci-me da palavra-passe" (decisão 242), mas nenhum ecrã o diz e o email fala em "repor". _(Recomendo: uma linha no ecrã de recuperação e uma entrada no Perfil quando `authMethods` não tem `PASSWORD`.)_
 
+50. **Organizações gastam o orçamento de notificações de proximidade dos vizinhos** (revisão final FPROD-01/FLOGIC-03) — cada animal recolhido por uma organização verificada (até 60 por dia) envia "encontrado perto de ti" e conta para o mesmo limite diário (5 pushes, 30 no inbox) que os alertas de desaparecimento; num dia movimentado de um canil, o alerta do cão da Ana a 500 m já não chega por push. _(Recomendo: não enviar FOUND_NEARBY para recolhas de organizações com o animal à guarda — os donos com alerta continuam a receber a correspondência — e dar aos alertas um orçamento próprio.)_
+51. **Lembretes de saúde durante um alerta** (FPROD-02) — ficam em pausa enquanto o animal está desaparecido (a app já o diz) e o que venceu nesse período nunca é lembrado. _(Recomendo: um lembrete de recuperação quando o alerta deixa de estar ativo.)_
+52. **Pedir para ser organização transforma a conta pessoal** (FPROD-03) — depois de verificada, as publicações, os animais e os alertas pessoais passam a aparecer com o nome e o selo da organização; e os termos dizem "uma conta por pessoa". _(Recomendo: aviso claro no formulário + termos a permitir uma conta pessoal e uma da organização; ou recusar o pedido de contas que já têm conteúdo.)_
+53. **Terminar sessão sem rede** (FLOGIC-02) — o token push do telemóvel só é apagado no servidor quando o logout chega; sem rede fica até outra sessão terminar tudo (a política já diz isto). _(Recomendo: repetir o logout pendente quando volta a rede.)_
+54. **Estatísticas misturam recolhas de organizações, cancelamentos da moderação e leituras de QR com os números dos cidadãos** (FLOGIC-04) — junta-se à decisão 35 (o que conta como "% encontrados"). _(Recomendo: separar "por organizações" nas contagens de encontrados.)_
+
 ## PRs integrados
 
 | Item                                         | PR                                                         | Estado    |
@@ -74,6 +84,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 4 — boletim de saúde                         | [#13](https://github.com/RafaelFerraz2002/patudos/pull/13) | integrado |
 | 5 — pacote de lançamento                     | [#14](https://github.com/RafaelFerraz2002/patudos/pull/14) | integrado |
 | 6 — entrar com o Google                      | [#15](https://github.com/RafaelFerraz2002/patudos/pull/15) | integrado |
+| 7 — revisão final e fecho                    | #PRNUM                                                     | aberto    |
 
 ## Decisões que tomei
 
@@ -93,11 +104,31 @@ _(também registadas em PLAN.md §8 quando alteram o produto)_
 - **Ligar o Google a uma conta existente só quando o Google garante o email** (Gmail ou domínio Workspace, com `email_verified`); nesse caso a palavra-passe que o Patudos nunca verificou é apagada e todas as outras sessões terminam (o "sequestro antecipado de conta" que a revisão encontrou: alguém regista o teu email com uma palavra-passe antes de ti). Recuperas uma palavra-passe por "Esqueci-me da palavra-passe".
 - **Terminar todas as sessões termina mesmo os access tokens** (`User.tokenVersion` no JWT): até aqui, depois de repor a palavra-passe ou de suspender uma conta, o access token antigo continuava válido até 15 min. Nenhum utilizador é desligado pelo deploy.
 - **Apagar uma conta só-Google** pede a confirmação com o Google (abre sempre a escolha de conta) em vez da palavra-passe; apagar também revoga o acesso da app à conta Google.
+- **Repor a palavra-passe, ligar o Google ou suspender uma conta apaga também os telemóveis registados para push** (revisão final, BLOCKER): até aqui um telemóvel perdido ou roubado continuava a receber os teus pushes depois de repores a palavra-passe.
+- **"Lembretes em pausa"** no separador Saúde e em "Próximos cuidados" enquanto o animal tem um alerta ativo; o push de saúde do seed passou para a Mia (o Bolinhas tem um alerta ativo, por isso o lembrete dele nunca chegava).
+- **A lista "Animais recolhidos" de uma organização não mostra "Está comigo"** de quem encontrou; o aviso de apagar conta fala do boletim de saúde, dos encontrados e da página da organização; "Como chegar" em todo o lado.
+- **Fase 5 fechada no PLAN.md** (✅ 31-10-2026) com o que depende de ti deixado por marcar e com o motivo (jurista, clientes OAuth, teste da Fase 4 no S24).
 
 ## Bloqueado / por fazer
 
+Nenhum item do backlog ficou bloqueado. Fica à tua espera (por ordem):
+
+1. **Teste no S24** — recompilar a app e seguir a lista abaixo.
+2. **Clientes OAuth da Google** e as variáveis `GOOGLE_OAUTH_CLIENT_IDS` / `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (decisão 42; `docs/testar-no-telemovel.md` §12).
+3. **Páginas legais**: preencher os marcadores, prazos de conservação e revisão por jurista antes de tirar o rascunho (decisão 40; `docs/lancamento.md` §8).
+4. **Play Store**: conta de programador, conta de revisão, 12 testadores durante 14 dias (`docs/lancamento.md`).
+5. **Produção**: VPS, segredos do GitHub, Sentry (DSN e região), chave do Google Maps restrita, `google-services.json`, importar os locais OSM (decisão 25), primeiro administrador (`docs/operacoes.md`, "Primeiro administrador"), proteção de ramos, Renovate/CodeRabbit.
+6. **Mac**: reinstalar o Homebrew, `gitleaks` (o pre-commit salta o scan de segredos) e um JDK 17.
+
 ## Testar no S24
 
+- **Antes de tudo**: o IP do Mac é agora `192.168.1.127` — atualiza os dois `.env` (raiz e `apps/mobile`) ou passa-o por variáveis de ambiente (CLAUDE.md, "Mac pela rede local"); depois recompila a app (itens 5 e 6) — `docs/testar-no-telemovel.md` §2–§5.
+- **Fases 3 e 4** (alerta, avistamento, encontrado, coleira QR): `docs/testar-no-telemovel.md` §8 e §9 — a Fase 4 só espera por este teste.
+- **Organizações**: entrar como `patas.exemplo@patudos.dev` (selo verificado, página `/o/associacao-patas-de-exemplo`); como Ana, aprovar `canil.exemplo@` na fila de organizações.
+- **"Leva-o a um veterinário"**: registar um encontrado no Porto → lista de locais com "Ligar" e "Como chegar".
+- **Boletim de saúde**: §10 — às 09:00 chega o lembrete da Mia; o Bolinhas mostra "Lembretes em pausa".
+- **Pacote de lançamento**: §11 — ligações legais no registo e no Perfil abrem o browser; Estatísticas como Ana.
+- **Google**: §12, só depois dos clientes OAuth.
 - **Recompilar a app** (`pnpm --filter mobile android` ou novo build EAS): o item 5 mudou a configuração nativa do `expo-image-picker` (sem CAMERA/RECORD_AUDIO). Escolher fotos continua a funcionar no emulador.
 - **`EXPO_PUBLIC_WEB_URL`** em `apps/mobile/.env` (não toquei nos `.env`) — sem ela as ligações "Política de privacidade" / "Termos de utilização" no registo e no Perfil ficam escondidas. Num build de produção é obrigatória (e `https://`). O IP do Mac é agora `192.168.1.127`.
 - Como Ana (ADMIN): Perfil → Estatísticas; trocar 7/30/90 dias.
@@ -122,3 +153,4 @@ _(também registadas em PLAN.md §8 quando alteram o produto)_
 - **Item 5 — pacote de lançamento (2026-10-30).** Ramo `feat/launch-pack`. Web: `/privacidade` e `/termos` (pt-PT, RGPD, faixa "Rascunho — rever com jurista", `noindex` enquanto rascunho, marcadores `[EM MAIÚSCULAS]` para tudo o que o código não decide — nada inventado) e um rodapé em todas as páginas; o texto da política sai do **inventário de dados** feito a partir do código (especificação §2: cada dado, onde vive, quem o vê, finalidade, base legal, prazo, terceiros, com ficheiro:linha). App: ligações no registo e no Perfil (`EXPO_PUBLIC_WEB_URL`), ecrã Estatísticas para ADMIN (7/30/90 dias). API: `GET /v1/admin/stats` (só ADMIN, um `$queryRaw`, só contagens, sem analítica de terceiros) e aceitação dos termos no registo. `docs/lancamento.md`: ficha pt-PT + en (contagens dentro dos limites), respostas do Data safety, capturas, conta de revisão sem alertas falsos a pessoas reais, e checklist do teste fechado (12 testadores durante 14 dias seguidos para contas pessoais — verificado na ajuda da Google a 30-10). Revisão de 4 lentes: 3 BLOCKER, todos frases da política que o código não cumpria (distância das publicações; registos "14 dias" sem garantia) — corrigidos e confirmados na re-revisão; 25 achados corrigidos, 9 decisões para ti (33–41). Verificação: lint, typecheck, testes (shared 103, web 164, api 239, mobile 721), e2e 394, Playwright 35, Maestro 7/7 (fluxo novo `admin-stats.yaml`). O Maestro limpa o estado da app: o emulador ficou sem sessão.
 - **Item 6 — entrar com o Google (2026-10-31).** Ramo `feat/google-sign-in`. API: `POST /v1/auth/google` verifica o ID token com `google-auth-library` (audiência = IDs do cliente Web em `GOOGLE_OAUTH_CLIENT_IDS`; certificados públicos da Google, sem dados pessoais enviados; certificados indisponíveis → 503), liga por `AuthIdentity` (uma identidade Google por conta), conta nova exige `termsVersion` (422 `TERMS_REQUIRED` → cartão de aceitação na app), `passwordHash` passa a opcional, `DELETE /me` aceita `{ googleIdToken }` com o mesmo `sub`, exportação com as contas ligadas. App: `@react-native-google-signin/google-signin` (módulo "Original", gratuito; **módulo nativo novo → dev build recompilado no emulador; o do S24 também tem de ser**), botão "Continuar com o Google" no topo do login e do registo (cores e forma das regras da Google), escondido sem configuração. Política de privacidade, inventário e Data safety atualizados. Revisão de 4 lentes: 1 BLOCKER (apontado por 3 revisores) — sequestro antecipado de conta — corrigido; a re-revisão encontrou outro BLOCKER (o access token antigo sobrevivia 15 min e chegava para voltar a registar o telemóvel do atacante e receber os teus pushes para sempre), corrigido com `tokenVersion` e confirmado na API real. 22 achados corrigidos, decisões para ti 42–49. Verificação: lint, typecheck, testes (shared 132, web 165, api 270, mobile 776), e2e 424, Maestro 7/7 (o login confirma o botão escondido). Nenhum login real com o Google foi testado: precisa dos teus clientes OAuth (decisão 42).
 - **Item 6 — CI.** A auditoria de dependências do #15 falhou com cinco avisos novos do `node-forge` publicados a 30-10 (só via `expo` → `@expo/cli`, a ferramenta de desenvolvimento). Já há versão corrigida: forcei `node-forge` ≥ 1.4.2 em `pnpm.overrides` e retirei a exceção antiga `GHSA-86w9-cpqp-85rv`, que deixou de ser precisa (docs/operacoes.md §2 atualizado).
+- **Item 7 — revisão final (2026-10-31).** Ramo `chore/wrap-up`. As 4 lentes passaram pela app inteira só à procura de achados novos: 3 BLOCKER, dois deles o mesmo (repor a palavra-passe não apagava os telemóveis registados para push) — corrigido e confirmado pelas duas lentes; o terceiro (organizações a gastar o orçamento de notificações dos vizinhos) é uma escolha de produto → decisão 50. 9 achados corrigidos, decisões 50–54. PLAN.md: Fase 5 ✅, estado, riscos (§9) e decisões 270–274; CLAUDE.md atualizado (sem IP fixo). Verificação: lint, typecheck, testes, e2e 424, Playwright 35, Maestro 7/7 (o fluxo da saúde verifica o aviso de pausa).

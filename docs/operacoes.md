@@ -108,10 +108,13 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
    do operador na app (registo normal) e promovê-la uma vez (perfil `local-db`; com BD gerida, a mesma instrução no
    cliente SQL do fornecedor):
    ```sh
-   docker compose -f docker-compose.prod.yml --env-file .env.prod exec db \
-     psql -v ON_ERROR_STOP=1 -U patudos -d patudos -v email='operador@exemplo.pt' \
-     -c "UPDATE \"User\" SET role = 'ADMIN' WHERE email = :'email' AND status = 'ACTIVE' RETURNING id, email, role;"
+   docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db \
+     psql -v ON_ERROR_STOP=1 -U patudos -d patudos -v email='operador@exemplo.pt' <<'SQL'
+   UPDATE "User" SET role = 'ADMIN' WHERE email = :'email' AND status = 'ACTIVE' RETURNING id, email, role;
+   SQL
    ```
+   (O `psql` não substitui `:'email'` dentro de `-c`; por isso a instrução vai pelo stdin, com `exec -T`. O email
+   em minúsculas, como a API o guarda.)
    Tem de devolver exatamente uma linha (`UPDATE 0` = email errado ou conta ainda por criar). A API lê o papel da BD
    a cada pedido; a app mostra as entradas de administração no Perfil quando volta a carregar o perfil (reabrir a
    app). Para retirar o papel, o mesmo com `role = 'USER'`.
