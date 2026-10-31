@@ -12,13 +12,18 @@ type ColorToken =
   | 'border'
   | 'borderStrong'
   | 'tabInactive'
-  | 'verified';
+  | 'verified'
+  | 'googleButtonBackground'
+  | 'googleButtonBorder'
+  | 'googleButtonText';
 
 // All text/background pairs meet WCAG AA (≥ 4.5:1). `border` is for separators and cards only;
 // control outlines (fields, chips, secondary buttons, the off switch track) use `borderStrong`,
 // which meets the 3:1 non-text contrast of WCAG 1.4.11 against `surface` and `background`
 // (light 3.58:1 / 3.38:1, dark 3.93:1 / 4.27:1 — checked in theme.test.ts). `verified` (blue) is
 // the "Verificado" badge and the organization pins and filter; it is text-grade (AA) on both.
+// `googleButton*` are not Patudos colours: Google's sign-in branding guidelines fix them for the
+// "Continuar com o Google" button (light/dark theme, decision 248) — never use them elsewhere.
 const light: Record<ColorToken, string> = {
   background: '#FFF7ED',
   surface: '#FFFFFF',
@@ -32,6 +37,9 @@ const light: Record<ColorToken, string> = {
   borderStrong: '#968476',
   tabInactive: '#7C6A5D',
   verified: '#1D4ED8',
+  googleButtonBackground: '#FFFFFF',
+  googleButtonBorder: '#747775',
+  googleButtonText: '#1F1F1F',
 };
 
 const dark: typeof light = {
@@ -47,6 +55,9 @@ const dark: typeof light = {
   borderStrong: '#8A7769',
   tabInactive: '#A8968A',
   verified: '#93C5FD',
+  googleButtonBackground: '#131314',
+  googleButtonBorder: '#8E918F',
+  googleButtonText: '#E3E3E3',
 };
 
 export type ThemeColors = typeof light;

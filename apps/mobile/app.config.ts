@@ -48,6 +48,20 @@ if (isProductionBuild) {
   }
 }
 
+// Google sign-in (decisions 246, 247). Android needs no config plugin: the module autolinks and
+// signing in only needs the Web client ID at runtime (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID, no
+// google-services.json). Without options the plugin takes the Firebase path (applies the
+// google-services Gradle plugin, wants GoogleService-Info.plist), so it is added only with the
+// iOS URL scheme it requires — ready for an iOS build, absent today.
+const googleIosUrlScheme = process.env.GOOGLE_IOS_URL_SCHEME?.trim();
+const googleSignInPlugins: NonNullable<ExpoConfig['plugins']> = googleIosUrlScheme
+  ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]]
+  : [];
+if (isProductionBuild && !process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim()) {
+  // Optional: the store build simply has no "Continuar com o Google" button.
+  console.warn('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID not set — Google sign-in is hidden');
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Patudos',
@@ -104,6 +118,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         project: process.env.SENTRY_PROJECT,
       },
     ],
+    ...googleSignInPlugins,
     [
       'expo-splash-screen',
       {

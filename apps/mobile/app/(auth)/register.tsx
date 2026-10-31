@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,10 +10,16 @@ import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { TextLink } from '@/components/ui/TextLink';
 import { errorMessageKey, fieldForError } from '@/features/auth/error-message';
+import { GoogleSignInSection } from '@/features/auth/GoogleSignInSection';
 import { goToProfile } from '@/features/auth/navigation';
 import { registerFormSchema } from '@/features/auth/schemas';
 import { useRegister } from '@/features/auth/use-auth-mutations';
 import { useFormState } from '@/features/auth/use-form-state';
+import {
+  googleErrorMessageKey,
+  useGoogleAvailable,
+  useGoogleSignIn,
+} from '@/features/auth/use-google-sign-in';
 import { validateForm } from '@/features/auth/validation';
 import { detectLocale } from '@/i18n';
 import { spacing, useTheme } from '@/theme';
@@ -27,9 +34,23 @@ export default function RegisterScreen() {
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
+  const googleAvailable = useGoogleAvailable();
+  const google = useGoogleSignIn();
+
+  // The terms note already sits above both buttons, so Google sends the accepted version at once
+  // (ignored by the API for an account that already exists; decision 249).
+  const continueWithGoogle = () => {
+    if (google.isPending || register.isPending) return;
+    register.reset();
+    google.mutate(
+      { locale: detectLocale(i18n.language), termsVersion: LEGAL_VERSION },
+      { onSuccess: (result) => result.kind === 'signedIn' && goToProfile(router, redirect) },
+    );
+  };
 
   const submit = () => {
-    if (register.isPending) return;
+    if (register.isPending || google.isPending) return;
+    google.reset();
     const result = validateForm(registerFormSchema, {
       displayName: form.values.displayName,
       email: form.values.email.trim(),
@@ -51,13 +72,18 @@ export default function RegisterScreen() {
     );
   };
 
-  const formError = register.error && !fieldForError(register.error) ? register.error : null;
+  const formErrorKey =
+    register.error && !fieldForError(register.error)
+      ? errorMessageKey(register.error)
+      : google.error
+        ? googleErrorMessageKey(google.error)
+        : null;
 
   return (
     <>
       <Stack.Screen options={{ title: t('auth.register.title') }} />
       <FormScreen>
-        {formError ? <Notice kind="error" text={t(errorMessageKey(formError))} /> : null}
+        {formErrorKey ? <Notice kind="error" text={t(formErrorKey)} /> : null}
         <TextField
           label={t('auth.fields.displayName')}
           value={form.values.displayName}
@@ -131,7 +157,15 @@ export default function RegisterScreen() {
           label={t('auth.register.submit')}
           onPress={submit}
           loading={register.isPending}
+          disabled={google.isPending}
         />
+        {googleAvailable ? (
+          <GoogleSignInSection
+            onPress={continueWithGoogle}
+            loading={google.isPending}
+            disabled={register.isPending}
+          />
+        ) : null}
         <TextLink
           prefix={t('auth.register.hasAccount')}
           label={t('auth.register.login')}

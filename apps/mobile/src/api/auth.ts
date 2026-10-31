@@ -1,6 +1,8 @@
 import {
+  authProvidersSchema,
   type AuthTokens,
   authTokensSchema,
+  type GoogleSignInBody,
   type LoginBody,
   type PrivateUser,
   privateUserSchema,
@@ -20,6 +22,10 @@ export const authApi = {
     apiFetch('/v1/auth/register', { method: 'POST', body, schema: authResponseSchema }),
   login: (body: LoginBody) =>
     apiFetch('/v1/auth/login', { method: 'POST', body, schema: authResponseSchema }),
+  google: (body: GoogleSignInBody) =>
+    apiFetch('/v1/auth/google', { method: 'POST', body, schema: authResponseSchema }),
+  /** Which optional sign-in methods the server has turned on (decision 234). */
+  providers: () => apiFetch('/v1/auth/providers', { schema: authProvidersSchema }),
   forgotPassword: (email: string) =>
     apiFetch('/v1/auth/password/forgot', { method: 'POST', body: { email } }),
   resetPassword: (body: ResetPasswordBody) =>
