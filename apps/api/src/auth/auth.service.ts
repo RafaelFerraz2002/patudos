@@ -235,7 +235,9 @@ export class AuthService {
           data: {
             email: claims.email,
             passwordHash: null,
-            displayName: displayNameFromGoogle(claims.name, claims.email),
+            displayName:
+              dto.displayName ??
+              displayNameFromGoogle(claims.name, claims.email),
             locale: dto.locale ?? 'pt-PT',
             termsAcceptedAt: new Date(),
             termsVersion: decision.termsVersion,

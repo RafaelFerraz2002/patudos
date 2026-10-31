@@ -64,6 +64,8 @@ export const googleSignInBodySchema = z.object({
   idToken: googleIdTokenSchema,
   termsVersion: z.enum(LEGAL_VERSIONS).optional(),
   locale: z.enum(LOCALES).optional(),
+  /** Name typed on the register form; only for a new account (else the Google name, decision 267). */
+  displayName: displayNameSchema.optional(),
 });
 export type GoogleSignInBody = z.infer<typeof googleSignInBodySchema>;
 

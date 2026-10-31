@@ -103,6 +103,25 @@ describe('auth: Google sign-in (e2e)', () => {
     expect(me.body.id).toBe(user.id);
   });
 
+  it('a new account takes the name typed on the register form over the Google one (267)', async () => {
+    const claims = googleClaims({ name: 'Rafael Ferraz Silva' });
+    const res = await google(claims, {
+      termsVersion: LEGAL_VERSION,
+      displayName: '  Rafa ',
+    }).expect(200);
+    expect(res.body.user.displayName).toBe('Rafa');
+    // Ignored for an existing account, like termsVersion.
+    const again = await google(claims, { displayName: 'Outro Nome' }).expect(
+      200,
+    );
+    expect(again.body.user.displayName).toBe('Rafa');
+    const bad = await google(googleClaims(), {
+      termsVersion: LEGAL_VERSION,
+      displayName: 'x',
+    }).expect(422);
+    expect(bad.body.details[0].field).toBe('displayName');
+  });
+
   it('rejects an unknown termsVersion like the registration does (2)', async () => {
     const res = await google(googleClaims(), {
       termsVersion: '1999-01-01',

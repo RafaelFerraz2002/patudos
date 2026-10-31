@@ -20,6 +20,14 @@ describe('googleSignInBodySchema', () => {
     expect(googleSignInBodySchema.parse(body)).toEqual(body);
   });
 
+  it('accepts an optional display name for a new account, trimmed (267)', () => {
+    expect(googleSignInBodySchema.parse({ idToken, displayName: ' Rafa ' })).toEqual({
+      idToken,
+      displayName: 'Rafa',
+    });
+    expect(googleSignInBodySchema.safeParse({ idToken, displayName: 'x' }).success).toBe(false);
+  });
+
   it('rejects a token that is too short or too long', () => {
     expect(googleSignInBodySchema.safeParse({ idToken: 'x'.repeat(19) }).success).toBe(false);
     expect(googleSignInBodySchema.safeParse({ idToken: 'x'.repeat(4097) }).success).toBe(false);

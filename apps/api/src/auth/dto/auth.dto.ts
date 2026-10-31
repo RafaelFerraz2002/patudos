@@ -138,6 +138,18 @@ export class GoogleSignInDto {
   @IsOptional()
   @IsIn(LOCALES)
   locale?: Locale;
+
+  @ApiPropertyOptional({
+    minLength: 2,
+    maxLength: 60,
+    description:
+      'Display name of a new account (typed on the register form); default: the Google name. Ignored for an existing account',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 60)
+  displayName?: string;
 }
 
 export class AuthProvidersDto {
