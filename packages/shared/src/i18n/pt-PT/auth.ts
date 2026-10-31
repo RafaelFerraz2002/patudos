@@ -114,7 +114,9 @@ export const auth = {
     title: 'Apagar conta',
     warningTitle: 'Esta ação é permanente',
     warningBody:
-      'Ao apagares a conta eliminamos de forma definitiva os teus animais, fotografias, publicações, alertas de desaparecimento e mensagens, tal como previsto no RGPD. Não é possível recuperar nada depois.',
+      'Ao apagares a conta eliminamos de forma definitiva os teus animais e os boletins de saúde, fotografias, publicações, alertas de desaparecimento, animais encontrados que registaste e mensagens, tal como previsto no RGPD. Não é possível recuperar nada depois.',
+    organizationNote:
+      'A página pública de {{name}}, o selo "Verificado" e o pin no mapa também deixam de existir; uma conta nova tem de pedir a verificação outra vez.',
     exportHint: 'Se quiseres guardar uma cópia, exporta os teus dados antes.',
     passwordHelp: 'Para confirmares, introduz a tua palavra-passe.',
     submit: 'Apagar a minha conta',

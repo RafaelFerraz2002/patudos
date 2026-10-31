@@ -37,6 +37,7 @@ import { getErrorCode } from '@/features/auth/error-message';
 import { HealthTab } from '@/features/health/HealthTab';
 import { useQrInfo } from '@/features/qr/queries';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+import { UserName } from '@/components/ui/UserName';
 
 export default function AnimalDetailScreen() {
   const { t } = useTranslation();
@@ -164,9 +165,12 @@ function AnimalDetail({ animal }: { animal: Animal }) {
             <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
               {animal.name}
             </Text>
-            <Text style={[styles.owner, { color: colors.muted }]}>
-              {t('animals.detail.ownerLine', { name: animal.owner.displayName })}
-            </Text>
+            <UserName
+              user={animal.owner}
+              format={(name) => t('animals.detail.ownerLine', { name })}
+              style={{ ...styles.owner, fontWeight: '400', color: colors.muted }}
+              numberOfLines={2}
+            />
           </View>
           {!isOwner ? (
             <AnimalModerationMenu
@@ -214,7 +218,7 @@ function AnimalDetail({ animal }: { animal: Animal }) {
       </View>
 
       {tab === 'health' ? (
-        <HealthTab animal={animal} />
+        <HealthTab animal={animal} lost={Boolean(animal.activeAlert)} />
       ) : (
         <ProfileSections
           animal={animal}

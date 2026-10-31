@@ -268,9 +268,13 @@ Com `pnpm seed` acabado de correr e sessão da Ana (`ana.silva@patudos.dev`):
       anterior nos próximos.
 - [ ] **Lembretes**: em **Próximos cuidados** desligar **Lembretes de saúde**; no separador Saúde a linha passa a
       "Lembretes: desligados". Voltar a ligar.
-- [ ] **Push `HEALTH_REMINDER`**: a Raiva do Bolinhas vence "amanhã" depois do `pnpm seed`, por isso às 09:00
-      (Lisboa) do dia seguinte chega a push "Bolinhas: cuidados de saúde" com "Vacina (Raiva) — hoje". Tocar na push (ou na
-      linha do sino) abre o Bolinhas no separador **Saúde**. Não há comando para disparar o job à mão (o
+- [ ] **Push `HEALTH_REMINDER`**: a pipeta da Mia vence "amanhã" depois do `pnpm seed`, por isso às 09:00
+      (Lisboa) do dia seguinte chega a push "Mia: cuidados de saúde" com "Desparasitação externa (Pipeta
+      antiparasitária) — hoje". Tocar na push (ou na linha do sino) abre a Mia no separador **Saúde**.
+- [ ] **Lembretes em pausa**: a Raiva do Bolinhas também vence "amanhã", mas o Bolinhas tem o alerta ATIVO do seed
+      — não chega push (decisão 175); o separador Saúde do Bolinhas diz "Lembretes em pausa enquanto o alerta de
+      desaparecimento de Bolinhas estiver ativo…" e, em **Próximos cuidados**, as linhas dele dizem "Lembretes em
+      pausa: alerta de desaparecimento ativo". Não há comando para disparar o job à mão (o
       comportamento está coberto pelo e2e `health-reminders`).
 
 `apps/mobile/.maestro/health.yaml` cobre os dois primeiros pontos e o apagar (cria "Leptospirose Maestro" e

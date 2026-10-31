@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import type { PropsWithChildren } from 'react';
 import { Linking } from 'react-native';
 import { meApi } from '@/api/auth';
+import { alertsApi } from '@/api/alerts';
 import { healthApi } from '@/api/health';
 import { useSession } from '@/auth/session-store';
 import { initI18n } from '@/i18n';
@@ -18,6 +19,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
 }));
 jest.mock('@/api/health', () => ({ healthApi: { upcoming: jest.fn(), get: jest.fn() } }));
+jest.mock('@/api/alerts', () => ({ alertsApi: { mine: jest.fn() } }));
 jest.mock('@/api/auth', () => ({
   ...jest.requireActual('@/api/auth'),
   meApi: { get: jest.fn(), update: jest.fn() },
@@ -82,6 +84,7 @@ beforeEach(() => {
     user: ME,
   });
   (meApi.get as jest.Mock).mockResolvedValue(ME);
+  (alertsApi.mine as jest.Mock).mockResolvedValue(page([]));
   (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({
     granted: true,
     status: 'granted',
@@ -103,6 +106,20 @@ describe('"Próximos cuidados"', () => {
     expect(within(overdue).getByText('Bolinhas')).toBeTruthy();
     expect(within(screen.getByTestId(`health-upcoming-${id(3)}`)).getByText('Mia')).toBeTruthy();
     expect(api.upcoming).toHaveBeenCalledWith({ animalId: undefined, cursor: undefined });
+  });
+
+  it('a lost animal (ACTIVE alert): its rows say reminders are paused (final review FDES-01)', async () => {
+    api.upcoming.mockResolvedValue(page(items));
+    (alertsApi.mine as jest.Mock).mockResolvedValue(
+      page([{ id: 'a1', status: 'ACTIVE', animal: { id: items[0]!.animalId } }]),
+    );
+    await render(<UpcomingCareScreen />, { wrapper });
+    expect(await screen.findByTestId(`health-upcoming-paused-${id(1)}`)).toHaveTextContent(
+      /Lembretes em pausa: alerta de desaparecimento ativo/,
+    );
+    expect(alertsApi.mine).toHaveBeenCalledWith({ status: 'ACTIVE' });
+    // Mia has no alert.
+    expect(screen.queryByTestId(`health-upcoming-paused-${id(3)}`)).toBeNull();
   });
 
   it('a row opens the entry; "Registar como feito" opens the prefilled form of its animal', async () => {

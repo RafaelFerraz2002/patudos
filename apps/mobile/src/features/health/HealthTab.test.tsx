@@ -100,6 +100,22 @@ describe('HealthTab — history', () => {
     expect(await screen.findByText('Raiva')).toBeTruthy();
   });
 
+  it('a lost animal: says reminders are paused (final review FDES-01)', async () => {
+    answer({ history: page([]) });
+    await render(<HealthTab animal={animal} lost />, { wrapper });
+    expect(await screen.findByTestId('health-paused-lost')).toBeTruthy();
+    expect(
+      screen.getByText(/Lembretes em pausa enquanto o alerta de desaparecimento de Bolinhas/),
+    ).toBeTruthy();
+  });
+
+  it('not lost: no pause notice', async () => {
+    answer({ history: page([]) });
+    await render(<HealthTab animal={animal} />, { wrapper });
+    await screen.findByText('Ainda sem registos');
+    expect(screen.queryByTestId('health-paused-lost')).toBeNull();
+  });
+
   it('empty: says why to fill it in', async () => {
     answer({ history: page([]) });
     await render(<HealthTab animal={animal} />, { wrapper });

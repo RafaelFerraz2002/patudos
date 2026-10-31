@@ -236,7 +236,7 @@ test.describe('public alert page', () => {
     await expect(
       section.getByRole('heading', { name: 'Mais perto do último local onde foi visto' }),
     ).toBeVisible();
-    await expect(section.getByRole('link', { name: /^Direções para / }).first()).toHaveAttribute(
+    await expect(section.getByRole('link', { name: /^Como chegar a / }).first()).toHaveAttribute(
       'target',
       '_blank',
     );

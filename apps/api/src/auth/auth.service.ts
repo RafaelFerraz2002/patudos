@@ -263,14 +263,13 @@ export class AuthService {
   ): Promise<PrivateUserRow> {
     const now = new Date();
     const user = await this.prisma.$transaction(async (tx) => {
-      // Ends the access tokens already issued too, not only the refresh tokens (decision 269):
-      // otherwise the squatter's phone could register its push device again right away.
+      // Ends the access tokens already issued too, not only the refresh tokens, and drops the
+      // push devices (decision 269): the squatter's phone stops getting this account's pushes.
       await this.tokens.revokeAllForUser(userId, tx);
       await tx.passwordResetCode.updateMany({
         where: { userId, usedAt: null },
         data: { usedAt: now },
       });
-      await tx.device.deleteMany({ where: { userId } });
       return tx.user.update({
         where: { id: userId },
         data: {

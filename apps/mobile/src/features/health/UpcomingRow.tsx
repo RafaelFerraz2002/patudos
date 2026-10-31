@@ -13,6 +13,8 @@ interface Props {
   today: string;
   /** Lists of every animal name the animal; its own "Saúde" tab does not. */
   showAnimal?: boolean;
+  /** The animal has an ACTIVE alert: no reminder will come for it (decision 175). */
+  paused?: boolean;
   onOpen: (item: HealthEntry) => void;
   onMarkDone: (item: HealthEntry) => void;
 }
@@ -22,7 +24,14 @@ interface Props {
  * dias") and the date. Overdue gets the danger outline and text and the words — never colour
  * alone; today gets the primary outline. "Registar como feito" opens a prefilled form.
  */
-export function UpcomingRow({ item, today, showAnimal = false, onOpen, onMarkDone }: Props) {
+export function UpcomingRow({
+  item,
+  today,
+  showAnimal = false,
+  paused = false,
+  onOpen,
+  onMarkDone,
+}: Props) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const nextDueAt = item.nextDueAt as string;
@@ -36,13 +45,15 @@ export function UpcomingRow({ item, today, showAnimal = false, onOpen, onMarkDon
   const whenColor =
     status === 'OVERDUE' ? colors.danger : status === 'TODAY' ? colors.primary : colors.text;
   const itemText = `${type} (${title})`;
-  const a11y = showAnimal
+  const base = showAnimal
     ? t('health.upcoming.rowA11y', {
         animal: item.animal.name,
         item: itemText,
         when: `${when}, ${date}`,
       })
     : `${itemText}, ${when}, ${date}`;
+  const pausedText = paused ? t('health.upcoming.pausedRow') : null;
+  const a11y = pausedText ? `${base}. ${pausedText}` : base;
 
   return (
     <View
@@ -80,6 +91,20 @@ export function UpcomingRow({ item, today, showAnimal = false, onOpen, onMarkDon
           </Text>
           <Text style={[styles.meta, { color: colors.muted }]}>{`${type} · ${date}`}</Text>
           <Text style={[styles.when, { color: whenColor }]}>{when}</Text>
+          {pausedText ? (
+            <View style={styles.paused} testID={`health-upcoming-paused-${item.id}`}>
+              <Ionicons
+                name="notifications-off-outline"
+                size={16}
+                color={colors.muted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text style={[styles.meta, styles.pausedText, { color: colors.muted }]}>
+                {pausedText}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </Pressable>
       <Button
@@ -106,4 +131,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700' },
   meta: { fontSize: 14, lineHeight: 20 },
   when: { fontSize: 15, fontWeight: '700' },
+  paused: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  pausedText: { flex: 1 },
 });

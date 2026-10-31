@@ -8,6 +8,8 @@ import { googleWebClientId, revokeGoogleAccess, signInWithGoogle } from '@/featu
 import { initI18n } from '@/i18n';
 import { useOutbox } from '@/offline/outbox-store';
 import { ApiClientError } from '@/api/client';
+import { myOrganizationApi } from '@/api/organizations';
+import { ownOrg } from '@/features/organizations/test-fixtures';
 import DeleteAccountScreen from '../../../app/profile/delete-account';
 
 jest.mock('expo-router', () => ({
@@ -41,6 +43,10 @@ jest.mock('@/auth/user-storage', () => ({
 }));
 jest.mock('@/auth/token-storage', () => ({
   tokenStorage: { get: jest.fn(), set: jest.fn(), clear: jest.fn() },
+}));
+jest.mock('@/api/organizations', () => ({
+  myOrganizationApi: { get: jest.fn() },
+  organizationsApi: {},
 }));
 jest.mock('@/offline/outbox-runner', () => ({ flushOutbox: jest.fn() }));
 jest.mock('@/offline/outbox-photos', () => ({ dropPhotos: jest.fn(), stashPhotos: jest.fn() }));
@@ -226,4 +232,24 @@ describe('DeleteAccountScreen by sign-in method', () => {
     await fireEvent.press(retry);
     expect(await screen.findByTestId('delete-account-google')).toBeTruthy();
   }, 10_000);
+});
+
+describe('DeleteAccountScreen for an organization (final review FDES-02)', () => {
+  it('a verified organization is told its public page and seal go too', async () => {
+    useSession.setState({ user: { ...user, accountType: 'ORGANIZATION' } });
+    jest
+      .mocked(myOrganizationApi.get)
+      .mockResolvedValue(ownOrg({ verificationStatus: 'VERIFIED' }));
+    await renderScreen();
+    expect(await screen.findByTestId('delete-account-org-note')).toHaveTextContent(
+      /A página pública de Associação Patas de Exemplo/,
+    );
+  });
+
+  it('a personal account sees no organization note and never asks for one', async () => {
+    await renderScreen();
+    expect(screen.getByText(/boletins de saúde/)).toBeTruthy();
+    expect(screen.queryByTestId('delete-account-org-note')).toBeNull();
+    expect(myOrganizationApi.get).not.toHaveBeenCalled();
+  });
 });

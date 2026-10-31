@@ -9,6 +9,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { StateView } from '@/components/ui/StateView';
 import { Toggle } from '@/components/ui/Toggle';
+import { useMyAlerts } from '@/features/alerts/queries';
 import { groupUpcoming } from '@/features/health/labels';
 import { useSetHealthReminders, useUpcomingHealth } from '@/features/health/queries';
 import { UpcomingRow } from '@/features/health/UpcomingRow';
@@ -106,6 +107,9 @@ function UpcomingList() {
   const { colors } = useTheme();
   const router = useRouter();
   const upcoming = useUpcomingHealth();
+  // Animals with an ACTIVE alert get no reminders (decision 175): their rows say so.
+  const activeAlerts = useMyAlerts('ACTIVE');
+  const lostAnimalIds = new Set((activeAlerts.data ?? []).map((a) => a.animal.id));
   const today = localTodayIso(new Date());
   const items = (upcoming.data?.pages ?? []).flatMap((p) => p.items);
 
@@ -158,6 +162,7 @@ function UpcomingList() {
               item={item}
               today={today}
               showAnimal
+              paused={lostAnimalIds.has(item.animalId)}
               onOpen={open}
               onMarkDone={markDone}
             />

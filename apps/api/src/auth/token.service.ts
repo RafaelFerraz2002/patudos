@@ -131,12 +131,18 @@ export class TokenService {
   /**
    * Ends every session of the user (decision 269): bumps User.tokenVersion, so access tokens
    * already issued stop working at once (the guard compares the `tv` claim) and refresh tokens
-   * issued before the bump never rotate, and revokes the refresh tokens. Pass the transaction
-   * when it must commit together with another change (the Google link, a password reset).
+   * issued before the bump never rotate, and revokes the refresh tokens. It also drops the
+   * user's push devices: a phone whose session ended (perhaps an intruder's, the reason for a
+   * password reset) must not keep showing chat previews and alerts on its lock screen; the
+   * user's own phone registers again on the next sign-in. Pass the transaction when it must
+   * commit together with another change (the Google link, a password reset).
    */
   async revokeAllForUser(
     userId: string,
-    db: Pick<Prisma.TransactionClient, 'user' | 'refreshToken'> = this.prisma,
+    db: Pick<
+      Prisma.TransactionClient,
+      'user' | 'refreshToken' | 'device'
+    > = this.prisma,
   ): Promise<void> {
     await db.user.update({
       where: { id: userId },
@@ -147,6 +153,7 @@ export class TokenService {
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    await db.device.deleteMany({ where: { userId } });
   }
 
   private async issueWith(

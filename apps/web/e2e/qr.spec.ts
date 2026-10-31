@@ -207,7 +207,7 @@ test.describe('collar QR page', () => {
     await section.getByRole('button', { name: 'Ver veterinários perto de mim' }).click();
     await expect(
       section.getByText(
-        'Não conseguimos saber onde estás. Verifica a permissão de localização do browser.',
+        'Não conseguimos saber onde estás. Verifica a permissão de localização do navegador.',
       ),
     ).toBeVisible();
     await expect(section.getByRole('listitem')).toHaveCount(0);

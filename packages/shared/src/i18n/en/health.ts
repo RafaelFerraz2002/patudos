@@ -86,6 +86,8 @@ export const health: DeepStringify<typeof ptHealth> = {
     rowNextA11y: '{{type}}: {{title}}, {{date}}. Next: {{next}}',
     rowNextOverdueA11y: '{{type}}: {{title}}, {{date}}. Next: {{next}}, {{when}}',
     remindersOn: 'Reminders: on',
+    pausedLost:
+      "Reminders are paused while {{name}}'s missing alert is active. Anything that falls due meanwhile is not reminded again: check here after the reunion.",
     remindersOff: 'Reminders: off',
     remindersAppOnly: 'Reminders: in the app only (notifications are off on this phone)',
     seeAllUpcoming: 'See all upcoming care',
@@ -162,6 +164,7 @@ export const health: DeepStringify<typeof ptHealth> = {
     remindersError: 'Could not change reminders. Try again.',
     markDone: 'Mark as done',
     markDoneA11y: 'Mark {{title}} as done',
+    pausedRow: 'Reminders paused: missing alert active',
     seeAll: 'See all',
     rowA11y: '{{animal}}: {{item}}, {{when}}',
   },

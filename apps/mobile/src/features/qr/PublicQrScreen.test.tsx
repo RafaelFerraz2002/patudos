@@ -72,3 +72,30 @@ describe('PublicQrScreen (DES-04)', () => {
     expect(position('FIND FORM')).toBeLessThan(position('Raça'));
   });
 });
+
+describe('PublicQrScreen owner line (final review FCODE-03)', () => {
+  it('an animal of a verified organization: owner with the badge and a link to its profile', async () => {
+    const orgPage: PublicQrPage = {
+      ...page,
+      animal: {
+        ...page.animal,
+        owner: {
+          ...page.animal.owner,
+          displayName: 'Associação Patas de Exemplo',
+          org: {
+            publicSlug: 'associacao-patas-de-exemplo',
+            kind: 'ASSOCIATION',
+            name: 'Associação Patas de Exemplo',
+          },
+        },
+      },
+    };
+    (usePublicQr as jest.Mock).mockReturnValue({ isPending: false, isError: false, data: orgPage });
+    await render(<PublicQrScreen />);
+
+    expect(screen.getByText('De Associação Patas de Exemplo')).toBeTruthy();
+    expect(
+      screen.getByLabelText('De Associação Patas de Exemplo, Organização verificada'),
+    ).toBeTruthy();
+  });
+});

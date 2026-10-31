@@ -42,8 +42,8 @@ export const copy = {
   },
   form: {
     honeypot: 'Não preenchas este campo',
-    pickerLabel: 'Mapa para marcar o local: clica para pôr o marcador',
-    pickerHint: 'Clica no mapa para marcar o local.',
+    pickerLabel: 'Mapa para marcar o local: toca para pôr o marcador',
+    pickerHint: 'Toca no mapa para marcar o local.',
     pinSet: 'Local marcado ({{lat}}, {{lng}}).',
     locating: 'A obter a tua localização…',
     pickOnMap: 'Escolher no mapa',

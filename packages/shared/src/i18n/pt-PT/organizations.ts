@@ -46,7 +46,7 @@ export const org = {
     contactEmail: 'Email de contacto',
     contactEmailHint: 'Fica público. O email da tua conta nunca é mostrado.',
     openingHours: 'Horário',
-    openingHoursHint: 'Por exemplo: Seg–Sex 10h–18h',
+    openingHoursHint: 'Por exemplo: Seg–Sex 10:00–18:00 · Sáb 10:00–13:00',
     logo: 'Logótipo',
     logoAdd: 'Adicionar logótipo',
     logoChange: 'Mudar logótipo',

@@ -520,7 +520,17 @@ describe('auth (e2e)', () => {
   });
 
   it('resets the password with the emailed code and invalidates old sessions', async () => {
-    const { email, tokens } = await registerUser(app);
+    const prisma = app.get(PrismaService);
+    const { user, email, tokens } = await registerUser(app);
+    // A phone signed in before the reset (possibly the intruder's) keeps no push device.
+    await http()
+      .post('/v1/me/devices')
+      .set({ Authorization: `Bearer ${tokens.accessToken}` })
+      .send({
+        expoPushToken: 'ExponentPushToken[e2e-before-reset]',
+        platform: 'android',
+      })
+      .expect(201);
 
     await http().post('/v1/auth/password/forgot').send({ email }).expect(202);
     // Unknown emails get the same answer.
@@ -547,6 +557,7 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/password/reset')
       .send({ email, code, newPassword: 'brand-new-password' })
       .expect(204);
+    expect(await prisma.device.count({ where: { userId: user.id } })).toBe(0);
     // Code is single-use.
     await http()
       .post('/v1/auth/password/reset')

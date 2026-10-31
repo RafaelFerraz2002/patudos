@@ -40,6 +40,7 @@ import { PhotoCarousel } from '@/features/posts/PhotoCarousel';
 import { ReportSheet } from '@/features/posts/ReportSheet';
 import { sexContext } from '@/i18n/sex-context';
 import { MIN_TOUCH, radius, spacing, useTheme } from '@/theme';
+import { UserName } from '@/components/ui/UserName';
 
 export default function AlertDetailScreen() {
   const { t } = useTranslation();
@@ -244,9 +245,12 @@ function AlertDetail({
           <Text style={[styles.muted, { color: colors.muted }]}>
             {alertAnimalAttributes(alert.animal, t, i18n.language)}
           </Text>
-          <Text style={[styles.muted, { color: colors.muted }]}>
-            {t('animals.detail.ownerLine', { name: alert.owner.displayName })}
-          </Text>
+          <UserName
+            user={alert.owner}
+            format={(name) => t('animals.detail.ownerLine', { name })}
+            style={{ ...styles.muted, fontWeight: '400', color: colors.muted }}
+            numberOfLines={2}
+          />
           {actions.notice ? <Notice kind={actions.notice.kind} text={actions.notice.text} /> : null}
           {isOwner && active ? (
             // While it is lost, sharing is what helps most: the main action, right under the name.

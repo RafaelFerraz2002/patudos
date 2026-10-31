@@ -8,6 +8,7 @@ import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Notice } from '@/components/ui/Notice';
 import { StateView } from '@/components/ui/StateView';
 import { TextLink } from '@/components/ui/TextLink';
 import { formatCalendarDate, formatWeight } from '@/lib/format';
@@ -23,6 +24,8 @@ const TAB_UPCOMING_MAX = 5;
 
 interface Props {
   animal: { id: string; name: string };
+  /** The animal has an ACTIVE alert: reminders are paused (decision 175), and the tab says so. */
+  lost?: boolean;
 }
 
 /**
@@ -30,7 +33,7 @@ interface Props {
  * registo", the state of the reminders and the history filtered by type. Owner-only: the animal
  * screen only renders it for the owner, and the API answers 404 to anyone else.
  */
-export function HealthTab({ animal }: Props) {
+export function HealthTab({ animal, lost = false }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const today = localTodayIso(new Date());
@@ -44,6 +47,11 @@ export function HealthTab({ animal }: Props) {
 
   return (
     <View testID="health-tab" style={styles.tab}>
+      {lost ? (
+        <View testID="health-paused-lost">
+          <Notice kind="info" text={t('health.list.pausedLost', { name: animal.name })} />
+        </View>
+      ) : null}
       <UpcomingSection
         animalId={animal.id}
         today={today}

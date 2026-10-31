@@ -30,10 +30,12 @@ export function FoundCard({ report, onPress, showDistance, showHeldAt = true }: 
   const custody = t(`found.form.custody${report.custody}`);
   const colours = report.colors.map((c) => t(`animals.colors.${c}`)).join(', ');
   // Never on my own reports: an organization does not need to be told the animal is with it.
+  const heldByOrg = Boolean(report.heldAt) && !report.isMine;
   const heldAt =
-    showHeldAt && report.heldAt && !report.isMine
-      ? t('org.heldAt', { name: report.heldAt.name })
-      : null;
+    showHeldAt && heldByOrg && report.heldAt ? t('org.heldAt', { name: report.heldAt.name }) : null;
+  // The finder's own custody label ("Está comigo") is first person: in the organization's own
+  // list, read by a visitor, it would point at the visitor. There the date alone says enough.
+  const custodyLine = heldByOrg ? null : custody;
   const distance =
     showDistance && report.distanceKm !== undefined
       ? t('alerts.detail.distance', { km: formatKm(report.distanceKm, i18n.language) })
@@ -47,7 +49,7 @@ export function FoundCard({ report, onPress, showDistance, showHeldAt = true }: 
         t(`found.status.${report.status}`),
         colours,
         when,
-        heldAt ? `${heldAt}, ${t('org.badge.a11y')}` : custody,
+        heldAt ? `${heldAt}, ${t('org.badge.a11y')}` : custodyLine,
         distance,
       ]
         .filter(Boolean)
@@ -85,7 +87,7 @@ export function FoundCard({ report, onPress, showDistance, showHeldAt = true }: 
           {colours}
         </Text>
         <Text style={[styles.meta, { color: colors.muted }]} numberOfLines={1}>
-          {heldAt ? when : [when, custody].join(' · ')}
+          {custodyLine ? [when, custodyLine].join(' · ') : when}
         </Text>
         {heldAt ? (
           <View style={styles.heldAt} testID="found-card-held-at">
