@@ -31,7 +31,17 @@ O que tem de existir antes de abrir a Play Console:
     **assinatura da Play** (Play Console → Integridade da app), não só ao da chave de upload — senão os mapas
     ficam em branco nas instalações vindas da loja;
   - `google-services.json` de produção (`GOOGLE_SERVICES_JSON` como ficheiro secreto do EAS) e `EXPO_PROJECT_ID`;
-  - `WEB_HOST` (App Link da coleira, `app.config.ts:15`).
+  - `WEB_HOST` (App Link da coleira, `app.config.ts:15`);
+  - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (o ID do cliente **Web** do Google; só se "Continuar com o Google" for
+    lançado — ver o ponto seguinte).
+- [ ] **Entrar com o Google** (opcional; `docs/testar-no-telemovel.md` §12): no mesmo projeto Google Cloud, o ecrã
+      de consentimento OAuth **publicado em produção** (em "Testing" só os utilizadores de teste entram), um cliente
+      OAuth **Android** para cada SHA-1 — chave de upload **e** chave de assinatura da Play (Play Console →
+      Integridade da app) — senão quem instala pela loja recebe "Não foi possível entrar com o Google"
+      (`DEVELOPER_ERROR`) com o botão à vista; o ID do cliente Web em `GOOGLE_OAUTH_CLIENT_IDS` no `.env.prod` e em
+      `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no ambiente EAS `production`; a API tem de chegar a `www.googleapis.com`
+      (certificados). Confirmar com `curl https://<API>/v1/auth/providers` → `{"google":true}`. Sem Google, deixar as
+      duas variáveis vazias **e** tirar "OAuth" do Data safety (§5).
 - [ ] **Conta de revisão** criada na API de produção (§4) — a app pede login para quase tudo.
 - [ ] **Locais OSM importados em produção** (`docs/operacoes.md` §10: `--dry-run` primeiro, depois a importação) —
       sem isso "Encontra os veterinários, abrigos e canis mais próximos" da ficha mostra uma lista vazia (no
@@ -229,7 +239,7 @@ partilha (publicar, mostrar o telefone no chat) e obrigações legais. Por isso 
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | A app recolhe ou partilha algum dos tipos de dados obrigatórios?                            | **Sim**                                                                                                                                                                                                                                                                   | §5.2                                                                                                                    |
 | Todos os dados recolhidos são encriptados em trânsito?                                      | **Sim** — API, fotos e web atrás do Caddy com HTTPS; push pela Expo em HTTPS. **Confirmar** que `EXPO_PUBLIC_API_URL` e `S3_PUBLIC_ENDPOINT` de produção são `https://`                                                                                                   | `docker-compose.prod.yml:9-26`; `notifications/push.service.ts:56` (`expo-server-sdk`)                                  |
-| Métodos de criação de conta                                                                 | **Nome de utilizador e palavra-passe** (email + palavra-passe) e **OAuth** ("Iniciar sessão com o Google"; só aparece com `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` na app e `GOOGLE_OAUTH_CLIENT_IDS` na API)                                                                   | `auth/auth.service.ts` (`register`, `signInWithGoogle`)                                                                 |
+| Métodos de criação de conta                                                                 | **Nome de utilizador e palavra-passe** (email + palavra-passe) e **OAuth** ("Iniciar sessão com o Google"; só aparece com `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` na app e `GOOGLE_OAUTH_CLIENT_IDS` na API — declarar "OAuth" só se o build de produção o tiver ligado, §1)   | `auth/auth.service.ts` (`register`, `signInWithGoogle`)                                                                 |
 | URL para pedir o apagamento da conta                                                        | `https://<WEB_HOST>/privacidade#apagar-conta` — secção destacada que nomeia "Patudos", explica o caminho na app, o pedido por email sem app, o que é apagado e o que fica ([requisitos da Play](https://support.google.com/googleplay/android-developer/answer/13327111)) | `apps/web/src/lib/legal/privacy.ts` (secção `apagar-conta`); `users/users.service.ts:164-191`                           |
 | Os utilizadores podem pedir que alguns ou todos os dados sejam apagados sem apagar a conta? | **Sim** — na app (publicações, comentários, animais com alertas e boletim, registos do boletim, organização, zona de alertas) e, para o resto, pelo mesmo URL/email                                                                                                       | `posts.service.ts:252`, `animals.service.ts:184`, `health-booklet.controller.ts:87`, `my-organization.controller.ts:71` |
 | Revisão de segurança independente                                                           | Não                                                                                                                                                                                                                                                                       | —                                                                                                                       |
@@ -277,7 +287,7 @@ Notas:
 - Se o Sentry ficar desligado em produção, os registos de falhas e o diagnóstico continuam declarados por causa do
   SDK do Google Maps.
 - "Continuar com o Google" não acrescenta tipos de dados: o email, o nome e os IDs de utilizador já estão declarados
-  (decisão 252). O Patudos não guarda tokens do Google nem a fotografia, e o servidor não envia dados à Google (só
+  (decisão 252). O Patudos não guarda tokens do Google nem a fotografia (o endereço dela vem no token e é descartado), e o servidor não envia dados à Google (só
   descarrega os certificados públicos). O SDK Google Sign-In (Google Play services auth) tem a sua própria divulgação:
   **TODO do responsável** confirmar na documentação da Google se declara recolha própria (§8, ponto 24) — a pesquisa
   de 30-10-2026 só encontrou a divulgação dos SDKs base dos Play services, que não recolhem dados.
@@ -390,7 +400,10 @@ Fora das páginas:
         of IP Addresses" ligado nos três projetos (G11) — ou desligar o Sentry e tirá-lo da política e do Data
         safety.
 17. [ ] Chave Google Maps de produção restrita ao pacote e ao SHA-1 da assinatura da Play; `google-services.json` e
-        `EXPO_PROJECT_ID` de produção; `EXPO_PUBLIC_WEB_URL` e `WEB_HOST` no ambiente EAS `production`.
+        `EXPO_PROJECT_ID` de produção; `EXPO_PUBLIC_WEB_URL` e `WEB_HOST` no ambiente EAS `production`. Com
+        "Continuar com o Google": ecrã de consentimento publicado, clientes Android para o SHA-1 de upload e o da
+        assinatura da Play, `GOOGLE_OAUTH_CLIENT_IDS` no `.env.prod`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no EAS
+        `production` e `curl …/v1/auth/providers` → `{"google":true}` (§1).
 18. [ ] Conta de programador Google Play, `[CONTA DE REVISÃO]` em produção, 12+ testadores durante 14 dias seguidos.
 19. [ ] **Decisão 200 (Sentry da app sem query strings nem migalhas de toque/consola) tem de estar em `main`** antes
         de ligar o `EXPO_PUBLIC_SENTRY_DSN` em produção: a política diz que o Sentry não recebe localização nem
@@ -406,4 +419,6 @@ Fora das páginas:
         atual, por isso guardar no repositório (o histórico do git chega) o texto de cada versão publicada.
 24. [ ] **Entrar com o Google** (`docs/superpowers/plans/2026-10-30-google-sign-in.md` §12): no Data safety, método
         de conta "OAuth"; confirmar se o SDK Google Sign-In (`play-services-auth`) declara recolha própria; o jurista
-        revê o texto novo da política (`apagar-conta`, `dados`, `partilha`, `transferencias`).
+        revê o texto novo da política (`apagar-conta`, `dados`, `partilha`, `transferencias`), incluindo o que o
+        token do Google traz e não guardamos (fotografia, domínio Workspace) e a palavra-passe apagada ao ligar
+        (decisão 265).

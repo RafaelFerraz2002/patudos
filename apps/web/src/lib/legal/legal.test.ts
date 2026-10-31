@@ -122,10 +122,18 @@ describe('privacy policy', () => {
     expect(deletion).toMatch(/se entraste com o Google, com a tua conta Google/);
     expect(deletion).toContain('a ligação à tua conta Google');
     expect(deletion).toMatch(/não apaga a tua conta Google/);
-    expect(deletion).toContain('myaccount.google.com');
+    expect(documentLinks(privacyPolicy)).toContain('https://myaccount.google.com/connections');
     const data = sectionText(privacyPolicy, 'dados');
     expect(data).toContain('Conta Google ligada');
-    expect(data).toMatch(/não recebemos a fotografia/);
+    // The ID token carries the photo URL and, for Workspace, the domain (review CODE-5/PROD-7).
+    expect(data).toMatch(/fotografia de perfil, que não usamos nem guardamos/);
+    expect(data).toMatch(/domínio da organização/);
+    expect(data).not.toMatch(/não recebemos a fotografia/);
+    // Linking drops a password set before (decision 265) and the email says so.
+    expect(data).toMatch(
+      /apagamos essa palavra-passe, terminamos as outras sessões e avisamos-te por email/,
+    );
+    expect(sectionText(privacyPolicy, 'partilha')).toContain('aviso de ligação ao Google');
     expect(data).toMatch(/Se entraste só com o Google, não há palavra-passe/);
     const sharing = sectionText(privacyPolicy, 'partilha');
     expect(sharing).toContain('Iniciar sessão com o Google');

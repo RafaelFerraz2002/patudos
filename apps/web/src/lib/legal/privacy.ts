@@ -93,9 +93,14 @@ export const privacyPolicy: LegalDocument = {
           'a página e o pedido da tua organização, se tiveres um;',
           'as mensagens que enviaste, em todas as conversas, e as notificações de mensagem com o teu nome que outras pessoas receberam. As conversas que começaram num alerta, num registo de animal encontrado ou numa coleira teus são apagadas por inteiro, também para a outra pessoa.',
         ]),
-        p(
-          'Apagar a conta Patudos não apaga a tua conta Google; podes retirar o acesso do Patudos em myaccount.google.com → Segurança.',
-        ),
+        p([
+          'Apagar a conta Patudos não apaga a tua conta Google; podes retirar o acesso do Patudos em ',
+          {
+            href: 'https://myaccount.google.com/connections',
+            text: 'myaccount.google.com/connections',
+          },
+          '.',
+        ]),
         p('O que fica, sem te identificar:'),
         list([
           'Os avistamentos e os "Tenho este animal" que deixaste nos alertas de outras pessoas, e o que registaste na página da coleira de um animal de outra pessoa, ficam para o dono desse animal saber que alguém o viu ou o teve — mas anonimizados: sem ligação à tua conta, sem nota, mensagem, telefone nem hash do endereço IP, e com o local trocado pelo ponto aproximado (na coleira, sem local nenhum).',
@@ -128,7 +133,7 @@ export const privacyPolicy: LegalDocument = {
         dataTable('Conta', [
           [
             'Email',
-            'Iniciar sessão e recuperar a palavra-passe. Só é mostrado a outra pessoa no chat se ligares a partilha nessa conversa, e aos administradores quando analisam um pedido de organização.',
+            'Iniciar sessão, recuperar a palavra-passe e avisar-te quando a conta é ligada ao Google. Só é mostrado a outra pessoa no chat se ligares a partilha nessa conversa, e aos administradores quando analisam um pedido de organização.',
             CONTRACT,
             WHILE_ACCOUNT,
           ],
@@ -140,13 +145,13 @@ export const privacyPolicy: LegalDocument = {
           ],
           [
             'Palavra-passe',
-            'Autenticação. Guardamos só um hash (argon2id), nunca a palavra-passe. Se entraste só com o Google, não há palavra-passe.',
+            "Autenticação. Guardamos só um hash (argon2id), nunca a palavra-passe. Se entraste só com o Google, não há palavra-passe. Se ligares o Google a uma conta que já tinha palavra-passe, apagamos essa palavra-passe, terminamos as outras sessões e avisamos-te por email; podes definir outra em 'Esqueci-me da palavra-passe'.",
             CONTRACT,
             WHILE_ACCOUNT,
           ],
           [
             "Conta Google ligada (se usares 'Continuar com o Google')",
-            'Identificador da tua conta Google, para te reconhecer quando entras. Recebemos também o email, se está confirmado e o nome; não recebemos a fotografia nem acesso a mais nada da tua conta Google.',
+            'Identificador da tua conta Google, para te reconhecer quando entras. Recebemos também o email, a indicação de que o Google o confirmou, o nome e, em contas Google Workspace, o domínio da organização (usado para decidir se ligamos a uma conta Patudos com o mesmo email, e não guardado). O token do Google traz ainda o endereço da tua fotografia de perfil, que não usamos nem guardamos. Não temos acesso a mais nada da tua conta Google.',
             CONTRACT,
             WHILE_ACCOUNT,
           ],
@@ -449,8 +454,8 @@ export const privacyPolicy: LegalDocument = {
             ],
             [
               '[FORNECEDOR DE EMAIL]',
-              'O teu email e o código de recuperação da palavra-passe.',
-              'Quando pedes para repor a palavra-passe',
+              'O teu email, o código de recuperação da palavra-passe e o aviso de ligação ao Google.',
+              'Quando pedes para repor a palavra-passe ou ligas a conta ao Google',
               'Subcontratante',
             ],
             [
@@ -544,7 +549,7 @@ export const privacyPolicy: LegalDocument = {
           'Registos técnicos do servidor: 14 dias, no máximo.',
           'Cópias de segurança da base de dados: 14 dias no servidor; [PRAZO DA CÓPIA EXTERNA] na cópia fora do servidor.',
           'Relatórios de erro (Sentry): [PRAZO DO SENTRY].',
-          'Email de recuperação da palavra-passe: o prazo de conservação do [FORNECEDOR DE EMAIL].',
+          'Emails de recuperação da palavra-passe e de aviso de ligação ao Google: o prazo de conservação do [FORNECEDOR DE EMAIL].',
         ]),
       ],
     },
