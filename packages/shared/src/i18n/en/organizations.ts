@@ -48,7 +48,7 @@ export const org: DeepStringify<typeof ptOrg> = {
     contactEmail: 'Contact email',
     contactEmailHint: 'This is public. Your account email is never shown.',
     openingHours: 'Opening hours',
-    openingHoursHint: 'For example: Mon–Fri 10am–6pm',
+    openingHoursHint: 'For example: Mon–Fri 10:00–18:00 · Sat 10:00–13:00',
     logo: 'Logo',
     logoAdd: 'Add a logo',
     logoChange: 'Change logo',

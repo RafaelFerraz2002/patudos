@@ -47,7 +47,8 @@ const TITLE = 'Leva-o a um veterinário para ler o microchip';
 const LOCATE = 'Ver veterinários perto de mim';
 const CALL_FIRST = 'Liga antes de ires para confirmar que estão abertos e que leem o microchip.';
 const ERROR = 'Não foi possível carregar os locais.';
-const DENIED = 'Não conseguimos saber onde estás. Verifica a permissão de localização do browser.';
+const DENIED =
+  'Não conseguimos saber onde estás. Verifica a permissão de localização do navegador.';
 
 const fetchMock = vi.fn<typeof fetch>();
 const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>();
@@ -120,7 +121,7 @@ describe('FoundGuidance', () => {
     expect(directions?.getAttribute('target')).toBe('_blank');
     expect(directions?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(directions?.getAttribute('aria-label')).toMatch(
-      /^Direções para Associação Patas de Exemplo/,
+      /^Como chegar a Associação Patas de Exemplo/,
     );
 
     // An OSM place: its own kind, no profile link, no badge, no "Ligar" without a phone.

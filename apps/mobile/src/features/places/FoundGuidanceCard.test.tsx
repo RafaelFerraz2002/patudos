@@ -175,18 +175,18 @@ describe('FoundGuidanceCard', () => {
     expect(openURL).toHaveBeenCalledWith('tel:+351200000101');
     expect(
       screen.getByRole('button', {
-        name: 'Direções para Gatil Associativo Imaginário de Amarante',
+        name: 'Como chegar a Gatil Associativo Imaginário de Amarante',
       }),
     ).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Direções para / })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Como chegar a / })).toHaveLength(2);
   });
 
-  it('"Direções" opens the maps app at the place', async () => {
+  it('"Como chegar" opens the maps app at the place', async () => {
     api.guidance.mockResolvedValue(page([osmVet]));
     await renderCard();
     await screen.findByTestId('found-guidance-list');
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Direções para Clínica Veterinária Exemplo da Boavista' }),
+      screen.getByRole('button', { name: 'Como chegar a Clínica Veterinária Exemplo da Boavista' }),
     );
     expect(openURL).toHaveBeenCalledWith(
       Platform.OS === 'ios'

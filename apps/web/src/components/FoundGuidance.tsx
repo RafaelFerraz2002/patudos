@@ -76,7 +76,7 @@ function initialState(
 /**
  * "Leva-o a um veterinário para ler o microchip": why, then the nearest verified organizations
  * and OpenStreetMap vets/shelters (nearest first) with the phone number, "Ligar" and
- * "Direções", under a title that says where the distances are from. The visitor's position is
+ * "Como chegar", under a title that says where the distances are from. The visitor's position is
  * asked for only on a tap, sent by POST, cut to ~110 m and stored nowhere (R11).
  */
 export function FoundGuidance({

@@ -509,7 +509,7 @@ export const privacyPolicy: LegalDocument = {
           ],
         },
         p(
-          'Quando tocas em "Direções", o local de destino abre na app ou no site de mapas que escolheres; a partir daí aplica-se a política desse serviço.',
+          'Quando tocas em "Como chegar", o local de destino abre na app ou no site de mapas que escolheres; a partir daí aplica-se a política desse serviço.',
         ),
         p(
           'Podemos ter de comunicar dados às autoridades quando a lei o exigir (artigo 6.º, n.º 1, alínea c), do RGPD).',

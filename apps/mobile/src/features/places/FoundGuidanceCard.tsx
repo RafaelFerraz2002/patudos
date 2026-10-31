@@ -42,7 +42,7 @@ interface Props {
 
 /**
  * "Leva-o a um veterinário para ler o microchip": why, then the nearest verified organizations
- * and OpenStreetMap vets/shelters (nearest first) with "Ligar" and "Direções" — the first 3,
+ * and OpenStreetMap vets/shelters (nearest first) with "Ligar" and "Como chegar" — the first 3,
  * the rest behind "Ver mais locais". The title and why need no network; offline (NetInfo) the
  * list waits and loads when the connection comes back (R10).
  */
