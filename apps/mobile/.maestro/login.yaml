@@ -1,5 +1,6 @@
 # Sign in with a seed account (pnpm seed). Also the first step of the other flows.
-# testIDs: tab-lost-found, lost-found-lost-cta, login-email, login-password, login-submit
+# testIDs: tab-lost-found, lost-found-lost-cta, login-email, login-password, login-submit,
+# google-sign-in (must be absent: the emulator build runs without EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID)
 # Parameters EMAIL, PASSWORD, DISPLAY_NAME (default: Rui Costa, patudos123). They have no `env:`
 # block on purpose: a flow's own env value wins over the caller's (runFlow env or `maestro -e`),
 # which made qr.yaml sign in as Rui instead of Ana. Defaults are applied inline instead.
@@ -12,6 +13,13 @@ name: Login with a seed account
     id: tab-lost-found
 - tapOn:
     id: lost-found-lost-cta
+- extendedWaitUntil:
+    visible:
+      id: login-submit
+    timeout: 10000
+# No Google client ID in this build: "Continuar com o Google" stays hidden (decision 246).
+- assertNotVisible:
+    id: google-sign-in
 - tapOn:
     id: login-email
 - inputText: "${typeof EMAIL === 'undefined' ? 'rui.costa@patudos.dev' : EMAIL}"
