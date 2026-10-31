@@ -192,14 +192,12 @@ describe('AuthService.signInWithGoogle', () => {
         },
       }),
     );
-    // Every session ends inside the link's transaction, access tokens included (269).
+    // Every session ends inside the link's transaction, access tokens and push devices
+    // included (269, 270).
     expect(tokens.revokeAllForUser).toHaveBeenCalledWith(USER_ID, prisma);
     expect(prisma.passwordResetCode.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER_ID, usedAt: null } }),
     );
-    expect(prisma.device.deleteMany).toHaveBeenCalledWith({
-      where: { userId: USER_ID },
-    });
     await flushBackgroundJobs();
     expect(mail.sendGoogleLinked).toHaveBeenCalledWith(
       'ana@gmail.com',
