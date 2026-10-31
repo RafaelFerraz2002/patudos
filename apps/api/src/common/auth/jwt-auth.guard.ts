@@ -56,13 +56,15 @@ export class JwtAuthGuard implements CanActivate {
       );
     }
 
-    // One indexed lookup per request so deletions/suspensions take effect immediately.
+    // One indexed lookup per request so deletions, suspensions and revoked sessions take effect
+    // immediately.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: {
         id: true,
         role: true,
         status: true,
+        tokenVersion: true,
         organization: { select: { verificationStatus: true } },
       },
     });
@@ -79,6 +81,16 @@ export class JwtAuthGuard implements CanActivate {
         AUTH_ERROR_CODES.ACCOUNT_SUSPENDED,
         HttpStatus.FORBIDDEN,
         'Account suspended',
+      );
+    }
+    // Every session was revoked after this token was issued (password reset, Google link,
+    // suspension: decision 269). A token without the claim predates it and counts as 0.
+    if ((payload.tv ?? 0) !== user.tokenVersion) {
+      if (isPublic) return true;
+      throw new AppError(
+        COMMON_ERROR_CODES.UNAUTHORIZED,
+        HttpStatus.UNAUTHORIZED,
+        'Access token revoked',
       );
     }
 

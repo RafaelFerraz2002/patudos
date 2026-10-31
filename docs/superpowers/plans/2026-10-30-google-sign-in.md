@@ -129,7 +129,9 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 233–2
   vem do i18n pelo código (`CLAUDE.md`). **Ao ligar** (revisão, decisão 265): o registo nunca verifica o email, por
   isso a palavra-passe de uma conta encontrada pelo email pode ser de quem registou o endereço de outra pessoa
   (_pre-account hijacking_). Na mesma transação da ligação: `passwordHash = null`, códigos de recuperação abertos
-  usados, todos os refresh tokens revogados e os `Device` da conta apagados; depois da resposta, um email ao dono
+  usados, todas as sessões terminadas (`TokenService.revokeAllForUser`: refresh tokens revogados e
+  `User.tokenVersion` incrementado, por isso os access tokens já emitidos dão 401 logo — decisão 269) e os
+  `Device` da conta apagados; depois da resposta, um email ao dono
   da caixa explica que a palavra-passe foi removida e como definir outra ("Esqueci-me da palavra-passe").
 - **R6 Conta nova exige email verificado; o email da conta não segue o Google** (238) — `emailVerified` falso numa
   conta nova → 403 `GOOGLE_EMAIL_UNVERIFIED` (raro: o Google verifica o email ao criar a conta). Um email verificado
@@ -532,8 +534,9 @@ parágrafo "Apagar conta": `DELETE /v1/me` com password **ou** confirmação Goo
    `user.id`, sem segunda identidade, email da conta inalterado.
 4. **Ligar email verificado**: `registerUser` com `x@gmail.com`; token com `X@Gmail.com` verificado → 200 mesmo
    id, `authMethods = ['GOOGLE']`. Workspace (`empresa.pt` + `hd`) verificado → liga. Depois de ligar (265): a
-   palavra-passe antiga dá `INVALID_CREDENTIALS`, o refresh token antigo 401, nenhum `Device` nem código de
-   recuperação aberto, a nova sessão funciona e chega o email do aviso.
+   palavra-passe antiga dá `INVALID_CREDENTIALS`, o refresh token antigo 401, o access token antigo 401 em
+   `GET /me` e em `POST /me/devices` (269), nenhum `Device` nem código de recuperação aberto, a nova sessão
+   funciona e chega o email do aviso.
 5. **Recusar email não verificado**: gmail com `emailVerified: false` → 409 `GOOGLE_LINK_REQUIRES_PASSWORD`, nenhuma
    `AuthIdentity`; `ana@empresa.pt` verificado sem `hd` → 409 igual.
 6. **Conta nova com email não verificado** → 403 `GOOGLE_EMAIL_UNVERIFIED`.
@@ -553,7 +556,8 @@ parágrafo "Apagar conta": `DELETE /v1/me` com password **ou** confirmação Goo
     email desconhecido (`INVALID_CREDENTIALS`, mesma mensagem).
 15. **Recuperar palavra-passe** numa conta só-Google: `forgot` → código no Mailpit → `reset` → login com a
     palavra-passe nova funciona; `GET /me` → `authMethods = ['PASSWORD', 'GOOGLE']`.
-16. **Refresh** de uma sessão Google → 200 (nada muda no `TokenService`).
+16. **Refresh** de uma sessão Google → 200 (nada muda no `TokenService` por causa do Google; a versão de sessão
+    da decisão 269 vale para todas as sessões).
 17. **Export**: `user.linkedAccounts = [{ provider: 'GOOGLE', subject, createdAt }]`, sem `token`/`idToken` em lado
     nenhum do JSON.
 

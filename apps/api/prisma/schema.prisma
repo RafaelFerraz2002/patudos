@@ -52,6 +52,9 @@ model User {
   termsAcceptedAt DateTime?
   /// LEGAL_VERSION (YYYY-MM-DD) shown at registration; one of LEGAL_VERSIONS.
   termsVersion    String?
+  /// Session epoch (decision 269): carried as the `tv` claim of access tokens and stamped on
+  /// refresh tokens; bumped (TokenService.revokeAllForUser) whenever every session must end.
+  tokenVersion    Int         @default(0)
   avatarPhotoId   String?     @db.Uuid
   avatarPhoto     Photo?      @relation("UserAvatar", fields: [avatarPhotoId], references: [id], onDelete: SetNull)
   createdAt       DateTime    @default(now())
@@ -161,6 +164,8 @@ model RefreshToken {
   createdAt    DateTime  @default(now())
   revokedAt    DateTime?
   replacedById String?   @db.Uuid
+  /// User.tokenVersion when issued; a row older than the user's version never rotates (269).
+  tokenVersion Int       @default(0)
 
   @@index([familyId])
   @@index([userId])

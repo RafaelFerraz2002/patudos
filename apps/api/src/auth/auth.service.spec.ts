@@ -51,7 +51,6 @@ function setup(
       create: vi.fn(),
       update: vi.fn(),
     },
-    refreshToken: { updateMany: vi.fn() },
     passwordResetCode: { updateMany: vi.fn() },
     device: { deleteMany: vi.fn() },
     // Interactive transactions run against the same mocks.
@@ -65,7 +64,10 @@ function setup(
     privateInclude: {},
     toPrivateDto: vi.fn((u: { id: string }) => ({ id: u.id })),
   };
-  const tokens = { issue: vi.fn(async () => ({ accessToken: 'a' })) };
+  const tokens = {
+    issue: vi.fn(async () => ({ accessToken: 'a' })),
+    revokeAllForUser: vi.fn(async () => undefined),
+  };
   const config = { get: () => 15 } as unknown as ConfigService<Env, true>;
   const service = new AuthService(
     prisma as unknown as PrismaService,
@@ -172,7 +174,7 @@ describe('AuthService.signInWithGoogle', () => {
   });
 
   it('links dropping the password and other sessions, never touching the terms (265)', async () => {
-    const { service, prisma, mail } = setup();
+    const { service, prisma, mail, tokens } = setup();
     prisma.user.findUnique.mockResolvedValue(userRow());
     prisma.user.update.mockResolvedValue(
       userRow({ email: 'ana@gmail.com', locale: 'pt-PT' }),
@@ -190,9 +192,8 @@ describe('AuthService.signInWithGoogle', () => {
         },
       }),
     );
-    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: USER_ID, revokedAt: null } }),
-    );
+    // Every session ends inside the link's transaction, access tokens included (269).
+    expect(tokens.revokeAllForUser).toHaveBeenCalledWith(USER_ID, prisma);
     expect(prisma.passwordResetCode.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER_ID, usedAt: null } }),
     );

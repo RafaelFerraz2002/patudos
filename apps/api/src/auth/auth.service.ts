@@ -252,9 +252,10 @@ export class AuthService {
    * Links Google to the account with its email (decision 265). Registration never verifies the
    * email, so a password already there may belong to whoever registered someone else's address
    * (pre-account hijacking): Google has just proven control of the inbox, so in the same
-   * transaction the password and open reset codes go, every refresh token is revoked and the
-   * account's push devices are dropped (this phone registers again after signing in). The
-   * owner can set a new password with "forgot password"; an email says so.
+   * transaction the password and open reset codes go, every session ends (refresh tokens and
+   * the access tokens already issued, decision 269) and the account's push devices are dropped
+   * (this phone registers again after signing in). The owner can set a new password with
+   * "forgot password"; an email says so.
    */
   private async linkGoogle(
     userId: string,
@@ -262,10 +263,9 @@ export class AuthService {
   ): Promise<PrivateUserRow> {
     const now = new Date();
     const user = await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      });
+      // Ends the access tokens already issued too, not only the refresh tokens (decision 269):
+      // otherwise the squatter's phone could register its push device again right away.
+      await this.tokens.revokeAllForUser(userId, tx);
       await tx.passwordResetCode.updateMany({
         where: { userId, usedAt: null },
         data: { usedAt: now },
@@ -381,10 +381,11 @@ export class AuthService {
       });
       if (claimed.count !== 1) return false;
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      // Every session ends with the new password, access tokens included (decision 269).
+      await this.tokens.revokeAllForUser(user.id, tx);
       return true;
     });
     if (!applied) throw invalidResetCode();
-    await this.tokens.revokeAllForUser(user.id);
   }
 }
 

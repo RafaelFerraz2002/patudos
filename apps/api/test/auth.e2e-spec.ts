@@ -1,4 +1,5 @@
 import { type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import {
   apiErrorSchema,
   authTokensSchema,
@@ -480,6 +481,44 @@ describe('auth (e2e)', () => {
     expect(results.filter((r) => r.status === 400)).toHaveLength(2);
   });
 
+  it('an access token without the version claim counts as version 0 (decision 269)', async () => {
+    // Tokens issued before the claim existed keep working until they expire, unless every
+    // session was revoked in the meantime.
+    const prisma = app.get(PrismaService);
+    const { user } = await registerUser(app);
+    const legacy = await app
+      .get(JwtService)
+      .signAsync({ sub: user.id, role: 'USER' }, { expiresIn: 60 });
+    const auth = { Authorization: `Bearer ${legacy}` };
+    await http().get('/v1/me').set(auth).expect(200);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    const res = await http().get('/v1/me').set(auth).expect(401);
+    expect(res.body.code).toBe('UNAUTHORIZED');
+  });
+
+  it('refuses to rotate a refresh token issued before every session was revoked (269)', async () => {
+    // A refresh that commits after "revoke all" scanned the rows leaves a live row behind; its
+    // version predates the bump, so it can never be rotated (and its access token is refused).
+    const prisma = app.get(PrismaService);
+    const { user, tokens } = await registerUser(app);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    const res = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: tokens.refreshToken })
+      .expect(401);
+    expect(res.body.code).toBe('INVALID_REFRESH_TOKEN');
+    await http()
+      .get('/v1/me')
+      .set({ Authorization: `Bearer ${tokens.accessToken}` })
+      .expect(401);
+  });
+
   it('resets the password with the emailed code and invalidates old sessions', async () => {
     const { email, tokens } = await registerUser(app);
 
@@ -518,7 +557,7 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/login')
       .send({ email, password: TEST_PASSWORD })
       .expect(401);
-    await http()
+    const fresh = await http()
       .post('/v1/auth/login')
       .send({ email, password: 'brand-new-password' })
       .expect(200);
@@ -526,5 +565,21 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/refresh')
       .send({ refreshToken: tokens.refreshToken })
       .expect(401);
+    // The access token issued before the reset ends now, not when it expires (decision 269).
+    const old = { Authorization: `Bearer ${tokens.accessToken}` };
+    const me = await http().get('/v1/me').set(old).expect(401);
+    expect(me.body.code).toBe('UNAUTHORIZED');
+    await http()
+      .post('/v1/me/devices')
+      .set(old)
+      .send({
+        expoPushToken: 'ExponentPushToken[e2e-reset]',
+        platform: 'android',
+      })
+      .expect(401);
+    await http()
+      .get('/v1/me')
+      .set({ Authorization: `Bearer ${fresh.body.tokens.accessToken}` })
+      .expect(200);
   });
 });

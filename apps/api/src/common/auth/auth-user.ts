@@ -11,4 +11,9 @@ export interface AuthUser {
 export interface AccessTokenPayload {
   sub: string;
   role: UserRole;
+  /**
+   * User.tokenVersion when issued (decision 269). Absent on tokens issued before the claim
+   * existed: those count as version 0.
+   */
+  tv?: number;
 }

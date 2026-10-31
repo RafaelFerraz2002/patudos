@@ -188,6 +188,22 @@ describe('auth: Google sign-in (e2e)', () => {
     expect(
       await prisma.device.count({ where: { userId: squatter.user.id } }),
     ).toBe(0);
+    // The squatter's access token ends with the link, so their phone cannot register again
+    // right after the purge (decision 269).
+    const me = await http().get('/v1/me').set(squatter.auth).expect(401);
+    expect(me.body.code).toBe('UNAUTHORIZED');
+    await http()
+      .post('/v1/me/devices')
+      .set(squatter.auth)
+      .send({ expoPushToken: pushToken, platform: 'android' })
+      .expect(401);
+    expect(
+      await prisma.device.count({ where: { userId: squatter.user.id } }),
+    ).toBe(0);
+    await http()
+      .get('/v1/me')
+      .set({ Authorization: `Bearer ${res.body.tokens.accessToken}` })
+      .expect(200);
     expect(
       await prisma.passwordResetCode.count({
         where: { userId: squatter.user.id, usedAt: null },
