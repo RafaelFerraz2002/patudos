@@ -2,6 +2,7 @@ import { type UpdateMeBody } from '@patudos/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { meApi } from '@/api/auth';
 import { useSession } from '@/auth/session-store';
+import { revokeGoogleAccess, signInWithGoogle } from '@/features/auth/google';
 import { meQueryKey } from '@/auth/use-me';
 import { useSentScans } from '@/features/qr/sent-scans-store';
 import { clearOutbox } from '@/offline/outbox-actions';
@@ -34,12 +35,25 @@ export function useUpdateMe() {
   });
 }
 
+/** How the person confirms the deletion: the password, or the linked Google account (decision 243). */
+export type DeleteAccountConfirmation = { password: string } | { google: true };
+
 export function useDeleteAccount() {
   const endSession = useEndSession();
   return useMutation({
-    mutationFn: async (password: string) => {
-      await meApi.delete(password);
+    /** `'cancelled'` when the Google account chooser was closed: nothing was deleted. */
+    mutationFn: async (confirm: DeleteAccountConfirmation): Promise<'deleted' | 'cancelled'> => {
+      if ('password' in confirm) {
+        await meApi.delete({ password: confirm.password });
+      } else {
+        const account = await signInWithGoogle();
+        if (!account) return 'cancelled';
+        await meApi.delete({ googleIdToken: account.idToken });
+        // Also takes Patudos off the Google account's authorised apps (decision 250).
+        await revokeGoogleAccess();
+      }
       await endSession();
+      return 'deleted';
     },
   });
 }

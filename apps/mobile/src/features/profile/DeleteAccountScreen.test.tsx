@@ -1,10 +1,13 @@
 import type { AuthTokens, PrivateUser } from '@patudos/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { meApi } from '@/api/auth';
+import { Linking } from 'react-native';
+import { authApi, meApi } from '@/api/auth';
 import { useSession } from '@/auth/session-store';
+import { googleWebClientId, revokeGoogleAccess, signInWithGoogle } from '@/features/auth/google';
 import { initI18n } from '@/i18n';
 import { useOutbox } from '@/offline/outbox-store';
+import { ApiClientError } from '@/api/client';
 import DeleteAccountScreen from '../../../app/profile/delete-account';
 
 jest.mock('expo-router', () => ({
@@ -12,8 +15,19 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
 }));
 jest.mock('@/api/auth', () => ({
+  authApi: { providers: jest.fn() },
   meApi: { get: jest.fn(), update: jest.fn(), delete: jest.fn(), export: jest.fn() },
 }));
+jest.mock('@/features/auth/google', () => {
+  const actual = jest.requireActual('@/features/auth/google');
+  return {
+    ...actual,
+    googleWebClientId: jest.fn(() => null),
+    signInWithGoogle: jest.fn(),
+    signOutOfGoogle: jest.fn(async () => {}),
+    revokeGoogleAccess: jest.fn(async () => {}),
+  };
+});
 jest.mock('@/api/client', () => {
   const actual = jest.requireActual('@/api/client');
   return { ...actual, apiFetch: jest.fn().mockResolvedValue(undefined) };
@@ -36,6 +50,8 @@ jest.mock('@/i18n/locale-storage', () => ({
 }));
 
 const api = meApi as jest.Mocked<typeof meApi>;
+const CLIENT_ID = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
+const ORIGINAL_WEB = process.env.EXPO_PUBLIC_WEB_URL;
 const tokens: AuthTokens = { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) };
 const user: PrivateUser = {
   id: '5f2b4d4e-0d8b-4f3c-9a2b-1c2d3e4f5a6b',
@@ -53,8 +69,18 @@ const user: PrivateUser = {
 };
 
 beforeAll(() => initI18n());
+afterAll(() => {
+  if (ORIGINAL_WEB === undefined) delete process.env.EXPO_PUBLIC_WEB_URL;
+  else process.env.EXPO_PUBLIC_WEB_URL = ORIGINAL_WEB;
+});
 beforeEach(() => {
   jest.clearAllMocks();
+  // The profile comes from the session store (GET /me stays pending).
+  api.get.mockReturnValue(new Promise(() => {}));
+  jest.mocked(googleWebClientId).mockReturnValue(null);
+  jest.mocked(authApi.providers).mockResolvedValue({ google: true });
+  jest.mocked(Linking.openURL).mockResolvedValue(true);
+  process.env.EXPO_PUBLIC_WEB_URL = 'http://10.0.2.2:3001';
   useSession.setState({ status: 'signedIn', tokens, user });
   useOutbox.setState({ items: [] });
   useOutbox.getState().enqueue({
@@ -90,7 +116,83 @@ describe('DeleteAccountScreen with unsent offline creations', () => {
     expect(api.delete).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByLabelText('Sair e apagar'));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('secret123'));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith({ password: 'secret123' }));
     await waitFor(() => expect(useOutbox.getState().items).toEqual([]));
+  });
+});
+
+function googleOn() {
+  jest.mocked(googleWebClientId).mockReturnValue(CLIENT_ID);
+}
+
+describe('DeleteAccountScreen by sign-in method', () => {
+  it('password account: the password form, no Google', async () => {
+    googleOn();
+    await renderScreen();
+    expect(screen.getByLabelText('Palavra-passe')).toBeTruthy();
+    expect(screen.queryByTestId('delete-account-google')).toBeNull();
+    expect(screen.queryByTestId('delete-account-use-google')).toBeNull();
+  });
+
+  it('Google-only account: confirms with Google, deletes with the token, revokes, signs out', async () => {
+    googleOn();
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
+    jest
+      .mocked(signInWithGoogle)
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'carla@gmail.com' });
+    api.delete.mockResolvedValue(undefined);
+    await renderScreen();
+    expect(screen.queryByLabelText('Palavra-passe')).toBeNull();
+    const button = await screen.findByTestId('delete-account-google');
+    expect(
+      screen.getByText('Para confirmar, escolhe a conta Google ligada ao Patudos.'),
+    ).toBeTruthy();
+    expect(button.props.accessibilityLabel).toBe('Confirmar com o Google e apagar');
+
+    await fireEvent.press(button);
+    expect(screen.getByText('Tens 1 envio por fazer')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Sair e apagar'));
+
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith({ googleIdToken: 'g'.repeat(40) }));
+    await waitFor(() => expect(revokeGoogleAccess).toHaveBeenCalled());
+    await waitFor(() => expect(useSession.getState().status).toBe('signedOut'));
+  });
+
+  it('Google-only account: another Google account shows the mismatch error', async () => {
+    googleOn();
+    useOutbox.setState({ items: [] });
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
+    jest
+      .mocked(signInWithGoogle)
+      .mockResolvedValue({ idToken: 'h'.repeat(40), email: 'other@gmail.com' });
+    api.delete.mockRejectedValue(
+      new ApiClientError({ statusCode: 401, code: 'GOOGLE_ACCOUNT_MISMATCH', message: 'x' }),
+    );
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('delete-account-google'));
+    expect(
+      await screen.findByText('Essa não é a conta Google ligada a esta conta Patudos.'),
+    ).toBeTruthy();
+    expect(revokeGoogleAccess).not.toHaveBeenCalled();
+    expect(useSession.getState().status).toBe('signedIn');
+  });
+
+  it('Google-only account without Google available: notice and the deletion request link', async () => {
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
+    await renderScreen();
+    expect(screen.queryByTestId('delete-account-google')).toBeNull();
+    expect(screen.getByText(/Entrar com o Google está desligado/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('delete-account-request'));
+    expect(Linking.openURL).toHaveBeenCalledWith('http://10.0.2.2:3001/privacidade#apagar-conta');
+  });
+
+  it('both methods: the form, plus "Confirmar com o Google em vez disso"', async () => {
+    googleOn();
+    useSession.setState({ user: { ...user, authMethods: ['PASSWORD', 'GOOGLE'] } });
+    await renderScreen();
+    expect(screen.getByLabelText('Palavra-passe')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Confirmar com o Google em vez disso'));
+    expect(screen.getByTestId('delete-account-google')).toBeTruthy();
+    expect(screen.queryByLabelText('Palavra-passe')).toBeNull();
   });
 });

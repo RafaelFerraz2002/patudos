@@ -9,7 +9,15 @@ import { apiFetch, ApiClientError } from '@/api/client';
 import { setRegisteredPushToken } from '@/notifications/push-token';
 import { dropPhotos } from '@/offline/outbox-photos';
 import { useOutbox } from '@/offline/outbox-store';
+import { revokeGoogleAccess, signInWithGoogle, signOutOfGoogle } from '@/features/auth/google';
 import { useDeleteAccount, useUpdateMe } from './use-profile-mutations';
+
+jest.mock('@/features/auth/google', () => ({
+  signInWithGoogle: jest.fn(),
+  signOutOfGoogle: jest.fn(async () => {}),
+  revokeGoogleAccess: jest.fn(async () => {}),
+  googleWebClientId: () => null,
+}));
 
 jest.mock('@/api/auth', () => ({
   meApi: { get: jest.fn(), update: jest.fn(), delete: jest.fn(), export: jest.fn() },
@@ -88,11 +96,11 @@ describe('useDeleteAccount', () => {
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
     await act(async () => {
-      result.current.mutate('secret123');
+      result.current.mutate({ password: 'secret123' });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(api.delete).toHaveBeenCalledWith('secret123');
+    expect(api.delete).toHaveBeenCalledWith({ password: 'secret123' });
     expect(useSession.getState()).toMatchObject({ status: 'signedOut', user: null });
     expect(queryClient.getQueryData(['animals', 'mine'])).toBeUndefined();
   });
@@ -114,7 +122,7 @@ describe('useDeleteAccount', () => {
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
     await act(async () => {
-      result.current.mutate('secret123');
+      result.current.mutate({ password: 'secret123' });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -135,11 +143,43 @@ describe('useDeleteAccount', () => {
     const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
 
     await act(async () => {
-      result.current.mutate('nope');
+      result.current.mutate({ password: 'nope' });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     expect((result.current.error as ApiClientError).code).toBe('WRONG_PASSWORD');
+    expect(useSession.getState().status).toBe('signedIn');
+  });
+
+  it('with Google: deletes with the ID token, revokes the Google access, then signs out', async () => {
+    jest
+      .mocked(signInWithGoogle)
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'a@gmail.com' });
+    api.delete.mockResolvedValue(undefined);
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ google: true });
+    });
+    await waitFor(() => expect(result.current.data).toBe('deleted'));
+
+    expect(api.delete).toHaveBeenCalledWith({ googleIdToken: 'g'.repeat(40) });
+    expect(revokeGoogleAccess).toHaveBeenCalledTimes(1);
+    expect(signOutOfGoogle).toHaveBeenCalled();
+    expect(useSession.getState().status).toBe('signedOut');
+  });
+
+  it('with Google: a closed chooser deletes nothing', async () => {
+    jest.mocked(signInWithGoogle).mockResolvedValue(null);
+    const { result } = await renderHook(() => useDeleteAccount(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ google: true });
+    });
+    await waitFor(() => expect(result.current.data).toBe('cancelled'));
+
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(revokeGoogleAccess).not.toHaveBeenCalled();
     expect(useSession.getState().status).toBe('signedIn');
   });
 });

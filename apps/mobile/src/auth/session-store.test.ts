@@ -1,5 +1,6 @@
 import type { AuthTokens, PrivateUser } from '@patudos/shared';
 import { apiFetch } from '@/api/client';
+import { signOutOfGoogle } from '@/features/auth/google';
 import { getRegisteredPushToken, setRegisteredPushToken } from '@/notifications/push-token';
 import { useSession } from './session-store';
 import { tokenStorage } from './token-storage';
@@ -12,6 +13,7 @@ jest.mock('./user-storage', () => ({
   userStorage: { get: jest.fn(), set: jest.fn(async () => {}), clear: jest.fn(async () => {}) },
 }));
 jest.mock('@/api/client', () => ({ apiFetch: jest.fn() }));
+jest.mock('@/features/auth/google', () => ({ signOutOfGoogle: jest.fn(async () => {}) }));
 
 const storage = tokenStorage as jest.Mocked<typeof tokenStorage>;
 const users = userStorage as jest.Mocked<typeof userStorage>;
@@ -119,5 +121,14 @@ describe('session store', () => {
       method: 'POST',
       body: { refreshToken: tokens.refreshToken },
     });
+  });
+
+  it('signOut also signs out of Google, and a Google failure never breaks it', async () => {
+    apiFetchMock.mockResolvedValue(undefined);
+    jest.mocked(signOutOfGoogle).mockRejectedValueOnce(new Error('play services'));
+    await useSession.getState().signIn({ user, tokens });
+    await expect(useSession.getState().signOut()).resolves.toBeUndefined();
+    expect(signOutOfGoogle).toHaveBeenCalledTimes(1);
+    expect(useSession.getState().status).toBe('signedOut');
   });
 });

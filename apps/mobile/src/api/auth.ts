@@ -2,6 +2,7 @@ import {
   authProvidersSchema,
   type AuthTokens,
   authTokensSchema,
+  type DeleteMeBody,
   type GoogleSignInBody,
   type LoginBody,
   type PrivateUser,
@@ -36,7 +37,8 @@ export const meApi = {
   get: () => authedFetch('/v1/me', { schema: privateUserSchema }),
   update: (body: UpdateMeBody) =>
     authedFetch('/v1/me', { method: 'PATCH', body, schema: privateUserSchema }),
-  delete: (password: string) => authedFetch('/v1/me', { method: 'DELETE', body: { password } }),
+  /** `{ password }` or `{ googleIdToken }` of the linked Google account (decision 243). */
+  delete: (body: DeleteMeBody) => authedFetch('/v1/me', { method: 'DELETE', body }),
   /** Raw JSON export (GDPR portability). */
   export: () => authedFetch<Record<string, unknown>>('/v1/me/export'),
 };
