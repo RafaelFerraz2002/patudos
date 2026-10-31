@@ -84,7 +84,7 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 | 4 — boletim de saúde                         | [#13](https://github.com/RafaelFerraz2002/patudos/pull/13) | integrado |
 | 5 — pacote de lançamento                     | [#14](https://github.com/RafaelFerraz2002/patudos/pull/14) | integrado |
 | 6 — entrar com o Google                      | [#15](https://github.com/RafaelFerraz2002/patudos/pull/15) | integrado |
-| 7 — revisão final e fecho                    | #PRNUM                                                     | aberto    |
+| 7 — revisão final e fecho                    | [#16](https://github.com/RafaelFerraz2002/patudos/pull/16) | integrado |
 
 ## Decisões que tomei
 
