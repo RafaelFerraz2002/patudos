@@ -42,6 +42,8 @@ describe('"Está em <organização>"', () => {
     expect(screen.queryByTestId('found-card-held-at')).toBeNull();
     await render(<FoundCard report={foundReport()} onPress={jest.fn()} showHeldAt={false} />);
     expect(screen.queryByTestId('found-card-held-at')).toBeNull();
+    // A visitor never reads the finder's first-person "Está comigo" (final review FDES-03).
+    expect(screen.queryByText(/Está comigo/)).toBeNull();
   });
 
   it('FoundCard without heldAt keeps the custody line', async () => {
