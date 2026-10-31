@@ -5,6 +5,7 @@ import { type Env } from '../config/env.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { googleVerifierProvider } from './google/google-id-token.verifier.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
 
@@ -21,7 +22,13 @@ import { TokenService } from './token.service.js';
     UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, TokenService],
-  exports: [PasswordService, TokenService],
+  providers: [
+    AuthService,
+    PasswordService,
+    TokenService,
+    googleVerifierProvider,
+  ],
+  // AuthService: DELETE /me confirms with the password or Google (decision 243).
+  exports: [AuthService, PasswordService, TokenService],
 })
 export class AuthModule {}

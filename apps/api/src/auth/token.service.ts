@@ -13,6 +13,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 interface TokenUser {
   id: string;
   role: UserRole;
+  /** Session epoch (decision 269): the `tv` claim and the refresh token's version. */
+  tokenVersion: number;
 }
 
 /**
@@ -67,9 +69,17 @@ export class TokenService {
     const tokenHash = hashToken(refreshToken);
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, role: true, status: true } } },
+      include: {
+        user: {
+          select: { id: true, role: true, status: true, tokenVersion: true },
+        },
+      },
     });
     if (!stored || stored.expiresAt < new Date()) throw invalidRefresh();
+    // Issued before every session was revoked (a refresh that committed after "revoke all"
+    // scanned the rows): never rotates, whatever its own state (decision 269).
+    if (stored.tokenVersion !== stored.user.tokenVersion)
+      throw invalidRefresh();
     if (stored.revokedAt || stored.replacedById) {
       return this.retryLostRotation(stored);
     }
@@ -118,8 +128,22 @@ export class TokenService {
     if (stored) await this.revokeFamily(stored.familyId);
   }
 
-  async revokeAllForUser(userId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
+  /**
+   * Ends every session of the user (decision 269): bumps User.tokenVersion, so access tokens
+   * already issued stop working at once (the guard compares the `tv` claim) and refresh tokens
+   * issued before the bump never rotate, and revokes the refresh tokens. Pass the transaction
+   * when it must commit together with another change (the Google link, a password reset).
+   */
+  async revokeAllForUser(
+    userId: string,
+    db: Pick<Prisma.TransactionClient, 'user' | 'refreshToken'> = this.prisma,
+  ): Promise<void> {
+    await db.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+      select: { id: true },
+    });
+    await db.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
@@ -130,7 +154,11 @@ export class TokenService {
     user: TokenUser,
     familyId: string,
   ): Promise<{ id: string; tokens: AuthTokens }> {
-    const payload: AccessTokenPayload = { sub: user.id, role: user.role };
+    const payload: AccessTokenPayload = {
+      sub: user.id,
+      role: user.role,
+      tv: user.tokenVersion,
+    };
     const accessToken = await this.jwt.signAsync(payload, {
       expiresIn: this.accessTtl,
     });
@@ -139,6 +167,7 @@ export class TokenService {
       data: {
         userId: user.id,
         familyId,
+        tokenVersion: user.tokenVersion,
         tokenHash: hashToken(refreshToken),
         expiresAt: new Date(Date.now() + this.refreshTtlMs),
       },

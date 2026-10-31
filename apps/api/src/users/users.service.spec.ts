@@ -108,6 +108,8 @@ describe('UsersService.toPrivateDto', () => {
       role: 'USER',
       accountType: 'ORGANIZATION',
       healthReminders: false,
+      passwordHash: 'hash',
+      identities: [],
     } as never);
     expect(privateUserSchema.parse(dto)).toEqual(dto);
     expect(dto.displayName).toBe('Maria Pessoa');
@@ -115,5 +117,28 @@ describe('UsersService.toPrivateDto', () => {
     expect(dto.accountType).toBe('ORGANIZATION');
     expect(dto.healthReminders).toBe(false);
     expect(dto.org?.name).toBe('Abrigo X');
+  });
+
+  it('derives authMethods from the password hash and the linked identities (decision 244)', () => {
+    const base = {
+      ...row(),
+      email: 'maria@example.org',
+      phone: null,
+      locale: 'pt-PT',
+      role: 'USER',
+      accountType: 'PERSONAL',
+      healthReminders: true,
+    };
+    const methods = (passwordHash: string | null, providers: string[]) =>
+      users.toPrivateDto({
+        ...base,
+        passwordHash,
+        identities: providers.map((provider) => ({ provider })),
+      } as never).authMethods;
+    expect(methods('hash', [])).toEqual(['PASSWORD']);
+    expect(methods(null, ['GOOGLE'])).toEqual(['GOOGLE']);
+    expect(methods('hash', ['GOOGLE'])).toEqual(['PASSWORD', 'GOOGLE']);
+    // APPLE is in the enum but has no sign-in flow: never reported.
+    expect(methods('hash', ['APPLE'])).toEqual(['PASSWORD']);
   });
 });

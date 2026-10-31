@@ -23,4 +23,13 @@ describe.each(Object.entries(palettes))('%s palette', (_name, colors) => {
       for (const bg of [colors.surface, colors.background])
         expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it("the Google button (Google's own colours) keeps AA text and a 3:1 outline", () => {
+    expect(contrast(colors.googleButtonText, colors.googleButtonBackground)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(
+      contrast(colors.googleButtonBorder, colors.googleButtonBackground),
+    ).toBeGreaterThanOrEqual(3);
+  });
 });

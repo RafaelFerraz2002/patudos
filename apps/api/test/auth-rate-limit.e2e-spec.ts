@@ -101,6 +101,19 @@ describe('auth rate limits (e2e)', () => {
     expect((await login()).status).toBe(429);
   });
 
+  it('POST /auth/google has the AuthThrottle limit per IP (with Google off too)', async () => {
+    const ip = visitor();
+    const google = () =>
+      http()
+        .post('/v1/auth/google')
+        .set(ip)
+        .send({ idToken: 'x'.repeat(40) });
+    for (let i = 0; i < 3; i += 1) expect((await google()).status).toBe(404);
+    const limited = await google();
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('RATE_LIMITED');
+  });
+
   it('DELETE /me is limited per user (THROTTLE_ACCOUNT_DELETE_LIMIT), so it is no password oracle', async () => {
     const user = await register(visitor());
     const other = await register(visitor());

@@ -11,6 +11,8 @@ const KEY = 'patudos.session.user';
  */
 const storedUserSchema = privateUserSchema.extend({
   healthReminders: z.boolean().default(true),
+  // Before Google sign-in every account had a password (decision 244).
+  authMethods: privateUserSchema.shape.authMethods.default(['PASSWORD']),
 });
 
 /**

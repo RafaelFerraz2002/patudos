@@ -11,15 +11,15 @@ import {
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
+  ApiOperation,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { AUTH_ERROR_CODES } from '@patudos/shared';
-import { PasswordService } from '../auth/password.service.js';
+import { AuthService } from '../auth/auth.service.js';
 import { type AuthUser, CurrentUser } from '../common/auth/index.js';
-import { AppError } from '../common/errors/app-error.js';
 import { AccountDeleteThrottle } from '../common/throttle.js';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { DeleteMeDto, PrivateUserDto, UpdateMeDto } from './dto/user.dto.js';
 import { UsersService } from './users.service.js';
 
@@ -29,8 +29,7 @@ import { UsersService } from './users.service.js';
 export class MeController {
   constructor(
     private readonly users: UsersService,
-    private readonly prisma: PrismaService,
-    private readonly passwords: PasswordService,
+    private readonly auth: AuthService,
   ) {}
 
   @Get()
@@ -48,21 +47,23 @@ export class MeController {
   @Delete()
   @AccountDeleteThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Delete the account',
+    description:
+      'Confirm with exactly one of `password` or `googleIdToken` (a token of the linked Google account)',
+  })
   @ApiNoContentResponse({
     description: 'Account and all its data permanently deleted',
   })
+  @ApiUnauthorizedResponse({
+    description:
+      'WRONG_PASSWORD, INVALID_GOOGLE_TOKEN or GOOGLE_ACCOUNT_MISMATCH',
+  })
+  @ApiNotFoundResponse({
+    description: 'GOOGLE_SIGN_IN_DISABLED (googleIdToken while Google is off)',
+  })
   async remove(@CurrentUser() user: AuthUser, @Body() dto: DeleteMeDto) {
-    const row = await this.prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-      select: { passwordHash: true },
-    });
-    if (!(await this.passwords.verify(row.passwordHash, dto.password))) {
-      throw new AppError(
-        AUTH_ERROR_CODES.WRONG_PASSWORD,
-        HttpStatus.UNAUTHORIZED,
-        'Wrong password',
-      );
-    }
+    await this.auth.confirmIdentity(user.id, dto);
     await this.users.deleteAccount(user.id);
   }
 

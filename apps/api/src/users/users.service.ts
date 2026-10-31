@@ -1,5 +1,9 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { COMMON_ERROR_CODES, MEDIA_ERROR_CODES } from '@patudos/shared';
+import {
+  type AuthMethod,
+  COMMON_ERROR_CODES,
+  MEDIA_ERROR_CODES,
+} from '@patudos/shared';
 import { dbDateToIso } from '../common/calendar.js';
 import { AppError } from '../common/errors/app-error.js';
 import { type Prisma } from '../generated/prisma/client.js';
@@ -42,6 +46,8 @@ const publicSelect = {
 const privateInclude = {
   avatarPhoto: true,
   organization: { select: publicSelect.organization.select },
+  // Only the provider: the Google `sub` never leaves the export (decision 245).
+  identities: { select: { provider: true } },
 } satisfies Prisma.UserInclude;
 
 type PrivateUserRow = Prisma.UserGetPayload<{
@@ -50,6 +56,22 @@ type PrivateUserRow = Prisma.UserGetPayload<{
 export type PublicUserRow = Prisma.UserGetPayload<{
   select: typeof publicSelect;
 }>;
+
+/**
+ * How the account signs in (decision 244): PASSWORD when it has a hash (null = Google only,
+ * decision 242), GOOGLE when a Google identity is linked. The app's delete-account screen
+ * picks its confirmation from this.
+ */
+function authMethodsOf(user: {
+  passwordHash: string | null;
+  identities: { provider: string }[];
+}): AuthMethod[] {
+  const methods: AuthMethod[] = [];
+  if (user.passwordHash !== null) methods.push('PASSWORD');
+  if (user.identities.some((i) => i.provider === 'GOOGLE'))
+    methods.push('GOOGLE');
+  return methods;
+}
 
 @Injectable()
 export class UsersService {
@@ -103,6 +125,7 @@ export class UsersService {
       role: user.role,
       accountType: user.accountType,
       healthReminders: user.healthReminders,
+      authMethods: authMethodsOf(user),
     };
   }
 
@@ -208,7 +231,11 @@ export class UsersService {
             },
           },
         },
-        identities: { select: { provider: true, createdAt: true } },
+        // The `sub` is data we hold about the person (art. 15); no Google tokens are stored.
+        identities: {
+          select: { provider: true, subject: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        },
         organization: true,
       },
     });

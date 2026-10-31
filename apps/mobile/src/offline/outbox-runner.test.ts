@@ -30,6 +30,7 @@ const user = {
   role: 'USER',
   accountType: 'PERSONAL',
   healthReminders: true,
+  authMethods: ['PASSWORD'],
   org: null,
 } satisfies PrivateUser;
 const tokens = { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) };

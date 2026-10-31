@@ -65,6 +65,21 @@ describe('authedFetch', () => {
     expect(useSession.getState().tokens).toEqual(fresh);
   });
 
+  // A 401 with an auth code is the request's own answer (wrong password, other Google account),
+  // not an expired token: resending it would count twice against AccountDeleteThrottle (CODE-3).
+  it.each(['WRONG_PASSWORD', 'GOOGLE_ACCOUNT_MISMATCH', 'INVALID_GOOGLE_TOKEN'])(
+    'never refreshes nor resends on a 401 %s',
+    async (code) => {
+      fetchMock.mockResolvedValueOnce(json(401, { statusCode: 401, code, message: 'no' }));
+      await expect(authedFetch('/v1/me', { method: 'DELETE' })).rejects.toMatchObject({
+        statusCode: 401,
+        code,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(useSession.getState().tokens).toEqual(tokens);
+    },
+  );
+
   it.each([
     [401, 'INVALID_REFRESH_TOKEN'],
     [403, 'ACCOUNT_SUSPENDED'],

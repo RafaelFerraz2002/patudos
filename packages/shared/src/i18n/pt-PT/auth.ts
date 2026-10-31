@@ -30,6 +30,26 @@ export const auth = {
     INVALID_RESET_CODE: 'Código inválido ou expirado. Pede um novo código.',
     ACCOUNT_SUSPENDED: 'Esta conta está suspensa. Contacta-nos se achares que é um erro.',
     WRONG_PASSWORD: 'Palavra-passe incorreta.',
+    GOOGLE_SIGN_IN_DISABLED: 'Entrar com o Google não está disponível de momento.',
+    INVALID_GOOGLE_TOKEN: 'Não foi possível confirmar a tua conta Google. Tenta outra vez.',
+    GOOGLE_LINK_REQUIRES_PASSWORD:
+      'Já existe uma conta Patudos com este email. Entra com a tua palavra-passe; se não a souberes, usa "Esqueci-me da palavra-passe".',
+    GOOGLE_EMAIL_UNVERIFIED:
+      'A tua conta Google não tem o email confirmado. Confirma-o no Google ou cria conta com email e palavra-passe.',
+    GOOGLE_ACCOUNT_CONFLICT: 'Esta conta Patudos já está ligada a outra conta Google.',
+    GOOGLE_ACCOUNT_MISMATCH: 'Essa não é a conta Google ligada a esta conta Patudos.',
+    TERMS_REQUIRED: 'Para criar a conta tens de aceitar os Termos e a Política de Privacidade.',
+  },
+  google: {
+    button: 'Continuar com o Google',
+    or: 'ou',
+    newAccountTitle: 'Criar conta com o Google',
+    newAccountBody: 'Ainda não há uma conta Patudos para {{email}}.',
+    newAccountName: 'Vais aparecer como {{name}}. Podes mudar o nome em Editar perfil.',
+    create: 'Criar conta',
+    cancel: 'Cancelar',
+    playServices: 'Os serviços do Google Play não estão disponíveis neste telemóvel.',
+    failed: 'Não foi possível entrar com o Google. Tenta outra vez.',
   },
   login: {
     title: 'Iniciar sessão',
@@ -37,6 +57,7 @@ export const auth = {
     forgot: 'Esqueci-me da palavra-passe',
     noAccount: 'Ainda não tens conta?',
     register: 'Criar conta',
+    googleHint: 'Já entraste com o Google? Usa "Continuar com o Google".',
   },
   register: {
     title: 'Criar conta',
@@ -97,5 +118,14 @@ export const auth = {
     exportHint: 'Se quiseres guardar uma cópia, exporta os teus dados antes.',
     passwordHelp: 'Para confirmares, introduz a tua palavra-passe.',
     submit: 'Apagar a minha conta',
+    googleBody: 'Para confirmar, escolhe a conta Google ligada ao Patudos.',
+    confirmWithGoogle: 'Confirmar com o Google e apagar',
+    useGoogleInstead: 'Confirmar com o Google em vez disso',
+    usePasswordInstead: 'Usar a palavra-passe',
+    googleUnavailable:
+      'Entrar com o Google está desligado. Para definires uma palavra-passe, termina sessão e usa "Esqueci-me da palavra-passe" no ecrã de entrada; ou pede o apagamento por email.',
+    googleCheckFailed:
+      'Não foi possível confirmar se podes usar o Google. Verifica a ligação e tenta outra vez.',
+    requestByEmail: 'Pedir o apagamento por email',
   },
 } as const;

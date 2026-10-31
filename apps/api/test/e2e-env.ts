@@ -27,6 +27,9 @@ export const E2E_ENV = {
   // A real 09:00 run in the middle of the suite would use up the test entries' milestones.
   HEALTH_REMINDERS_CRON_ENABLED: 'false',
   PROXY_SHARED_SECRET: 'e2e-only-proxy-secret-0000',
+  // Google sign-in off unless a suite overrides the verifier (test/fake-google.ts): a
+  // developer's apps/api/.env never turns the real Google client on in the e2e suite.
+  GOOGLE_OAUTH_CLIENT_IDS: '',
   PUSH_ENABLED: 'false',
   PROXIMITY_PUSH_DAILY_MAX: '5',
   PROXIMITY_INBOX_DAILY_MAX: '30',

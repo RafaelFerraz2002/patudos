@@ -13,6 +13,20 @@ describe('errorMessageKey', () => {
     expect(errorMessageKey(apiError('WRONG_PASSWORD', 401))).toBe('auth.errors.WRONG_PASSWORD');
   });
 
+  it('maps the Google sign-in codes to auth.errors.* (none of them is a field error)', () => {
+    for (const code of [
+      'GOOGLE_SIGN_IN_DISABLED',
+      'INVALID_GOOGLE_TOKEN',
+      'GOOGLE_LINK_REQUIRES_PASSWORD',
+      'GOOGLE_EMAIL_UNVERIFIED',
+      'GOOGLE_ACCOUNT_CONFLICT',
+      'GOOGLE_ACCOUNT_MISMATCH',
+    ]) {
+      expect(errorMessageKey(apiError(code))).toBe(`auth.errors.${code}`);
+      expect(fieldForError(apiError(code))).toBeNull();
+    }
+  });
+
   it('falls back to the common errors.* keys', () => {
     expect(errorMessageKey(apiError('RATE_LIMITED', 429))).toBe('errors.RATE_LIMITED');
     expect(errorMessageKey(apiError('NETWORK_ERROR', 0))).toBe('errors.NETWORK_ERROR');

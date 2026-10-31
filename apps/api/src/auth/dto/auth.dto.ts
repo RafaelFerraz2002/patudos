@@ -111,6 +111,55 @@ export class ResetPasswordDto {
   newPassword!: string;
 }
 
+export class GoogleSignInDto {
+  @ApiProperty({
+    minLength: 20,
+    maxLength: 4096,
+    description:
+      'Google ID token from the app (requested with the WEB client ID); verified locally, never stored',
+  })
+  @IsString()
+  @Length(20, 4096)
+  idToken!: string;
+
+  @ApiPropertyOptional({
+    enum: LEGAL_VERSIONS,
+    description:
+      'Terms/privacy version the app showed. Required only to create an account (422 TERMS_REQUIRED without it); ignored for an existing one',
+  })
+  @IsOptional()
+  @IsIn(LEGAL_VERSIONS)
+  termsVersion?: LegalVersion;
+
+  @ApiPropertyOptional({
+    enum: LOCALES,
+    description: 'Locale of a new account (default pt-PT)',
+  })
+  @IsOptional()
+  @IsIn(LOCALES)
+  locale?: Locale;
+
+  @ApiPropertyOptional({
+    minLength: 2,
+    maxLength: 60,
+    description:
+      'Display name of a new account (typed on the register form); default: the Google name. Ignored for an existing account',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(2, 60)
+  displayName?: string;
+}
+
+export class AuthProvidersDto {
+  @ApiProperty({
+    description:
+      'Whether this server accepts POST /auth/google (GOOGLE_OAUTH_CLIENT_IDS set)',
+  })
+  google!: boolean;
+}
+
 export class AuthTokensDto {
   @ApiProperty() accessToken!: string;
   @ApiProperty({ description: 'Seconds until the access token expires' })

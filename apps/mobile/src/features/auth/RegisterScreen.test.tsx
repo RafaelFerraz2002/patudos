@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { authApi } from '@/api/auth';
+import { googleWebClientId, signInWithGoogle } from '@/features/auth/google';
 import { initI18n } from '@/i18n';
 import RegisterScreen from '../../../app/(auth)/register';
 
@@ -19,9 +20,18 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
 }));
 jest.mock('@/api/auth', () => ({
-  authApi: { register: jest.fn() },
+  authApi: { register: jest.fn(), google: jest.fn(), providers: jest.fn() },
   meApi: { get: jest.fn(() => new Promise(() => {})) },
 }));
+jest.mock('@/features/auth/google', () => {
+  const actual = jest.requireActual('@/features/auth/google');
+  return {
+    ...actual,
+    googleWebClientId: jest.fn(() => null),
+    signInWithGoogle: jest.fn(),
+    signOutOfGoogle: jest.fn(async () => {}),
+  };
+});
 jest.mock('@/auth/user-storage', () => ({
   userStorage: { get: jest.fn(async () => null), set: jest.fn(async () => {}), clear: jest.fn() },
 }));
@@ -49,6 +59,7 @@ const user: PrivateUser = {
   role: 'USER',
   accountType: 'PERSONAL',
   healthReminders: true,
+  authMethods: ['PASSWORD'],
   org: null,
 };
 
@@ -56,6 +67,7 @@ beforeAll(() => initI18n());
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(Linking.openURL).mockResolvedValue(true);
+  jest.mocked(googleWebClientId).mockReturnValue(null);
   process.env.EXPO_PUBLIC_WEB_URL = 'http://10.0.2.2:3001';
 });
 afterAll(() => {
@@ -114,5 +126,57 @@ describe('register screen — legal', () => {
       displayName: 'Marta',
       termsVersion: LEGAL_VERSION,
     });
+  });
+});
+
+describe('register screen — Google', () => {
+  const CLIENT_ID = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
+
+  it('hidden without the client ID', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('register-submit')).toBeTruthy();
+    expect(screen.queryByTestId('google-sign-in')).toBeNull();
+  });
+
+  async function googleReady() {
+    jest.mocked(googleWebClientId).mockReturnValue(CLIENT_ID);
+    api.providers.mockResolvedValue({ google: true });
+    jest
+      .mocked(signInWithGoogle)
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'm@gmail.com', name: 'Marta Sousa' });
+    api.google.mockResolvedValue({
+      user: { ...user, authMethods: ['GOOGLE'] },
+      tokens: { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) },
+    });
+    await renderScreen();
+    return screen.findByTestId('google-sign-in');
+  }
+
+  it('sends the accepted terms version at once (the note sits right above Google, first)', async () => {
+    const button = await googleReady();
+    // Order: terms note → Google → form (review PROD-4/DES-1).
+    const tree = JSON.stringify(screen.toJSON());
+    const note = tree.indexOf('Ao criar conta aceitas');
+    expect(note).toBeGreaterThan(-1);
+    expect(note).toBeLessThan(tree.indexOf('"google-sign-in"'));
+    expect(tree.indexOf('"google-sign-in"')).toBeLessThan(tree.indexOf('"register-name"'));
+    expect(screen.getAllByText(/Ao criar conta aceitas/)).toHaveLength(1);
+
+    await fireEvent.press(button);
+    await waitFor(() => expect(api.google).toHaveBeenCalled());
+    expect(api.google).toHaveBeenCalledWith({
+      idToken: 'g'.repeat(40),
+      locale: 'pt-PT',
+      termsVersion: LEGAL_VERSION,
+    });
+    expect(api.register).not.toHaveBeenCalled();
+  });
+
+  it('sends the name typed in "Nome" when it is valid (review PROD-5)', async () => {
+    const button = await googleReady();
+    await fireEvent.changeText(screen.getByTestId('register-name'), '  Rafa ');
+    await fireEvent.press(button);
+    await waitFor(() => expect(api.google).toHaveBeenCalled());
+    expect(api.google).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Rafa' }));
   });
 });

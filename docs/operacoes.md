@@ -36,10 +36,9 @@ Corre em cada PR, em cada push para `main` e em tags `v*`. Um push novo no mesmo
 Auditorias ignoradas neste momento (retirar cada uma quando o pacote que a traz publicar a correção; o Renovate abre o PR):
 
 - `CVE-2026-40345` (deepmerge-ts < 8, via `@prisma/config`) e `GHSA-3f6p-5ww8-9rcr` (mysql2 < 3.22; só ligamos a PostgreSQL) — só alcançáveis pelo CLI do Prisma, que as fixa.
-- `GHSA-86w9-cpqp-85rv` (node-forge ≤ 1.4.0, via `expo` → `@expo/cli`) — não há versão corrigida; é ferramenta de desenvolvimento (certificados do servidor de dev), nunca entra no bundle da app nem na API.
 - `GHSA-qr28-fpjm-wq7f` (decode-uri-component ≤ 0.5.0, via `expo-router` → `query-string` 7) — a 0.5.1 é só ESM e o `query-string` 7 faz `require()` dela, por isso não dá para forçar com `overrides`; só descodifica deep links no próprio telemóvel, nunca no servidor.
 
-Correções transitivas em `package.json` → `pnpm.overrides` (retirar quando os pais as incluírem): `shell-quote` (via `react-native` → `react-devtools-core`), `source-map-js` (via `postcss`), `body-parser` (via `express` 5.3.0) e `zod` 3 do `@expo/cli` forçado para 4 (não há 3.x corrigida; os esquemas das dev tools funcionam com o 4). O `vite` é `devDependency` direta ao lado do `vitest` porque os `overrides` não chegam a peers instalados automaticamente.
+Correções transitivas em `package.json` → `pnpm.overrides` (retirar quando os pais as incluírem): `shell-quote` (via `react-native` → `react-devtools-core`), `source-map-js` (via `postcss`), `body-parser` (via `express` 5.3.0), `node-forge` ≥ 1.4.2 (via `expo` → `@expo/cli`; seis avisos de 30-10-2026, ferramenta de desenvolvimento) e `zod` 3 do `@expo/cli` forçado para 4 (não há 3.x corrigida; os esquemas das dev tools funcionam com o 4). O `vite` é `devDependency` direta ao lado do `vitest` porque os `overrides` não chegam a peers instalados automaticamente.
 
 A cache remota do Turborepo liga-se sozinha se existirem os segredos `TURBO_TOKEN` e `TURBO_TEAM`.
 
@@ -74,6 +73,14 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
   extensões `postgis` e `vector`; basta apontar `DATABASE_URL` e tirar `local-db` de `COMPOSE_PROFILES`).
 - Armazenamento: perfil `local-s3` (MinIO atrás do Caddy em `S3_HOST`) ou um fornecedor S3 externo.
 - A API aplica as migrações ao arrancar (`prisma migrate deploy`).
+- **Entrar com o Google** (opcional; decisões 233–254): `GOOGLE_OAUTH_CLIENT_IDS` no `.env.prod` com o ID do
+  cliente OAuth **Web** (vírgulas para vários; o mesmo valor de `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no build da app).
+  Vazio = desligado (`POST /v1/auth/google` → 404 `GOOGLE_SIGN_IN_DISABLED`, `GET /v1/auth/providers` →
+  `{"google":false}` e a app esconde o botão). Os IDs de cliente não são segredos (vão dentro da app), mas o
+  arranque falha com um valor que não tenha a forma `<dígitos>-<id>.apps.googleusercontent.com` (p. ex. o segredo
+  do cliente colado por engano — esse nunca é usado). Mudar a variável exige reiniciar a API. Com o Google ligado,
+  a API precisa de **saída HTTPS para `www.googleapis.com`** (os certificados públicos com que verifica os ID
+  tokens, guardados em cache pela biblioteca); nenhum dado pessoal é enviado ao Google.
 
 ### Preparar o servidor (uma vez)
 

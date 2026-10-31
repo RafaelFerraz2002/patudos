@@ -5,7 +5,7 @@ import { useSession } from '@/auth/session-store';
 import { meQueryKey } from '@/auth/use-me';
 
 /** Persists the session and seeds the `me` cache so the profile renders without a refetch. */
-function useStartSession() {
+export function useStartSession() {
   const queryClient = useQueryClient();
   return async (res: AuthResponse) => {
     await useSession.getState().signIn(res);

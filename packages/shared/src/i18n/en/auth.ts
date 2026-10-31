@@ -32,6 +32,26 @@ export const auth: DeepStringify<typeof ptAuth> = {
     INVALID_RESET_CODE: 'Invalid or expired code. Request a new one.',
     ACCOUNT_SUSPENDED: 'This account is suspended. Contact us if you think this is a mistake.',
     WRONG_PASSWORD: 'Incorrect password.',
+    GOOGLE_SIGN_IN_DISABLED: 'Signing in with Google is not available right now.',
+    INVALID_GOOGLE_TOKEN: 'Could not confirm your Google account. Please try again.',
+    GOOGLE_LINK_REQUIRES_PASSWORD:
+      'A Patudos account with this email already exists. Sign in with your password; if you don\'t know it, use "Forgot my password".',
+    GOOGLE_EMAIL_UNVERIFIED:
+      'Your Google account email is not confirmed. Confirm it with Google or create an account with email and password.',
+    GOOGLE_ACCOUNT_CONFLICT: 'This Patudos account is already linked to another Google account.',
+    GOOGLE_ACCOUNT_MISMATCH: 'That is not the Google account linked to this Patudos account.',
+    TERMS_REQUIRED: 'To create the account you need to accept the Terms and the Privacy Policy.',
+  },
+  google: {
+    button: 'Continue with Google',
+    or: 'or',
+    newAccountTitle: 'Create an account with Google',
+    newAccountBody: 'There is no Patudos account for {{email}} yet.',
+    newAccountName: 'You will appear as {{name}}. You can change the name in Edit profile.',
+    create: 'Create account',
+    cancel: 'Cancel',
+    playServices: 'Google Play services are not available on this phone.',
+    failed: 'Could not sign in with Google. Please try again.',
   },
   login: {
     title: 'Sign in',
@@ -39,6 +59,7 @@ export const auth: DeepStringify<typeof ptAuth> = {
     forgot: 'Forgot my password',
     noAccount: "Don't have an account yet?",
     register: 'Create account',
+    googleHint: 'Have you signed in with Google before? Use "Continue with Google".',
   },
   register: {
     title: 'Create account',
@@ -99,5 +120,14 @@ export const auth: DeepStringify<typeof ptAuth> = {
     exportHint: 'If you want to keep a copy, export your data first.',
     passwordHelp: 'To confirm, enter your password.',
     submit: 'Delete my account',
+    googleBody: 'To confirm, choose the Google account linked to Patudos.',
+    confirmWithGoogle: 'Confirm with Google and delete',
+    useGoogleInstead: 'Confirm with Google instead',
+    usePasswordInstead: 'Use my password',
+    googleUnavailable:
+      'Signing in with Google is turned off. To set a password, sign out and use "Forgot my password" on the sign-in screen; or ask for deletion by email.',
+    googleCheckFailed:
+      'Could not check whether you can use Google. Check your connection and try again.',
+    requestByEmail: 'Ask for deletion by email',
   },
 };

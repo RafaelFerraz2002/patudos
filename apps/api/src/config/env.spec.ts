@@ -119,6 +119,35 @@ describe('validateEnv', () => {
     expect(env.CORS_ORIGINS).toEqual(['http://a.test', 'http://b.test']);
   });
 
+  it('parses GOOGLE_OAUTH_CLIENT_IDS: empty = off, a list of client IDs, anything else fails', () => {
+    expect(validateEnv(valid).GOOGLE_OAUTH_CLIENT_IDS).toEqual([]);
+    expect(
+      validateEnv({ ...valid, GOOGLE_OAUTH_CLIENT_IDS: '' })
+        .GOOGLE_OAUTH_CLIENT_IDS,
+    ).toEqual([]);
+    expect(
+      validateEnv({
+        ...valid,
+        GOOGLE_OAUTH_CLIENT_IDS:
+          ' 123-abc.apps.googleusercontent.com , 456-def9.apps.googleusercontent.com',
+      }).GOOGLE_OAUTH_CLIENT_IDS,
+    ).toEqual([
+      '123-abc.apps.googleusercontent.com',
+      '456-def9.apps.googleusercontent.com',
+    ]);
+    // A client secret pasted by mistake, or a typo, stops the boot.
+    expect(() =>
+      validateEnv({ ...valid, GOOGLE_OAUTH_CLIENT_IDS: 'GOCSPX-not-an-id' }),
+    ).toThrow(/GOOGLE_OAUTH_CLIENT_IDS/);
+    expect(() =>
+      validateEnv({
+        ...valid,
+        GOOGLE_OAUTH_CLIENT_IDS:
+          '123-abc.apps.googleusercontent.com,123-abc.apps.googleusercontent.com.evil',
+      }),
+    ).toThrow(/GOOGLE_OAUTH_CLIENT_IDS/);
+  });
+
   it('throws a readable error listing every missing variable', () => {
     expect(() => validateEnv({})).toThrow(/DATABASE_URL[\s\S]*WEB_BASE_URL/);
   });

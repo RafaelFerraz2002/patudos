@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ACCOUNT_TYPES,
   type AccountType,
+  AUTH_METHODS,
+  type AuthMethod,
   LOCALES,
   type Locale,
   ORGANIZATION_KINDS,
@@ -70,6 +72,13 @@ export class PrivateUserDto extends PublicUserDto implements PrivateUser {
     description: 'Health booklet reminders (push + inbox); on by default',
   })
   healthReminders!: boolean;
+  @ApiProperty({
+    enum: AUTH_METHODS,
+    isArray: true,
+    description:
+      'How the account signs in: PASSWORD when it has one (Google-only accounts have none), GOOGLE when a Google account is linked',
+  })
+  authMethods!: AuthMethod[];
 }
 
 const trim = () =>
@@ -119,9 +128,27 @@ export class UpdateMeDto {
   healthReminders?: boolean;
 }
 
+/**
+ * Exactly one of the two (decision 243; none or both → 422 VALIDATION_ERROR, checked in
+ * AuthService.confirmIdentity): the password, or a Google ID token of the linked Google account.
+ */
 export class DeleteMeDto {
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description: 'The account password (accounts with one)',
+  })
+  @ValidateIf((_, v) => v !== undefined)
   @IsString()
   @MinLength(1)
-  password!: string;
+  password?: string;
+
+  @ApiPropertyOptional({
+    minLength: 20,
+    maxLength: 4096,
+    description:
+      'A fresh Google ID token of the linked Google account (404 GOOGLE_SIGN_IN_DISABLED when Google is off)',
+  })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @Length(20, 4096)
+  googleIdToken?: string;
 }

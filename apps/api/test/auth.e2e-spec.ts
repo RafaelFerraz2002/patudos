@@ -1,4 +1,5 @@
 import { type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import {
   apiErrorSchema,
   authTokensSchema,
@@ -141,6 +142,56 @@ describe('auth (e2e)', () => {
       .expect(401);
     expect(wrong.body.code).toBe('INVALID_CREDENTIALS');
     expect(unknown.body.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('an account without a password answers login exactly like an unknown email (decision 242)', async () => {
+    const email = uniqueEmail('google-only');
+    await app.get(PrismaService).user.create({
+      data: { email, passwordHash: null, displayName: 'Só Google' },
+    });
+    const noHash = await http()
+      .post('/v1/auth/login')
+      .send({ email, password: 'whatever1' })
+      .expect(401);
+    const unknown = await http()
+      .post('/v1/auth/login')
+      .send({ email: uniqueEmail(), password: 'whatever1' })
+      .expect(401);
+    expect(noHash.body).toEqual(unknown.body);
+    expect(noHash.body.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('without GOOGLE_OAUTH_CLIENT_IDS Google sign-in is off: 404 and providers google:false', async () => {
+    const res = await http()
+      .post('/v1/auth/google')
+      .send({ idToken: 'x'.repeat(40), termsVersion: LEGAL_VERSION })
+      .expect(404);
+    expect(apiErrorSchema.parse(res.body).code).toBe('GOOGLE_SIGN_IN_DISABLED');
+    const providers = await http().get('/v1/auth/providers').expect(200);
+    expect(providers.body).toEqual({ google: false });
+    expect(providers.headers['cache-control']).toBe('public, max-age=300');
+  });
+
+  it('DELETE /me with a Google token while Google is off: 404 and the account stays', async () => {
+    const prisma = app.get(PrismaService);
+    const email = uniqueEmail('google-only');
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: null,
+        displayName: 'Só Google',
+        identities: { create: { provider: 'GOOGLE', subject: `sub-${email}` } },
+      },
+    });
+    const { TokenService } = await import('../src/auth/token.service.js');
+    const tokens = await app.get(TokenService).issue(user);
+    const res = await http()
+      .delete('/v1/me')
+      .set({ Authorization: `Bearer ${tokens.accessToken}` })
+      .send({ googleIdToken: 'x'.repeat(40) })
+      .expect(404);
+    expect(res.body.code).toBe('GOOGLE_SIGN_IN_DISABLED');
+    expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
   });
 
   it('protects routes: no token → 401, bad token → 401, good token → 200', async () => {
@@ -430,6 +481,44 @@ describe('auth (e2e)', () => {
     expect(results.filter((r) => r.status === 400)).toHaveLength(2);
   });
 
+  it('an access token without the version claim counts as version 0 (decision 269)', async () => {
+    // Tokens issued before the claim existed keep working until they expire, unless every
+    // session was revoked in the meantime.
+    const prisma = app.get(PrismaService);
+    const { user } = await registerUser(app);
+    const legacy = await app
+      .get(JwtService)
+      .signAsync({ sub: user.id, role: 'USER' }, { expiresIn: 60 });
+    const auth = { Authorization: `Bearer ${legacy}` };
+    await http().get('/v1/me').set(auth).expect(200);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    const res = await http().get('/v1/me').set(auth).expect(401);
+    expect(res.body.code).toBe('UNAUTHORIZED');
+  });
+
+  it('refuses to rotate a refresh token issued before every session was revoked (269)', async () => {
+    // A refresh that commits after "revoke all" scanned the rows leaves a live row behind; its
+    // version predates the bump, so it can never be rotated (and its access token is refused).
+    const prisma = app.get(PrismaService);
+    const { user, tokens } = await registerUser(app);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    const res = await http()
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: tokens.refreshToken })
+      .expect(401);
+    expect(res.body.code).toBe('INVALID_REFRESH_TOKEN');
+    await http()
+      .get('/v1/me')
+      .set({ Authorization: `Bearer ${tokens.accessToken}` })
+      .expect(401);
+  });
+
   it('resets the password with the emailed code and invalidates old sessions', async () => {
     const { email, tokens } = await registerUser(app);
 
@@ -468,7 +557,7 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/login')
       .send({ email, password: TEST_PASSWORD })
       .expect(401);
-    await http()
+    const fresh = await http()
       .post('/v1/auth/login')
       .send({ email, password: 'brand-new-password' })
       .expect(200);
@@ -476,5 +565,21 @@ describe('auth (e2e)', () => {
       .post('/v1/auth/refresh')
       .send({ refreshToken: tokens.refreshToken })
       .expect(401);
+    // The access token issued before the reset ends now, not when it expires (decision 269).
+    const old = { Authorization: `Bearer ${tokens.accessToken}` };
+    const me = await http().get('/v1/me').set(old).expect(401);
+    expect(me.body.code).toBe('UNAUTHORIZED');
+    await http()
+      .post('/v1/me/devices')
+      .set(old)
+      .send({
+        expoPushToken: 'ExponentPushToken[e2e-reset]',
+        platform: 'android',
+      })
+      .expect(401);
+    await http()
+      .get('/v1/me')
+      .set({ Authorization: `Bearer ${fresh.body.tokens.accessToken}` })
+      .expect(200);
   });
 });

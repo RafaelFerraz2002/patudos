@@ -1,6 +1,7 @@
 import { type AuthTokens, type LogoutBody, type PrivateUser } from '@patudos/shared';
 import { create } from 'zustand';
 import { apiFetch } from '@/api/client';
+import { signOutOfGoogle } from '@/features/auth/google';
 import { getRegisteredPushToken, setRegisteredPushToken } from '@/notifications/push-token';
 import { tokenStorage } from './token-storage';
 import { userStorage } from './user-storage';
@@ -22,7 +23,8 @@ interface SessionState {
   setUser: (user: PrivateUser | null) => void;
   /**
    * Clears local state first, then best-effort revokes the refresh token server-side and
-   * removes this device's push token from the account (also on a forced sign-out).
+   * removes this device's push token from the account (also on a forced sign-out), and signs out
+   * of Google on the phone so the next "Continuar com o Google" shows the account chooser.
    */
   signOut: () => Promise<void>;
 }
@@ -70,7 +72,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   signOut: async () => {
-    const { tokens } = get();
+    const { tokens, user } = get();
     const expoPushToken = getRegisteredPushToken();
     setRegisteredPushToken(null);
     await Promise.all([tokenStorage.clear(), persistUser(null)]);
@@ -84,5 +86,8 @@ export const useSession = create<SessionState>((set, get) => ({
       };
       apiFetch('/v1/auth/logout', { method: 'POST', body }).catch(() => {});
     }
+    // Best effort, never awaited by the UI path; a no-op without the Google client ID (decision 250).
+    // Only for accounts with Google: a password-only sign-out never wakes Play services (268).
+    if (user?.authMethods?.includes('GOOGLE')) signOutOfGoogle().catch(() => {});
   },
 }));

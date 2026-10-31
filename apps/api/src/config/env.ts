@@ -81,6 +81,22 @@ const baseSchema = z.object({
    */
   REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).default(30),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+  /**
+   * OAuth client IDs accepted as the Google ID token audience (decision 235): the WEB client ID
+   * the app passes as webClientId, plus any future iOS client. Empty = Google sign-in off
+   * (POST /auth/google → 404 GOOGLE_SIGN_IN_DISABLED, no Google client created). Each value must
+   * look like a client ID, so a pasted client secret stops the boot.
+   */
+  GOOGLE_OAUTH_CLIENT_IDS: csv.pipe(
+    z.array(
+      z
+        .string()
+        .regex(
+          /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/,
+          'Not a Google OAuth client ID (<digits>-<id>.apps.googleusercontent.com)',
+        ),
+    ),
+  ),
 
   // --- Object storage (S3 compatible) ---
   S3_ENDPOINT: z.url(),

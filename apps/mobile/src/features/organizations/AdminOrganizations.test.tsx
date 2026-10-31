@@ -42,6 +42,7 @@ const admin = (id = ADMIN_ID, role: PrivateUser['role'] = 'ADMIN'): PrivateUser 
   role,
   accountType: 'PERSONAL',
   healthReminders: true,
+  authMethods: ['PASSWORD'],
   org: null,
 });
 

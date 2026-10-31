@@ -1,6 +1,9 @@
 import {
+  authProvidersSchema,
   type AuthTokens,
   authTokensSchema,
+  type DeleteMeBody,
+  type GoogleSignInBody,
   type LoginBody,
   type PrivateUser,
   privateUserSchema,
@@ -20,6 +23,10 @@ export const authApi = {
     apiFetch('/v1/auth/register', { method: 'POST', body, schema: authResponseSchema }),
   login: (body: LoginBody) =>
     apiFetch('/v1/auth/login', { method: 'POST', body, schema: authResponseSchema }),
+  google: (body: GoogleSignInBody) =>
+    apiFetch('/v1/auth/google', { method: 'POST', body, schema: authResponseSchema }),
+  /** Which optional sign-in methods the server has turned on (decision 234). */
+  providers: () => apiFetch('/v1/auth/providers', { schema: authProvidersSchema }),
   forgotPassword: (email: string) =>
     apiFetch('/v1/auth/password/forgot', { method: 'POST', body: { email } }),
   resetPassword: (body: ResetPasswordBody) =>
@@ -30,7 +37,8 @@ export const meApi = {
   get: () => authedFetch('/v1/me', { schema: privateUserSchema }),
   update: (body: UpdateMeBody) =>
     authedFetch('/v1/me', { method: 'PATCH', body, schema: privateUserSchema }),
-  delete: (password: string) => authedFetch('/v1/me', { method: 'DELETE', body: { password } }),
+  /** `{ password }` or `{ googleIdToken }` of the linked Google account (decision 243). */
+  delete: (body: DeleteMeBody) => authedFetch('/v1/me', { method: 'DELETE', body }),
   /** Raw JSON export (GDPR portability). */
   export: () => authedFetch<Record<string, unknown>>('/v1/me/export'),
 };

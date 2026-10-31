@@ -1,13 +1,17 @@
 import { type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 
-/** Boots the full application the same way main.ts does, on an ephemeral 127.0.0.1 port. */
-export async function createTestApp(): Promise<INestApplication> {
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+/**
+ * Boots the full application the same way main.ts does, on an ephemeral 127.0.0.1 port.
+ * `override` replaces providers before compiling (e.g. `withFakeGoogle` from fake-google.ts).
+ */
+export async function createTestApp(
+  override?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
+): Promise<INestApplication> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const moduleRef = await (override ? override(builder) : builder).compile();
   const app = configureApp(
     moduleRef.createNestApplication({ bufferLogs: true }),
   );
