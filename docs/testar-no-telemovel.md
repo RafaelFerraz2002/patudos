@@ -79,6 +79,7 @@ O dono já tem as instruções para criar cada uma; aqui fica só onde vão.
 | Chave Google Maps (Android)     | `apps/mobile/.env` → `GOOGLE_MAPS_ANDROID_API_KEY=…` (restrita a `pt.patudos.app` + SHA-1) |
 | `google-services.json` (FCM)    | `apps/mobile/google-services.json` (fora do git), ou `GOOGLE_SERVICES_JSON=<caminho>`      |
 | Projeto EAS (`EXPO_PROJECT_ID`) | `apps/mobile/.env` → `EXPO_PROJECT_ID=…` (secção 5)                                        |
+| Entrar com o Google (opcional)  | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (app) + `GOOGLE_OAUTH_CLIENT_IDS` (API) — secção 12     |
 
 A restrição da chave do Maps precisa do SHA-1 do certificado que assina o build: para builds locais é o
 `debug.keystore` (`cd apps/mobile/android && ./gradlew signingReport` depois do primeiro build); para builds EAS
@@ -101,7 +102,9 @@ pnpm --filter mobile android      # expo run:android: compila e instala no dispo
 Com o emulador e o telemóvel ligados, o Expo pergunta qual usar (`pnpm --filter mobile android --device`
 mostra a lista). A primeira compilação demora vários minutos (JDK 17+ e Android SDK, como no emulador).
 **Depois da Fase 3 e do Sentry é obrigatório um build novo** — um dev build antigo não tem os módulos nativos
-(mapas, notificações, NetInfo, Sentry…) e fecha ao abrir esses ecrãs.
+(mapas, notificações, NetInfo, Sentry…) e fecha ao abrir esses ecrãs. **O item 6 (Entrar com o Google) pede outro
+build novo** (`@react-native-google-signin/google-signin`): um build anterior continua a abrir — o pacote só é
+carregado com `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` —, mas o botão do Google só funciona num build feito depois.
 
 ### Opção 2 — build na cloud com EAS (sem Android SDK no Mac)
 
@@ -290,7 +293,52 @@ Com `EXPO_PUBLIC_WEB_URL` definido (§2) e o Metro reiniciado:
 
 `apps/mobile/.maestro/admin-stats.yaml` cobre as estatísticas.
 
-## 12. Limitações conhecidas
+## 12. Entrar com o Google
+
+Desligado até haver clientes OAuth (o botão "Continuar com o Google" fica escondido no login e no registo). Para o
+ligar:
+
+1. **Google Cloud** (pode ser o projeto do Firebase do FCM): ecrã de consentimento OAuth "Externo" com o nome
+   Patudos, email de suporte e o URL de `/privacidade`; âmbitos só `openid`, `email`, `profile`. Em "teste" só
+   entram os utilizadores de teste listados — junta a tua conta Google, ou publica.
+2. **Cliente OAuth Web** → o ID (`…apps.googleusercontent.com`) é a audiência que a API aceita. O segredo do
+   cliente não é usado em lado nenhum.
+3. **Cliente OAuth Android** (pacote `pt.patudos.app`) com o SHA-1 do certificado que assina o build: para um
+   dev build local é o `debug.keystore` (`cd apps/mobile/android && ./gradlew signingReport`, variante `debug`,
+   ou `keytool -list -v -keystore apps/mobile/android/app/debug.keystore -storepass android`); para EAS,
+   `eas credentials -p android`; para a Play, a chave de assinatura de apps (Play Console). Um cliente por SHA-1.
+   Sem o SHA-1 certo o Google responde `DEVELOPER_ERROR` e a app mostra "Não foi possível entrar com o Google".
+   O cliente Android **não** entra em nenhuma variável — só tem de existir no mesmo projeto.
+4. **API**: `GOOGLE_OAUTH_CLIENT_IDS=<ID do cliente Web>` em `apps/api/.env` (ou no `.env` da raiz para o
+   compose) e recriar a API (`docker compose up -d api`). `curl localhost:3000/v1/auth/providers` →
+   `{"google":true}`.
+5. **App**: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<o mesmo ID Web>` em `apps/mobile/.env` e reiniciar o Metro (um
+   build feito depois do item 6; §4). O `google-services.json` não é preciso para isto (continua a ser só do
+   FCM).
+
+Checklist (com uma conta Google tua — as contas do seed não têm email Gmail, por isso não dá para testar a
+ligação com a Ana):
+
+- [ ] **Conta nova**: Iniciar sessão → **Continuar com o Google** → escolher a conta → cartão "Criar conta com o
+      Google" com o teu email, a frase dos termos e as ligações → **Criar conta** → Perfil com o nome do Google.
+      **Cancelar** volta ao formulário e, no toque seguinte, o Google mostra outra vez a escolha de conta.
+- [ ] **Registo**: em Criar conta, **Continuar com o Google** cria logo a conta (a frase dos termos está por cima).
+- [ ] **Entrar outra vez**: terminar sessão → **Continuar com o Google** mostra a escolha de conta (a app também
+      sai do Google) → entra na mesma conta, sem cartão.
+- [ ] **Ligar a uma conta existente**: registar-se primeiro com email + palavra-passe usando um endereço
+      `@gmail.com` teu; depois **Continuar com o Google** com essa conta entra na mesma conta (Perfil igual). Com um
+      email de outro domínio numa conta Google pessoal aparece "Já existe uma conta Patudos com este email…".
+- [ ] **Palavra-passe errada** com o botão visível: por baixo do erro, "Criaste a conta com o Google? Usa
+      'Continuar com o Google'."
+- [ ] **Apagar uma conta só-Google**: Perfil → Apagar conta → "Para confirmar, escolhe a conta Google ligada ao
+      Patudos." → **Confirmar com o Google e apagar** → escolher a mesma conta → conta apagada e o Patudos sai das
+      apps com acesso em myaccount.google.com → Segurança. Escolher outra conta Google dá "Essa não é a conta
+      Google ligada a esta conta Patudos.".
+- [ ] **Desligado**: sem a variável na app, ou com a API sem `GOOGLE_OAUTH_CLIENT_IDS`, o botão não aparece.
+
+`apps/mobile/.maestro/login.yaml` verifica que o botão está escondido no build sem a variável.
+
+## 13. Limitações conhecidas
 
 - **Miniaturas nos marcadores (Android)**: imagens remotas em marcadores com `tracksViewChanges={false}` muitas
   vezes não aparecem; a foto só aparece no cartão em baixo (PLAN.md §9).

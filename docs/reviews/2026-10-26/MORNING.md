@@ -52,6 +52,11 @@ Ordenadas pelo impacto que acho que têm nos reencontros; entre parênteses a mi
 39. **Registar no servidor que versão dos termos foi aceite e servir textos versionados** (LOGIC-3) — hoje o `termsVersion` vem da app; não há reaceitação quando a versão muda nem página com a versão antiga. _(Recomendo: antes de sair do rascunho, `/termos?v=…` com as versões antigas e um ecrã de reaceitação quando `LEGAL_VERSION` muda.)_
 40. **Antes de tirar o rascunho das páginas legais** — preencher os marcadores (`[NOME DO RESPONSÁVEL]`, NIF, morada, emails, fornecedores, região do Sentry, …), decidir os prazos de conservação G1–G14 da especificação (`docs/superpowers/plans/2026-10-30-launch-pack.md` §2.4), revisão por jurista e só depois `LEGAL_DRAFT = false` (um teste impede-o com marcadores por preencher). Lista completa em `docs/lancamento.md` §8.
 41. **Texto da ficha da Play Store** (PROD-9) — começar pelas razões para instalar _antes_ de perder um animal (coleira QR, boletim de saúde) e se se diz "Gratuita". _(Decisão de marketing; o texto atual é honesto e cabe nos limites.)_
+42. **Entrar com o Google: clientes OAuth** (item 6, especificação §12) — tudo está pronto e desligado até criares, no projeto Google Cloud (pode ser o do Firebase), o ecrã de consentimento "Externo" (só `openid email profile`, publicado em produção), um **cliente Web** (o ID vai para `GOOGLE_OAUTH_CLIENT_IDS` na API e para `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` na app; o segredo do cliente não é usado) e um **cliente Android** por SHA-1 (`debug.keystore`, credenciais EAS e a chave de assinatura da Play). Passos em `docs/testar-no-telemovel.md` §12.
+43. **Aviso "ligámos a tua conta Google"** (R21) — hoje uma conta com email Gmail liga-se ao Google em silêncio (só quando o Google garante o email). _(Recomendo: email + notificação no inbox na primeira ligação, com "não fui eu" a apontar para "Esqueci-me da palavra-passe".)_
+44. **"Desligar o Google" e "ligar a partir do Perfil"** (R21) — não existem; desligar obriga a definir primeiro uma palavra-passe numa conta só-Google. _(Recomendo: só depois do lançamento, se alguém pedir.)_
+45. **SDK legado do Google Sign-In** (PLAN §9) — o módulo gratuito usa o SDK "Original" do Android (descontinuado, ainda funciona). _(Recomendo: migrar para o Credential Manager — módulo pago "Universal Sign In" ou módulo próprio — quando a Google anunciar data de fim; a API não muda, continua a receber um ID token.)_
+46. **iOS e Data safety do Google** — o plugin está preparado para iOS (`GOOGLE_IOS_URL_SCHEME`), mas não há build iOS; confirma na documentação da Google se o `play-services-auth` declara recolha própria no Data safety e pede ao jurista que reveja o texto novo da política (`docs/lancamento.md` §8, item 24).
 
 ## PRs integrados
 
@@ -88,6 +93,7 @@ _(também registadas em PLAN.md §8 quando alteram o produto)_
 - **Recompilar a app** (`pnpm --filter mobile android` ou novo build EAS): o item 5 mudou a configuração nativa do `expo-image-picker` (sem CAMERA/RECORD_AUDIO). Escolher fotos continua a funcionar no emulador.
 - **`EXPO_PUBLIC_WEB_URL`** em `apps/mobile/.env` (não toquei nos `.env`) — sem ela as ligações "Política de privacidade" / "Termos de utilização" no registo e no Perfil ficam escondidas. Num build de produção é obrigatória (e `https://`). O IP do Mac é agora `192.168.1.127`.
 - Como Ana (ADMIN): Perfil → Estatísticas; trocar 7/30/90 dias.
+- **Item 6 — o dev build do S24 tem de ser recompilado** (`pnpm --filter mobile android` ou novo build EAS `development`): entrou o módulo nativo `@react-native-google-signin/google-signin`. O build antigo continua a abrir (o pacote só é carregado com `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), mas o botão "Continuar com o Google" só funciona num build novo. Sem os clientes OAuth (ponto 42) o botão fica escondido — é o esperado. Com eles: checklist em `docs/testar-no-telemovel.md` §12.
 
 ## Diário
 
