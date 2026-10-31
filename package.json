@@ -48,7 +48,8 @@
       "@expo/cli>zod": "^4.6.7",
       "body-parser@^2": "^2.4.0",
       "shell-quote@<1.11.0": "^1.11.0",
-      "source-map-js@<1.2.2": "^1.2.2"
+      "source-map-js@<1.2.2": "^1.2.2",
+      "node-forge@<1.4.1": "^1.4.2"
     },
     "auditConfig": {
       "ignoreCves": [
@@ -56,7 +57,6 @@
       ],
       "ignoreGhsas": [
         "GHSA-3f6p-5ww8-9rcr",
-        "GHSA-86w9-cpqp-85rv",
         "GHSA-qr28-fpjm-wq7f"
       ]
     }
