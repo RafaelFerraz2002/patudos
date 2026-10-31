@@ -16,6 +16,7 @@ import { usePublicQr } from '@/features/qr/queries';
 import { sexContext } from '@/i18n/sex-context';
 import { QrFoundForm } from '@/features/qr/QrFoundForm';
 import { radius, spacing, useTheme } from '@/theme';
+import { UserName } from '@/components/ui/UserName';
 
 /** Deep link of the collar QR (`patudos://q/<token>`, `https://<web>/q/<token>`). */
 export default function PublicQrScreen() {
@@ -120,9 +121,12 @@ function PublicQrContent({ token, page }: { token: string; page: PublicQrPage })
         <Text style={[styles.name, { color: colors.text }]} accessibilityRole="header">
           {animal.name}
         </Text>
-        <Text style={[styles.owner, { color: colors.muted }]}>
-          {t('animals.detail.ownerLine', { name: animal.owner.displayName })}
-        </Text>
+        <UserName
+          user={animal.owner}
+          format={(name) => t('animals.detail.ownerLine', { name })}
+          style={{ ...styles.owner, fontWeight: '400', color: colors.muted }}
+          numberOfLines={2}
+        />
       </View>
 
       {activeAlert ? (
