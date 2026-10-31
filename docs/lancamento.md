@@ -42,6 +42,8 @@ O que tem de existir antes de abrir a Play Console:
       `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no ambiente EAS `production`; a API tem de chegar a `www.googleapis.com`
       (certificados). Confirmar com `curl https://<API>/v1/auth/providers` → `{"google":true}`. Sem Google, deixar as
       duas variáveis vazias **e** tirar "OAuth" do Data safety (§5).
+- [ ] **Primeiro administrador** promovido na BD de produção (`docs/operacoes.md` §3, "Preparar o servidor", passo 8)
+      — sem ele ninguém aprova organizações nem modera denúncias durante o teste fechado.
 - [ ] **Conta de revisão** criada na API de produção (§4) — a app pede login para quase tudo.
 - [ ] **Locais OSM importados em produção** (`docs/operacoes.md` §10: `--dry-run` primeiro, depois a importação) —
       sem isso "Encontra os veterinários, abrigos e canis mais próximos" da ficha mostra uma lista vazia (no

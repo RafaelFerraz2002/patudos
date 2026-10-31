@@ -103,6 +103,18 @@ Internet ──443──▶ caddy ──▶ api:3000   (API_HOST; app móvel e c
    curl -f https://$API_HOST/health
    ```
    Sem imagens publicadas ainda, pode-se definir `IMAGE_TAG` para uma tag existente ou construir localmente.
+8. **Primeiro administrador** — em produção não há seed, por isso nenhuma conta é `ADMIN`: sem ela a fila de
+   organizações (`/admin/organizations`), a moderação e as Estatísticas respondem 403 a toda a gente. Criar a conta
+   do operador na app (registo normal) e promovê-la uma vez (perfil `local-db`; com BD gerida, a mesma instrução no
+   cliente SQL do fornecedor):
+   ```sh
+   docker compose -f docker-compose.prod.yml --env-file .env.prod exec db \
+     psql -v ON_ERROR_STOP=1 -U patudos -d patudos -v email='operador@exemplo.pt' \
+     -c "UPDATE \"User\" SET role = 'ADMIN' WHERE email = :'email' AND status = 'ACTIVE' RETURNING id, email, role;"
+   ```
+   Tem de devolver exatamente uma linha (`UPDATE 0` = email errado ou conta ainda por criar). A API lê o papel da BD
+   a cada pedido; a app mostra as entradas de administração no Perfil quando volta a carregar o perfil (reabrir a
+   app). Para retirar o papel, o mesmo com `role = 'USER'`.
 
 ### Backups e reposição (perfil `local-db`)
 

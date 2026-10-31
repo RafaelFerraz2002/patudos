@@ -286,7 +286,7 @@ export const privacyPolicy: LegalDocument = {
             'Identificador de notificações do telemóvel (token de push)',
             'Enviar notificações para o teu telemóvel.',
             CONTRACT,
-            'Até terminares sessão nesse telemóvel, o serviço de notificações o dar como inválido ou apagares a conta',
+            'Até terminares sessão nesse telemóvel com rede, repores a palavra-passe, o serviço de notificações o dar como inválido ou apagares a conta. Se terminares sessão sem rede, o telemóvel pode continuar a receber notificações até uma destas coisas acontecer',
           ],
         ]),
         dataTable('Boletim de saúde', [
@@ -608,7 +608,7 @@ export const privacyPolicy: LegalDocument = {
           'O site não usa cookies nem armazenamento local do navegador, por isso não te pede consentimento para cookies.',
         ),
         p(
-          'A app guarda no telemóvel, de forma protegida, a sessão, o teu perfil e o idioma; e, no armazenamento da app, os envios feitos sem rede à espera de ligação (com cópias das fotografias), as preferências do mapa e o registo de alguns avisos já tratados. Os envios pendentes são apagados quando terminas sessão.',
+          'A app guarda no telemóvel, de forma protegida, a sessão, o teu perfil e o idioma; e, no armazenamento da app, os envios feitos sem rede à espera de ligação (com cópias das fotografias), as preferências do mapa e o registo de alguns avisos já tratados. Os envios pendentes são apagados quando terminas sessão; se a sessão terminar sem seres tu a sair (por exemplo, depois de repores a palavra-passe), ficam guardados no telemóvel para serem enviados quando voltares a entrar com a mesma conta.',
         ),
       ],
     },
