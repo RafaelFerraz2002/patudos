@@ -2,12 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSession } from '@/auth/session-store';
 import { useMe } from '@/auth/use-me';
 import { Button } from '@/components/ui/Button';
 import { FormScreen } from '@/components/ui/FormScreen';
-import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { TextLink } from '@/components/ui/TextLink';
@@ -36,8 +35,11 @@ export default function DeleteAccountScreen() {
   const me = useMe();
   const sessionUser = useSession((s) => s.user);
   const googleAvailable = useGoogleAvailable();
-  // First providers answer still on its way: neither the button nor the "unavailable" notice.
-  const googleChecking = useAuthProviders().isLoading;
+  const providers = useAuthProviders();
+  // First providers answer still on its way: a spinner, neither the button nor the notice.
+  const googleChecking = providers.isLoading;
+  // The request failed (offline, timeout): "try again", never "Google is off" (decision 268).
+  const googleCheckFailed = providers.isError && !googleAvailable;
   // How this account can confirm (decision 243): an older stored profile means a password.
   const methods = (me.data ?? sessionUser)?.authMethods ?? ['PASSWORD'];
   const hasPassword = methods.includes('PASSWORD');
@@ -101,31 +103,64 @@ export default function DeleteAccountScreen() {
         {formError ? <Notice kind="error" text={t(googleErrorMessageKey(formError))} /> : null}
 
         {withGoogle ? (
-          googleChecking ? null : googleAvailable ? (
-            <>
-              <Text style={[styles.body, { color: colors.text }]}>
-                {t('auth.deleteAccount.googleBody')}
-              </Text>
-              <GoogleSignInButton
-                testID="delete-account-google"
-                label={t('auth.deleteAccount.confirmWithGoogle')}
-                onPress={confirmWithGoogle}
-                loading={remove.isPending}
+          <>
+            {googleChecking ? (
+              <ActivityIndicator
+                testID="delete-account-google-checking"
+                accessibilityLabel={t('common.loading')}
+                color={colors.muted}
               />
-            </>
-          ) : (
-            <>
-              <Notice kind="info" text={t('auth.deleteAccount.googleUnavailable')} />
-              {legalUrl('deleteAccount') ? (
-                <TextLink
-                  testID="delete-account-request"
-                  label={t('legal.privacy')}
-                  accessibilityHint={t('legal.opensBrowser')}
-                  onPress={() => void openLegal('deleteAccount')}
+            ) : googleAvailable ? (
+              <>
+                <Text style={[styles.body, { color: colors.text }]}>
+                  {t('auth.deleteAccount.googleBody')}
+                </Text>
+                {/* The most destructive action: the danger button, not Google's branded one
+                    (which only allows "Continuar com o Google"; decision 268). The account
+                    chooser that follows is the deliberate step. */}
+                <Button
+                  testID="delete-account-google"
+                  label={t('auth.deleteAccount.confirmWithGoogle')}
+                  onPress={confirmWithGoogle}
+                  loading={remove.isPending}
+                  style={{ backgroundColor: colors.danger, borderColor: colors.danger }}
                 />
-              ) : null}
-            </>
-          )
+              </>
+            ) : googleCheckFailed ? (
+              <>
+                <Notice kind="error" text={t('auth.deleteAccount.googleCheckFailed')} />
+                <Button
+                  testID="delete-account-google-retry"
+                  label={t('common.retry')}
+                  variant="secondary"
+                  loading={providers.isFetching}
+                  onPress={() => void providers.refetch()}
+                />
+              </>
+            ) : (
+              <>
+                <Notice kind="info" text={t('auth.deleteAccount.googleUnavailable')} />
+                {legalUrl('deleteAccount') ? (
+                  <TextLink
+                    testID="delete-account-request"
+                    label={t('auth.deleteAccount.requestByEmail')}
+                    accessibilityHint={t('legal.opensBrowser')}
+                    onPress={() => void openLegal('deleteAccount')}
+                  />
+                ) : null}
+              </>
+            )}
+            {hasPassword ? (
+              <TextLink
+                testID="delete-account-use-password"
+                label={t('auth.deleteAccount.usePasswordInstead')}
+                onPress={() => {
+                  remove.reset();
+                  setPreferGoogle(false);
+                }}
+              />
+            ) : null}
+          </>
         ) : (
           <>
             <TextField

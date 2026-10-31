@@ -1,4 +1,4 @@
-import { LEGAL_VERSION } from '@patudos/shared';
+import { displayNameSchema, LEGAL_VERSION } from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,16 +37,31 @@ export default function RegisterScreen() {
   const googleAvailable = useGoogleAvailable();
   const google = useGoogleSignIn();
 
-  // The terms note already sits above both buttons, so Google sends the accepted version at once
-  // (ignored by the API for an account that already exists; decision 249).
+  // The terms note sits right above the Google button (the first action of the screen), so
+  // Google sends the accepted version at once, and the name typed in "Nome" if it is valid
+  // (both ignored by the API for an account that already exists; decisions 249, 267).
   const continueWithGoogle = () => {
     if (google.isPending || register.isPending) return;
     register.reset();
+    const typedName = displayNameSchema.safeParse(form.values.displayName);
     google.mutate(
-      { locale: detectLocale(i18n.language), termsVersion: LEGAL_VERSION },
+      {
+        locale: detectLocale(i18n.language),
+        termsVersion: LEGAL_VERSION,
+        ...(typedName.success ? { displayName: typedName.data } : {}),
+      },
       { onSuccess: (result) => result.kind === 'signedIn' && goToProfile(router, redirect) },
     );
   };
+
+  // Accepting = creating the account (decision 186): no checkbox, the note sits by the first
+  // button — Google's when it is shown (at the top, decision 268), else "Criar conta".
+  const legalNote = (
+    <View style={styles.legal}>
+      <Text style={[styles.terms, { color: colors.muted }]}>{t('auth.register.termsNote')}</Text>
+      <LegalLinks />
+    </View>
+  );
 
   const submit = () => {
     if (register.isPending || google.isPending) return;
@@ -84,6 +99,16 @@ export default function RegisterScreen() {
       <Stack.Screen options={{ title: t('auth.register.title') }} />
       <FormScreen>
         {formErrorKey ? <Notice kind="error" text={t(formErrorKey)} /> : null}
+        {googleAvailable ? (
+          <>
+            {legalNote}
+            <GoogleSignInSection
+              onPress={continueWithGoogle}
+              loading={google.isPending}
+              disabled={register.isPending}
+            />
+          </>
+        ) : null}
         <TextField
           label={t('auth.fields.displayName')}
           value={form.values.displayName}
@@ -145,13 +170,7 @@ export default function RegisterScreen() {
           returnKeyType="done"
           onSubmitEditing={submit}
         />
-        {/* Accepting = creating the account (decision 186): no checkbox, the note sits by the button. */}
-        <View style={styles.legal}>
-          <Text style={[styles.terms, { color: colors.muted }]}>
-            {t('auth.register.termsNote')}
-          </Text>
-          <LegalLinks />
-        </View>
+        {googleAvailable ? null : legalNote}
         <Button
           testID="register-submit"
           label={t('auth.register.submit')}
@@ -159,13 +178,6 @@ export default function RegisterScreen() {
           loading={register.isPending}
           disabled={google.isPending}
         />
-        {googleAvailable ? (
-          <GoogleSignInSection
-            onPress={continueWithGoogle}
-            loading={google.isPending}
-            disabled={register.isPending}
-          />
-        ) : null}
         <TextLink
           prefix={t('auth.register.hasAccount')}
           label={t('auth.register.login')}

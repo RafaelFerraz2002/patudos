@@ -21,7 +21,10 @@ export function useAuthProviders() {
     queryKey: authProvidersQueryKey,
     queryFn: authApi.providers,
     staleTime: 60 * 60 * 1000,
-    retry: false,
+    // A failed first answer would hide the button (login) or claim Google is off (delete
+    // screen, which also offers "Tentar novamente"): two quick retries first (decision 268).
+    retry: 2,
+    retryDelay: 1000,
     enabled: googleWebClientId() !== null,
   });
 }
@@ -44,6 +47,8 @@ export interface GoogleSignInVars {
   termsVersion?: LegalVersion;
   /** Repeats the request with the token already chosen (the new-account card's "Criar conta"). */
   account?: GoogleAccount;
+  /** The name typed on the register form, for a new account only (decision 267). */
+  displayName?: string;
 }
 
 /**
@@ -58,6 +63,7 @@ export function useGoogleSignIn() {
       locale,
       termsVersion,
       account: chosen,
+      displayName,
     }: GoogleSignInVars): Promise<GoogleSignInResult> => {
       const account = chosen ?? (await signInWithGoogle());
       if (!account) return { kind: 'cancelled' };
@@ -67,6 +73,7 @@ export function useGoogleSignIn() {
             idToken: account.idToken,
             locale,
             ...(termsVersion ? { termsVersion } : {}),
+            ...(displayName ? { displayName } : {}),
           }),
         );
         return { kind: 'signedIn' };

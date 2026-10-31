@@ -1,5 +1,5 @@
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MIN_TOUCH, radius, useTheme } from '@/theme';
+import { MIN_TOUCH, useTheme } from '@/theme';
 
 // Google's Android button height, above the app's touch target.
 const HEIGHT = Math.max(48, MIN_TOUCH);
@@ -7,7 +7,7 @@ const HEIGHT = Math.max(48, MIN_TOUCH);
 const googleG = require('../../../assets/images/google-g.png') as number;
 
 interface Props {
-  /** Visible text and screen-reader name ("Continuar com o Google" or a confirmation). */
+  /** Visible text and screen-reader name: only "Continuar com o Google" (Google's approved text). */
   label: string;
   onPress?: () => void;
   loading?: boolean;
@@ -19,7 +19,8 @@ interface Props {
 /**
  * "Continuar com o Google" drawn by us within Google's branding guidelines (decision 248): the
  * official full-colour "G" (never recoloured), Google's light/dark colours, 12 / 10 / 12 margins,
- * 48 pt tall and full width, the same corner radius as `Button`. The free package's native button
+ * 48 pt tall and full width, pill-shaped, label 14/20 medium (Google's Android spec; review
+ * DES-7). Only for signing in — the account deletion uses a danger `Button`. The free package's native button
  * shows the system's "Sign in" text at fixed sizes, so it is not used.
  */
 export function GoogleSignInButton({
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     paddingLeft: 12,
     paddingRight: 12,
-    borderRadius: radius.md,
+    borderRadius: HEIGHT / 2,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -81,5 +82,5 @@ const styles = StyleSheet.create({
   // 12 before the logo, 10 between the logo and the text, 12 after the text (Google's spacing).
   content: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   logo: { width: 20, height: 20 },
-  label: { fontSize: 16, fontWeight: '500', flexShrink: 1, textAlign: 'center' },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '500', flexShrink: 1, textAlign: 'center' },
 });

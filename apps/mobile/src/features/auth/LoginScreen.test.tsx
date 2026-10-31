@@ -54,7 +54,7 @@ jest.mock('@/i18n/locale-storage', () => ({
 
 const api = authApi as jest.Mocked<typeof authApi>;
 const CLIENT_ID = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
-const ACCOUNT = { idToken: 'g'.repeat(40), email: 'marta@gmail.com' };
+const ACCOUNT = { idToken: 'g'.repeat(40), email: 'marta@gmail.com', name: 'Marta Sousa' };
 const ORIGINAL_WEB = process.env.EXPO_PUBLIC_WEB_URL;
 
 const user: PrivateUser = {
@@ -133,9 +133,12 @@ describe('login — "Continuar com o Google" visibility', () => {
     expect(screen.queryByTestId('google-sign-in')).toBeNull();
   });
 
-  it('visible with the client ID and google: true, under an "ou" separator', async () => {
+  it('visible with the client ID and google: true, above the form with an "ou" separator', async () => {
     await renderScreen();
     expect(await screen.findByTestId('google-sign-in')).toBeTruthy();
+    // The one-tap path comes first (review PROD-4).
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"google-sign-in"')).toBeLessThan(tree.indexOf('"login-email"'));
     // The separator is decorative: hidden from screen readers.
     expect(screen.getByText('ou', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Continuar com o Google')).toBeTruthy();
@@ -168,6 +171,10 @@ describe('login — signing in with Google', () => {
 
     expect(await screen.findByText('Criar conta com o Google')).toBeTruthy();
     expect(screen.getByText('Ainda não há uma conta Patudos para marta@gmail.com.')).toBeTruthy();
+    // The public name is shown before the account exists (review PROD-5).
+    expect(
+      screen.getByText('Vais aparecer como Marta Sousa. Podes mudar o nome em Editar perfil.'),
+    ).toBeTruthy();
     expect(screen.getByText(/Ao criar conta aceitas os Termos de utilização/)).toBeTruthy();
     expect(screen.getByTestId('legal-terms')).toBeTruthy();
     expect(screen.getByTestId('legal-privacy')).toBeTruthy();
@@ -185,6 +192,19 @@ describe('login — signing in with Google', () => {
     });
   });
 
+  it('an expired token on the card closes it with the error, and the next tap picks again', async () => {
+    api.google.mockRejectedValueOnce(apiError('TERMS_REQUIRED', 422));
+    await renderScreen();
+    await pressGoogle();
+    api.google.mockRejectedValueOnce(apiError('INVALID_GOOGLE_TOKEN', 401));
+    await fireEvent.press(await screen.findByTestId('google-create-account'));
+    expect(
+      await screen.findByText('Não foi possível confirmar a tua conta Google. Tenta outra vez.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('google-terms-card')).toBeNull();
+    expect(screen.getByTestId('login-email')).toBeTruthy();
+  });
+
   it('"Cancelar" on the card goes back to the form and signs out of Google', async () => {
     api.google.mockRejectedValueOnce(apiError('TERMS_REQUIRED', 422));
     await renderScreen();
@@ -199,7 +219,7 @@ describe('login — signing in with Google', () => {
     [
       'GOOGLE_LINK_REQUIRES_PASSWORD',
       409,
-      "Já existe uma conta Patudos com este email. Entra com a tua palavra-passe; se não a souberes, usa 'Esqueci-me da palavra-passe'.",
+      'Já existe uma conta Patudos com este email. Entra com a tua palavra-passe; se não a souberes, usa "Esqueci-me da palavra-passe".',
     ],
     [
       'GOOGLE_EMAIL_UNVERIFIED',
@@ -264,7 +284,7 @@ describe('login — password errors', () => {
     await screen.findByTestId('google-sign-in');
     await failLogin();
     expect(
-      screen.getByText("Criaste a conta com o Google? Usa 'Continuar com o Google'."),
+      screen.getByText('Já entraste com o Google? Usa "Continuar com o Google".'),
     ).toBeTruthy();
   });
 

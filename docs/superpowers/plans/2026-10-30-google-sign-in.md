@@ -154,7 +154,9 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 233–2
 - **R9 Nome a partir do Google** (241) — `displayNameFromGoogle(name, email)` puro no shared: o `name` com espaços
   colapsados e `trim`, cortado a 60 caracteres por pontos de código (sem partir um emoji); se ficar com < 2
   caracteres, a parte local do email antes de `+`, cortada a 60; se ainda tiver < 2, `"Patudo"`. A pessoa muda-o
-  em "Editar perfil". `given_name`/`family_name` não são usados.
+  em "Editar perfil". `given_name`/`family_name` não são usados. **Revisão (decisão 267)**: `POST /auth/google`
+  aceita `displayName?` (2–60, `trim`), usado só ao criar a conta — o registo envia o "Nome" escrito, se for
+  válido; o cartão do login mostra "Vais aparecer como {{name}}. Podes mudar o nome em Editar perfil.".
 - **R10 `passwordHash` anulável; o login com palavra-passe falha igual** (242) — migração
   `ALTER TABLE "User" ALTER COLUMN "passwordHash" DROP NOT NULL`. Auditoria (todas as leituras e escritas em
   `apps/api`): `auth.service.ts:73` (login) passa a `if (!user || !user.passwordHash || !(await verify(…)))` →
@@ -210,19 +212,29 @@ profile` por omissão); `hasPlayServices({ showPlayServicesUpdateDialog: true })
   `googleButton*` em `src/theme`, exceção documentada aos tokens da marca Patudos); margens 12 / 10 / 12; altura 48
   (≥ `MIN_TOUCH`), largura total, o mesmo raio do `Button`; letra do sistema em peso médio (a Google Sans não é
   incluída); `accessibilityRole="button"`, `accessibilityLabel` = o texto, o "G" decorativo escondido do leitor de
-  ecrã; estado a carregar com `ActivityIndicator` e `disabled`. Posição: por baixo do botão principal, depois de um
-  separador "ou" (`auth.google.or`), no login e no registo — o mesmo peso visual que o botão principal.
+  ecrã; estado a carregar com `ActivityIndicator` e `disabled`. **Revisão (decisão 268)**: forma de pílula
+  (raio = altura/2) e texto 14/20 em peso médio (especificação Android da Google); só para entrar — apagar a conta
+  usa um `Button` de perigo. Posição: **no topo** do login e do registo, seguido do separador "ou"
+  (`auth.google.or`) e do formulário (o caminho de um toque à vista com o teclado fechado).
 - **R17 Conta nova sem sair do ecrã; o token nunca vai para a navegação** (249) — no **login**, `TERMS_REQUIRED`
   troca o formulário por um cartão: título "Criar conta com o Google", "Ainda não há uma conta Patudos para
   {{email}}." (o email do resultado do Google, no telemóvel), `auth.register.termsNote` + `LegalLinks`, botões
   "Criar conta" (repete o pedido com o mesmo `idToken` + `termsVersion: LEGAL_VERSION` + `locale`) e "Cancelar"
   (chama `signOutOfGoogle` e volta ao formulário). O `idToken` fica no estado do componente — nunca em parâmetros
   de rota (as migalhas de navegação do Sentry levam `from`/`to`, decisão 222). No **registo**, a frase dos termos
-  já está por cima dos dois botões: o Google envia logo `termsVersion` (numa conta que já existe é ignorado, R8).
+  fica logo por cima do botão do Google (a primeira ação do ecrã; sem Google, por cima de "Criar conta"): o Google
+  envia logo `termsVersion` (numa conta que já existe é ignorado, R8). Revisão (268): com o cartão aberto o título
+  do ecrã é "Criar conta com o Google"; um `INVALID_GOOGLE_TOKEN` no "Criar conta" (token com mais de 1 h) fecha o
+  cartão e mostra o erro no formulário.
 - **R18 Terminar sessão e apagar a conta também no Google** (250) — `useSession.signOut` chama
   `signOutOfGoogle()` em melhor esforço (sem ele o próximo "Continuar com o Google" reentrava na mesma conta sem
   mostrar a escolha de conta); falhas ignoradas e nada é chamado sem a variável. Depois de apagar a conta com
   sucesso, `revokeGoogleAccess()` (retira a autorização do Patudos na conta Google) antes do `signOut`.
+  **Revisão (decisão 268)**: `signInWithGoogle` faz `GoogleSignin.signOut()` antes de `signIn()` (o SDK legado
+  devolvia a última conta sem mostrar a escolha, e quem recebia um 409 ficava preso nessa conta; antes de apagar a
+  conta a escolha passa a ser o passo deliberado); o `signOut` da sessão só toca no Google quando
+  `authMethods` inclui `GOOGLE`; o `revokeGoogleAccess()` corre depois de qualquer apagamento de uma conta com
+  Google (também com a palavra-passe), limitado a 3 s.
 - **R19 Mapeamento de erros na app** (251) — códigos novos em `AUTH_ERROR_CODES` → `auth.errors.<CODE>` pelo
   `errorMessageKey` que já existe; `TERMS_REQUIRED` não é erro (abre o cartão de R17); `GOOGLE_SIGN_IN_DISABLED`
   mostra a mensagem e invalida `['auth', 'providers']`. Erros nativos (`statusCodes` da biblioteca): cancelado →
@@ -251,13 +263,13 @@ profile` por omissão); `hasPlayServices({ showPlayServicesUpdateDialog: true })
 
 ### 2.1 Rotas (prefixo `/v1`)
 
-| Rota                    | Auth         | Corpo                                                                         | Sucesso                                                         | Limite                     |
-| ----------------------- | ------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------- |
-| `POST /auth/google`     | pública      | `{ idToken: string (20–4096), termsVersion?: LegalVersion, locale?: Locale }` | 200 `AuthResponseDto` (`{ user, tokens }`, `user.authMethods`)  | `AuthThrottle` (10/min/IP) |
-| `GET /auth/providers`   | pública      | —                                                                             | 200 `{ google: boolean }`, `Cache-Control: public, max-age=300` | `RefreshThrottle`          |
-| `DELETE /me` (alterada) | access token | `{ password: string }` **ou** `{ googleIdToken: string (20–4096) }`           | 204                                                             | `AccountDeleteThrottle`    |
-| `GET /me` (alterada)    | access token | —                                                                             | `PrivateUserDto` + `authMethods`                                | —                          |
-| `GET /me/export`        | access token | —                                                                             | `user.linkedAccounts: [{ provider, subject, createdAt }]`       | —                          |
+| Rota                    | Auth         | Corpo                                                                                                                        | Sucesso                                                         | Limite                     |
+| ----------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------- |
+| `POST /auth/google`     | pública      | `{ idToken: string (20–4096), termsVersion?: LegalVersion, locale?: Locale, displayName?: string (2–60; só ao criar, 267) }` | 200 `AuthResponseDto` (`{ user, tokens }`, `user.authMethods`)  | `AuthThrottle` (10/min/IP) |
+| `GET /auth/providers`   | pública      | —                                                                                                                            | 200 `{ google: boolean }`, `Cache-Control: public, max-age=300` | `RefreshThrottle`          |
+| `DELETE /me` (alterada) | access token | `{ password: string }` **ou** `{ googleIdToken: string (20–4096) }`                                                          | 204                                                             | `AccountDeleteThrottle`    |
+| `GET /me` (alterada)    | access token | —                                                                                                                            | `PrivateUserDto` + `authMethods`                                | —                          |
+| `GET /me/export`        | access token | —                                                                                                                            | `user.linkedAccounts: [{ provider, subject, createdAt }]`       | —                          |
 
 O `AuthController` tem `@AuthThrottle()` na classe; `providers` sobrepõe com `@RefreshThrottle()`, como o
 `refresh`/`logout`.

@@ -320,20 +320,27 @@ Checklist (com uma conta Google tua — as contas do seed não têm email Gmail,
 ligação com a Ana):
 
 - [ ] **Conta nova**: Iniciar sessão → **Continuar com o Google** → escolher a conta → cartão "Criar conta com o
-      Google" com o teu email, a frase dos termos e as ligações → **Criar conta** → Perfil com o nome do Google.
+      Google" com o teu email, "Vais aparecer como …", a frase dos termos e as ligações → **Criar conta** → Perfil
+      com o nome do Google. O botão do Google está no topo, antes do formulário.
       **Cancelar** volta ao formulário e, no toque seguinte, o Google mostra outra vez a escolha de conta.
-- [ ] **Registo**: em Criar conta, **Continuar com o Google** cria logo a conta (a frase dos termos está por cima).
+- [ ] **Registo**: em Criar conta, **Continuar com o Google** (no topo, com a frase dos termos por cima) cria logo a
+      conta; com o "Nome" preenchido, a conta fica com esse nome em vez do do Google.
 - [ ] **Entrar outra vez**: terminar sessão → **Continuar com o Google** mostra a escolha de conta (a app também
       sai do Google) → entra na mesma conta, sem cartão.
 - [ ] **Ligar a uma conta existente**: registar-se primeiro com email + palavra-passe usando um endereço
-      `@gmail.com` teu; depois **Continuar com o Google** com essa conta entra na mesma conta (Perfil igual). Com um
-      email de outro domínio numa conta Google pessoal aparece "Já existe uma conta Patudos com este email…".
-- [ ] **Palavra-passe errada** com o botão visível: por baixo do erro, "Criaste a conta com o Google? Usa
-      'Continuar com o Google'."
+      `@gmail.com` teu; depois **Continuar com o Google** com essa conta entra na mesma conta (Perfil igual), chega
+      ao Mailpit o email "a tua conta passou a entrar com o Google" e a palavra-passe antiga deixa de entrar
+      (decisão 265; "Esqueci-me da palavra-passe" define outra). Com um email de outro domínio numa conta Google
+      pessoal aparece "Já existe uma conta Patudos com este email…"; tocar outra vez mostra a escolha de conta
+      (dá para escolher outra).
+- [ ] **Palavra-passe errada** com o botão visível: por baixo do erro, 'Já entraste com o Google? Usa
+      "Continuar com o Google".'
 - [ ] **Apagar uma conta só-Google**: Perfil → Apagar conta → "Para confirmar, escolhe a conta Google ligada ao
-      Patudos." → **Confirmar com o Google e apagar** → escolher a mesma conta → conta apagada e o Patudos sai das
-      apps com acesso em myaccount.google.com → Segurança. Escolher outra conta Google dá "Essa não é a conta
-      Google ligada a esta conta Patudos.".
+      Patudos." → **Confirmar com o Google e apagar** (botão vermelho) → a escolha de conta aparece sempre (é o
+      passo deliberado) → escolher a mesma conta → conta apagada e o Patudos sai das apps com acesso em
+      myaccount.google.com/connections. Escolher outra conta Google dá "Essa não é a conta Google ligada a esta conta
+      Patudos." (e não gasta duas tentativas do limite de 5/h). Em modo de avião o ecrã mostra "Não foi possível
+      confirmar se podes usar o Google…" com **Tentar novamente**, nunca "está desligado".
 - [ ] **Desligado**: sem a variável na app, ou com a API sem `GOOGLE_OAUTH_CLIENT_IDS`, o botão não aparece.
 
 `apps/mobile/.maestro/login.yaml` verifica que o botão está escondido no build sem a variável.

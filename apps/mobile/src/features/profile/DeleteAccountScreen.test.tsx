@@ -139,7 +139,7 @@ describe('DeleteAccountScreen by sign-in method', () => {
     useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
     jest
       .mocked(signInWithGoogle)
-      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'carla@gmail.com' });
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'carla@gmail.com', name: null });
     api.delete.mockResolvedValue(undefined);
     await renderScreen();
     expect(screen.queryByLabelText('Palavra-passe')).toBeNull();
@@ -164,7 +164,7 @@ describe('DeleteAccountScreen by sign-in method', () => {
     useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
     jest
       .mocked(signInWithGoogle)
-      .mockResolvedValue({ idToken: 'h'.repeat(40), email: 'other@gmail.com' });
+      .mockResolvedValue({ idToken: 'h'.repeat(40), email: 'other@gmail.com', name: null });
     api.delete.mockRejectedValue(
       new ApiClientError({ statusCode: 401, code: 'GOOGLE_ACCOUNT_MISMATCH', message: 'x' }),
     );
@@ -182,6 +182,7 @@ describe('DeleteAccountScreen by sign-in method', () => {
     await renderScreen();
     expect(screen.queryByTestId('delete-account-google')).toBeNull();
     expect(screen.getByText(/Entrar com o Google está desligado/)).toBeTruthy();
+    expect(screen.getByText('Pedir o apagamento por email')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('delete-account-request'));
     expect(Linking.openURL).toHaveBeenCalledWith('http://10.0.2.2:3001/privacidade#apagar-conta');
   });
@@ -194,5 +195,35 @@ describe('DeleteAccountScreen by sign-in method', () => {
     await fireEvent.press(await screen.findByText('Confirmar com o Google em vez disso'));
     expect(screen.getByTestId('delete-account-google')).toBeTruthy();
     expect(screen.queryByLabelText('Palavra-passe')).toBeNull();
+    // And back (review DES-4).
+    await fireEvent.press(screen.getByTestId('delete-account-use-password'));
+    expect(screen.getByLabelText('Palavra-passe')).toBeTruthy();
   });
+
+  it('Google-only account: a spinner while the providers load', async () => {
+    googleOn();
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
+    jest.mocked(authApi.providers).mockReturnValue(new Promise(() => {}));
+    await renderScreen();
+    expect(screen.getByTestId('delete-account-google-checking')).toBeTruthy();
+    expect(screen.queryByText(/Entrar com o Google está desligado/)).toBeNull();
+  });
+
+  it('Google-only account: a failed providers request offers "Tentar novamente", not "desligado"', async () => {
+    googleOn();
+    useSession.setState({ user: { ...user, authMethods: ['GOOGLE'] } });
+    jest
+      .mocked(authApi.providers)
+      .mockRejectedValue(
+        new ApiClientError({ statusCode: 0, code: 'NETWORK_ERROR', message: 'x' }),
+      );
+    await renderScreen();
+    const retry = await screen.findByTestId('delete-account-google-retry', {}, { timeout: 5000 });
+    expect(screen.getByText(/Não foi possível confirmar se podes usar o Google/)).toBeTruthy();
+    expect(screen.queryByText(/Entrar com o Google está desligado/)).toBeNull();
+
+    jest.mocked(authApi.providers).mockResolvedValue({ google: true });
+    await fireEvent.press(retry);
+    expect(await screen.findByTestId('delete-account-google')).toBeTruthy();
+  }, 10_000);
 });

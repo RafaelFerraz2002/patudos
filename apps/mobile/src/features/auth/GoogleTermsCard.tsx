@@ -7,6 +7,8 @@ import { radius, spacing, useTheme } from '@/theme';
 interface Props {
   /** The Google account's email, from the phone's own sign-in result. */
   email: string;
+  /** The public name the new account will get (from the Google name, decision 267). */
+  displayName: string;
   creating: boolean;
   onCreate: () => void;
   onCancel: () => void;
@@ -16,7 +18,7 @@ interface Props {
  * New account from "Continuar com o Google" on the login screen (decision 249): the same terms
  * note as the register form, then "Criar conta" sends the accepted version (decision 186).
  */
-export function GoogleTermsCard({ email, creating, onCreate, onCancel }: Props) {
+export function GoogleTermsCard({ email, displayName, creating, onCreate, onCancel }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
@@ -29,6 +31,9 @@ export function GoogleTermsCard({ email, creating, onCreate, onCancel }: Props) 
       </Text>
       <Text style={[styles.body, { color: colors.text }]}>
         {t('auth.google.newAccountBody', { email })}
+      </Text>
+      <Text testID="google-new-account-name" style={[styles.body, { color: colors.text }]}>
+        {t('auth.google.newAccountName', { name: displayName })}
       </Text>
       <View style={styles.legal}>
         <Text style={[styles.terms, { color: colors.muted }]}>{t('auth.register.termsNote')}</Text>

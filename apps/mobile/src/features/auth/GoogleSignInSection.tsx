@@ -9,12 +9,21 @@ interface Props {
   disabled?: boolean;
 }
 
-/** "ou" + "Continuar com o Google" under the main button of the login and register forms. */
+/**
+ * "Continuar com o Google" + "ou" at the top of the login and register forms: the one-tap path
+ * comes before the form, so it is in sight with the keyboard closed (decision 268).
+ */
 export function GoogleSignInSection({ onPress, loading, disabled }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
+      <GoogleSignInButton
+        label={t('auth.google.button')}
+        onPress={onPress}
+        loading={loading}
+        disabled={disabled}
+      />
       <View
         style={styles.divider}
         accessibilityElementsHidden
@@ -24,12 +33,6 @@ export function GoogleSignInSection({ onPress, loading, disabled }: Props) {
         <Text style={[styles.or, { color: colors.muted }]}>{t('auth.google.or')}</Text>
         <View style={[styles.line, { backgroundColor: colors.border }]} />
       </View>
-      <GoogleSignInButton
-        label={t('auth.google.button')}
-        onPress={onPress}
-        loading={loading}
-        disabled={disabled}
-      />
     </View>
   );
 }

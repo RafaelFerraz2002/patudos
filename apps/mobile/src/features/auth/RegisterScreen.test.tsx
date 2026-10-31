@@ -138,18 +138,31 @@ describe('register screen — Google', () => {
     expect(screen.queryByTestId('google-sign-in')).toBeNull();
   });
 
-  it('sends the accepted terms version at once (the note is above both buttons)', async () => {
+  async function googleReady() {
     jest.mocked(googleWebClientId).mockReturnValue(CLIENT_ID);
     api.providers.mockResolvedValue({ google: true });
     jest
       .mocked(signInWithGoogle)
-      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'm@gmail.com' });
+      .mockResolvedValue({ idToken: 'g'.repeat(40), email: 'm@gmail.com', name: 'Marta Sousa' });
     api.google.mockResolvedValue({
       user: { ...user, authMethods: ['GOOGLE'] },
       tokens: { accessToken: 'a', accessExpiresIn: 900, refreshToken: 'r'.repeat(30) },
     });
     await renderScreen();
-    await fireEvent.press(await screen.findByTestId('google-sign-in'));
+    return screen.findByTestId('google-sign-in');
+  }
+
+  it('sends the accepted terms version at once (the note sits right above Google, first)', async () => {
+    const button = await googleReady();
+    // Order: terms note → Google → form (review PROD-4/DES-1).
+    const tree = JSON.stringify(screen.toJSON());
+    const note = tree.indexOf('Ao criar conta aceitas');
+    expect(note).toBeGreaterThan(-1);
+    expect(note).toBeLessThan(tree.indexOf('"google-sign-in"'));
+    expect(tree.indexOf('"google-sign-in"')).toBeLessThan(tree.indexOf('"register-name"'));
+    expect(screen.getAllByText(/Ao criar conta aceitas/)).toHaveLength(1);
+
+    await fireEvent.press(button);
     await waitFor(() => expect(api.google).toHaveBeenCalled());
     expect(api.google).toHaveBeenCalledWith({
       idToken: 'g'.repeat(40),
@@ -157,5 +170,13 @@ describe('register screen — Google', () => {
       termsVersion: LEGAL_VERSION,
     });
     expect(api.register).not.toHaveBeenCalled();
+  });
+
+  it('sends the name typed in "Nome" when it is valid (review PROD-5)', async () => {
+    const button = await googleReady();
+    await fireEvent.changeText(screen.getByTestId('register-name'), '  Rafa ');
+    await fireEvent.press(button);
+    await waitFor(() => expect(api.google).toHaveBeenCalled());
+    expect(api.google).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Rafa' }));
   });
 });

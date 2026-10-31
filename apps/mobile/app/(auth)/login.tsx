@@ -1,4 +1,9 @@
-import { AUTH_ERROR_CODES, LEGAL_VERSION, loginBodySchema } from '@patudos/shared';
+import {
+  AUTH_ERROR_CODES,
+  displayNameFromGoogle,
+  LEGAL_VERSION,
+  loginBodySchema,
+} from '@patudos/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +54,11 @@ export default function LoginScreen() {
           if (result.kind === 'signedIn') goToProfile(router, redirect);
           else if (result.kind === 'needsTerms') setNewAccount(result.account);
         },
+        onError: (err) => {
+          // The card's token expired (1 h) or was refused: back to the form, where the error
+          // shows and the next tap opens the chooser again with a fresh token.
+          if (getErrorCode(err) === AUTH_ERROR_CODES.INVALID_GOOGLE_TOKEN) setNewAccount(null);
+        },
       },
     );
   };
@@ -90,11 +100,12 @@ export default function LoginScreen() {
   if (newAccount) {
     return (
       <>
-        <Stack.Screen options={{ title: t('auth.login.title') }} />
+        <Stack.Screen options={{ title: t('auth.google.newAccountTitle') }} />
         <FormScreen>
           {formErrorKey ? <Notice kind="error" text={t(formErrorKey)} /> : null}
           <GoogleTermsCard
             email={newAccount.email}
+            displayName={displayNameFromGoogle(newAccount.name, newAccount.email)}
             creating={google.isPending}
             onCreate={() =>
               continueWithGoogle({ account: newAccount, termsVersion: LEGAL_VERSION })
@@ -115,6 +126,13 @@ export default function LoginScreen() {
           <Text testID="login-google-hint" style={[styles.hint, { color: colors.muted }]}>
             {t('auth.login.googleHint')}
           </Text>
+        ) : null}
+        {googleAvailable ? (
+          <GoogleSignInSection
+            onPress={() => continueWithGoogle()}
+            loading={google.isPending}
+            disabled={login.isPending}
+          />
         ) : null}
         <TextField
           testID="login-email"
@@ -154,13 +172,6 @@ export default function LoginScreen() {
           disabled={google.isPending}
           style={styles.submit}
         />
-        {googleAvailable ? (
-          <GoogleSignInSection
-            onPress={() => continueWithGoogle()}
-            loading={google.isPending}
-            disabled={login.isPending}
-          />
-        ) : null}
         <View style={styles.links}>
           <TextLink
             label={t('auth.login.forgot')}
