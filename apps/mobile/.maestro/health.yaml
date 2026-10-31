@@ -1,8 +1,9 @@
-# Health booklet ("Saúde"): Ana opens Bolinhas's "Saúde" tab (seeded: Milbemax overdue), adds a
+# Health booklet ("Saúde"): Ana opens Bolinhas's "Saúde" tab (seeded: Milbemax overdue; the
+# seeded ACTIVE alert shows "Lembretes em pausa"), adds a
 # vaccine with "+1 mês", sees it in the history, then finds it in "Próximos cuidados" (from
 # the profile card) and deletes it there, confirmation included — so the flow can run again
 # without touching the database (R19).
-# testIDs: animal-tab-health, health-tab, health-add, health-type-VACCINE, health-title,
+# testIDs: animal-tab-health, health-tab, health-paused-lost, health-add, health-type-VACCINE, health-title,
 #          health-next-due-oneMonth, health-save, profile-upcoming-care, profile-upcoming-care-all,
 #          health-upcoming, health-delete, health-delete-confirm
 # Needs `pnpm seed` (the seeded Bolinhas entries; dates are refreshed on every seed).
@@ -37,11 +38,18 @@ env:
     visible:
       id: health-tab
     timeout: 15000
+# Bolinhas has the seed's ACTIVE alert: the tab says reminders are paused (decision 271).
+- extendedWaitUntil:
+    visible:
+      id: health-paused-lost
+    timeout: 15000
 # The seeded overdue deworming is at the top, in words (never colour alone).
 - extendedWaitUntil:
     visible: 'Milbemax'
     timeout: 15000
-- assertVisible: 'Em atraso há .*'
+- scrollUntilVisible:
+    element: 'Em atraso há .*'
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: health-add
