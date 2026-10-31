@@ -67,8 +67,12 @@ adb reverse tcp:8081 tcp:8081   # Metro
 Com isto o `localhost` do telemóvel é o do Mac: `EXPO_PUBLIC_API_URL=http://localhost:3000`,
 `EXPO_PUBLIC_WEB_URL=http://localhost:3001`,
 `S3_PUBLIC_ENDPOINT=http://localhost:9000` e `WEB_BASE_URL`/`NEXT_PUBLIC_SITE_URL=http://localhost:3001` (os
-valores por omissão). O `adb reverse` perde-se quando o cabo sai ou o `adb` reinicia — voltar a correr os quatro
-comandos.
+valores por omissão). O `adb reverse` perde-se quando o cabo sai ou o `adb` reinicia, mas não é preciso voltar a
+correr os comandos: `pnpm --filter mobile dev` e `pnpm --filter mobile android` arrancam com
+`apps/mobile/scripts/usb-ports.mjs`, que repõe as quatro portas em todos os dispositivos ligados (telemóvel e
+emulador) a cada 2 s. Sem o Metro a correr: `pnpm --filter mobile usb` (vigia até Ctrl+C) ou
+`node apps/mobile/scripts/usb-ports.mjs --once`. Com estes valores o emulador também funciona (o `localhost` dele
+passa a ser o do Mac) e a web no browser do Mac vê as fotos.
 
 ## 3. Chaves e configuração da app (uma vez)
 

@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "expo start --dev-client",
+    "dev": "node scripts/usb-ports.mjs -- expo start --dev-client",
     "start": "expo start",
-    "android": "expo run:android",
+    "android": "node scripts/usb-ports.mjs -- expo run:android",
+    "usb": "node scripts/usb-ports.mjs",
     "ios": "expo run:ios",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

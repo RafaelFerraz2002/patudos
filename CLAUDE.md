@@ -15,25 +15,25 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
 
 ## Comandos (na raiz)
 
-| Comando                                | O que faz                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                                  |
-| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev                 |
-| `pnpm dev`                             | api + web em modo dev (turbo)                                                                    |
-| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala)                        |
-| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                                          |
-| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)                 |
-| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`, `FoundGuidance`, legais)     |
-| `pnpm --filter web test:e2e`           | Playwright da página pública contra web + API a correr com o seed (docs/operacoes.md §6)         |
-| `maestro test apps/mobile/.maestro`    | fluxos Maestro de emergência no dev build (emulador/telemóvel + Metro)                           |
-| `k6 run apps/api/load/public-smoke.js` | smoke test de carga dos endpoints públicos (fora da CI; com `PROXY_SECRET`, ver operacoes.md §7) |
-| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                                          |
-| `pnpm format` · `pnpm format:check`    | Prettier                                                                                         |
-| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                                           |
-| `pnpm db:deploy`                       | `prisma migrate deploy`                                                                          |
-| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                                |
-| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante (compila com `tsc` para `dist-seed/`)                |
-| `pnpm --filter api places:import`      | importa veterinários/abrigos do OSM (manual; `--dry-run` primeiro; operacoes.md §10)             |
+| Comando                                | O que faz                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `corepack enable pnpm && pnpm install` | preparar o ambiente (Node ≥ 22)                                                                   |
+| `docker compose up --build`            | db, minio (+ buckets), mailpit, api, web do zero; sem `.env` usa defaults de dev                  |
+| `pnpm dev`                             | api + web em modo dev (turbo)                                                                     |
+| `pnpm --filter mobile dev`             | Metro para o dev build (`pnpm --filter mobile android` compila e instala); mantém o `adb reverse` |
+| `pnpm test`                            | testes unitários (Vitest na api/shared, Jest no mobile)                                           |
+| `pnpm test:e2e`                        | e2e da API (Supertest) contra `docker-compose.test.yml` (Postgres na porta 5433)                  |
+| `pnpm --filter web test`               | testes do web (Vitest: route handlers, formatação, `usePublicForm`, `FoundGuidance`, legais)      |
+| `pnpm --filter web test:e2e`           | Playwright da página pública contra web + API a correr com o seed (docs/operacoes.md §6)          |
+| `maestro test apps/mobile/.maestro`    | fluxos Maestro de emergência no dev build (emulador/telemóvel + Metro)                            |
+| `k6 run apps/api/load/public-smoke.js` | smoke test de carga dos endpoints públicos (fora da CI; com `PROXY_SECRET`, ver operacoes.md §7)  |
+| `pnpm lint` · `pnpm typecheck`         | ESLint · `tsc --noEmit`                                                                           |
+| `pnpm format` · `pnpm format:check`    | Prettier                                                                                          |
+| `pnpm db:migrate`                      | `prisma migrate dev` (dev; precisa de `apps/api/.env`)                                            |
+| `pnpm db:deploy`                       | `prisma migrate deploy`                                                                           |
+| `pnpm db:reset`                        | apaga e recria a BD de dev (destrutivo; só o programador o corre)                                 |
+| `pnpm seed`                            | dados realistas no Porto, Lisboa e Amarante (compila com `tsc` para `dist-seed/`)                 |
+| `pnpm --filter api places:import`      | importa veterinários/abrigos do OSM (manual; `--dry-run` primeiro; operacoes.md §10)              |
 
 Antes da primeira execução local: `cp apps/api/.env.example apps/api/.env` e `pnpm --filter api prisma:generate`.
 Contas de seed: `ana.silva@patudos.dev` (ADMIN), `rui.costa@`, `joana.pereira@`, `miguel.santos@`, `carla.mendes@`, `pedro.alves@patudos.dev` — password `patudos123`. Organizações (fictícias, mesma password): `patas.exemplo@patudos.dev` (associação verificada no Porto, `/o/associacao-patas-de-exemplo`, com 2 encontrados), `clinica.exemplo@patudos.dev` (veterinário verificado em Lisboa, `/o/clinica-veterinaria-exemplo-lisboa`), `canil.exemplo@patudos.dev` (canil municipal `PENDING` em Amarante, na fila de Ana). Bolinhas e Mia (Ana) têm boletim de saúde: um em atraso, a Raiva do Bolinhas e a pipeta da Mia amanhã (só a da Mia gera push às 09:00 — o Bolinhas tem o alerta ativo, lembretes em pausa), histórico de peso (e o Thor do Rui um registo que Ana nunca vê); `pnpm seed` refresca as datas. Locais fictícios da orientação (veterinários, abrigos, um CRO) no Porto, Gaia, Lisboa, Loures e Amarante, com `osmId` negativo (`prisma/data/seed-places.ts`; nunca dados OSM no seed).
@@ -41,6 +41,7 @@ Contas de seed: `ana.silva@patudos.dev` (ADMIN), `rui.costa@`, `joana.pereira@`,
 **Emulador Android**: `cp apps/mobile/.env.example apps/mobile/.env` (API em `http://10.0.2.2:3000`), e na raiz `.env` com `S3_PUBLIC_ENDPOINT=http://10.0.2.2:9000` antes de `docker compose up` (senão as fotos e os uploads apontam para `localhost`, que no emulador é o próprio telemóvel). Depois `pnpm --filter mobile android` (primeira compilação nativa demora vários minutos; precisa de JDK 17+ e do Android SDK). Sem `GOOGLE_MAPS_ANDROID_API_KEY` o build usa uma chave de marcador de posição e os mapas ficam em branco (sem ela o `MapView` rebentava com "API key not found").
 Notas do emulador: nunca arrancar o Metro com `CI=1` (desliga o watch mode e as alterações não chegam à app); no AVD Pixel 9 Pro XL o Gboard mostra um cartão "Try out your stylus" que intercepta o `adb shell input text` — fechá-lo e correr `adb shell settings put secure stylus_handwriting_enabled 0`; a imagem de produção do AVD não permite mudar o locale do sistema por adb — muda-se a língua em "Editar perfil"; o fornecedor de localização da Google no emulador ignora `adb emu geo fix` e devolve Mountain View — para testar "Perto de ti" define a localização em Extended Controls → Location (Porto: 41.1579, -8.6291). O aviso "Can't perform a React state update on a component that hasn't mounted yet" no `ContextNavigator` só aparece quando a app é aberta pelo deep link do dev client (`useLinking.native.js`); abrir a partir da lista do dev launcher não o dispara.
 
+**Por USB / `adb reverse`** (o que o responsável usa): todos os URLs em `localhost` nos dois `.env`; o `dev` e o `android` do mobile correm `apps/mobile/scripts/usb-ports.mjs`, que mantém as portas 3000/3001/9000/8081 em todos os dispositivos ligados (telemóvel e emulador), sem IP nenhum (testar-no-telemovel.md §2B).
 **Mac pela rede local** (S24, ou o emulador a falar com o IP do Mac): o IP muda com a rede — ver o atual com `ipconfig getifaddr en0` e passá-lo por variáveis de ambiente ao arrancar (`EXPO_PUBLIC_API_URL`/`EXPO_PUBLIC_WEB_URL=http://<IP>:3000|3001` no Metro; `S3_PUBLIC_ENDPOINT`, `WEB_BASE_URL`, `NEXT_PUBLIC_SITE_URL` no `docker compose up -d --build api web`) em vez de o escrever nos docs; os `.env` só os edita o responsável.
 
 **Telemóvel real** (Galaxy S24: depuração USB, API/MinIO pela rede local ou `adb reverse`, chaves, dev build local ou EAS, push, checklists das Fases 3 e 4): [docs/testar-no-telemovel.md](docs/testar-no-telemovel.md).
