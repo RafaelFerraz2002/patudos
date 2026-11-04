@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { FollowsService } from './follows.service.js';
+import { activeAccount } from '../users/active-account.js';
 import { UsersService } from '../users/users.service.js';
 import { makePublicSlug, makeQrToken } from './animal-ids.js';
 import {
@@ -32,6 +33,12 @@ import {
 
 /** Unique-constraint retries when a generated slug/token collides. */
 const ID_ATTEMPTS = 2;
+
+type AnimalLookup = {
+  id: string;
+  ownerId?: string;
+  owner?: Prisma.UserWhereInput;
+};
 
 @Injectable()
 export class AnimalsService {
@@ -90,12 +97,15 @@ export class AnimalsService {
     }
   }
 
-  /** Owner view for the owner, public view for everyone else (or anonymous). */
+  /**
+   * Owner view for the owner, public view for everyone else (or anonymous). A suspended
+   * owner's animal is a 404 (the owner never asks: a suspended account cannot sign in).
+   */
   async getForViewer(
     id: string,
     viewerId: string | null,
   ): Promise<PublicAnimalDto | OwnerAnimalDto> {
-    const row = await this.findOrThrow({ id });
+    const row = await this.findOrThrow({ id, owner: activeAccount });
     if (row.ownerId === viewerId) return this.toOwnerDto(row);
     const [followedByMe, hidden] = await Promise.all([
       this.follows.isFollowing(viewerId, id),
@@ -217,16 +227,13 @@ export class AnimalsService {
 
   // ---------- helpers ----------
 
-  private async findOrThrow(where: {
-    id: string;
-    ownerId?: string;
-  }): Promise<AnimalRow>;
+  private async findOrThrow(where: AnimalLookup): Promise<AnimalRow>;
   private async findOrThrow(
-    where: { id: string; ownerId?: string },
+    where: AnimalLookup,
     select: { id: true },
   ): Promise<{ id: string }>;
   private async findOrThrow(
-    where: { id: string; ownerId?: string },
+    where: AnimalLookup,
     select?: { id: true },
   ): Promise<AnimalRow | { id: string }> {
     // A malformed id is simply "not found"; never reveal whether an animal exists to non-owners.

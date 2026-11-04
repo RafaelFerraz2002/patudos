@@ -170,4 +170,48 @@ describe('suspended accounts (e2e)', () => {
 
     await http().get(`/v1/posts/${postId}`).expect(200);
   });
+
+  it("hides a suspended owner's animal profile, grid and followers", async () => {
+    const { bad, viewer } = await scenario();
+    const animalUrl = `/v1/animals/${bad.animal.id}`;
+    await http().get(animalUrl).expect(200);
+    await suspend(bad);
+
+    for (const auth of [viewer.auth, {}]) {
+      for (const url of [
+        animalUrl,
+        `${animalUrl}/posts`,
+        `${animalUrl}/followers`,
+      ]) {
+        const res = await http().get(url).set(auth).expect(404);
+        expect(res.body.code).toBe('ANIMAL_NOT_FOUND');
+      }
+    }
+    const third = await registerUser(app);
+    const follow = await http()
+      .post(`${animalUrl}/follow`)
+      .set(third.auth)
+      .expect(404);
+    expect(follow.body.code).toBe('ANIMAL_NOT_FOUND');
+    // Unfollowing always works, so a follower can still tidy up.
+    await http().delete(`${animalUrl}/follow`).set(viewer.auth).expect(204);
+  });
+
+  it("drops suspended followers from an active owner's animal", async () => {
+    const { bad, good, viewer } = await scenario();
+    for (const who of [bad, viewer]) {
+      await http()
+        .post(`/v1/animals/${good.animal.id}/follow`)
+        .set(who.auth)
+        .expect(204);
+    }
+    await suspend(bad);
+
+    const res = await http()
+      .get(`/v1/animals/${good.animal.id}/followers?limit=50`)
+      .expect(200);
+    const ids = (res.body.items as { id: string }[]).map((u) => u.id);
+    expect(ids).not.toContain(bad.user.id);
+    expect(ids).toContain(viewer.user.id);
+  });
 });
