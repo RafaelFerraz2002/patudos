@@ -143,6 +143,27 @@ describe('suspended accounts (e2e)', () => {
     }
   });
 
+  it("drops a suspended owner's FOLLOWERS post from their followers' feed", async () => {
+    const { bad, viewer } = await scenario();
+    const followersOnly = await createTestPost(app, bad.auth, {
+      animalIds: [bad.animal.id],
+      photoIds: [bad.photoId],
+      visibility: 'FOLLOWERS',
+    });
+    expect(await feedIds('/v1/feed/following?limit=50', viewer)).toContain(
+      followersOnly.id,
+    );
+    await suspend(bad);
+
+    expect(await feedIds('/v1/feed/following?limit=50', viewer)).not.toContain(
+      followersOnly.id,
+    );
+    await http()
+      .get(`/v1/posts/${followersOnly.id}`)
+      .set(viewer.auth)
+      .expect(404);
+  });
+
   it("hides a suspended author's comments but keeps the post they were on", async () => {
     const { bad, viewer, goodPost, badComment, goodComment } = await scenario();
     await suspend(bad);
