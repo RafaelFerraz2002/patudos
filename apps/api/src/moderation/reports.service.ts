@@ -434,7 +434,7 @@ export class ReportsService {
         map.set(targetKey('POST', p.id), {
           excerpt: excerpt(p.caption),
           user: this.users.toPublicDto(p.author),
-          hidden: p.hiddenAt !== null,
+          hidden: p.hiddenAt !== null || p.author.status === 'SUSPENDED',
         });
       }
     }
@@ -454,7 +454,7 @@ export class ReportsService {
         map.set(targetKey('COMMENT', c.id), {
           excerpt: excerpt(c.body),
           user: this.users.toPublicDto(c.author),
-          hidden: c.hiddenAt !== null,
+          hidden: c.hiddenAt !== null || c.author.status === 'SUSPENDED',
         });
       }
     }
