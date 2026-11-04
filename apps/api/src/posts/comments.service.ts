@@ -14,6 +14,7 @@ import { BlocksService } from '../social/blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import { type CommentDto, type CreateCommentDto } from './dto/post.dto.js';
 import { commentInclude, toCommentDto } from './post.mapper.js';
+import { commentVisibleWhere } from './post-visibility.js';
 import { PostsService } from './posts.service.js';
 
 @Injectable()
@@ -29,7 +30,7 @@ export class CommentsService {
     this.include = commentInclude(users);
   }
 
-  /** Comments on a post the viewer can see, minus hidden ones and those by hidden users. */
+  /** Comments on a post the viewer can see, minus hidden ones and those by hidden or suspended users. */
   async list(
     viewerId: string | null,
     postId: string,
@@ -41,8 +42,7 @@ export class CommentsService {
     const rows = await this.prisma.comment.findMany({
       where: {
         postId,
-        hiddenAt: null,
-        authorId: { notIn: hidden },
+        ...commentVisibleWhere(hidden),
         ...cursorWhere(key),
       },
       orderBy: [...cursorOrderBy],
