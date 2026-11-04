@@ -1,12 +1,14 @@
-## O quê e porquê
+## O que muda
 
-<!-- Resumo curto da alteração e da motivação. Ligar a fase do PLAN.md, se aplicável. -->
+## Pronto?
 
-## Checklist
+- [ ] Critérios de aceitação do ticket cumpridos
+- [ ] Testes unitários e e2e (incluindo acesso alheio 403/404), e CI verde
+- [ ] Migração Prisma revista, se o schema mudou
+- [ ] Docs atualizadas (PLAN.md, CLAUDE.md, .env.example, docs/), se aplicável
+- [ ] Privacidade: DTOs explícitos; dado pessoal novo no inventário, na política e no Data safety
+- [ ] Textos via i18n (pt-PT e en) e acessibilidade (≥ 44 pt, accessibilityLabel)
+- [ ] Sem segredos nem dados reais
+- [ ] Review feito e conversas resolvidas
 
-- [ ] Testes unitários adicionados/atualizados (`pnpm test`)
-- [ ] e2e da API cobre a alteração, incluindo acesso alheio 403/404 (`pnpm test:e2e`)
-- [ ] Migração Prisma criada e revista, se o schema mudou (o job `prisma-drift` passa)
-- [ ] Documentação atualizada (`PLAN.md`, `CLAUDE.md`, `.env.example`, `docs/`)
-- [ ] Privacidade: sem entidades Prisma nas respostas; microchip/email/telefone/localização exata só para quem tem direito
-- [ ] Textos novos via i18n (pt-PT e en) e acessibilidade (≥ 44 pt, `accessibilityLabel`)
+Closes #

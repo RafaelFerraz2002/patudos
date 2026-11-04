@@ -285,6 +285,11 @@ PDF (cartaz A4 e chapa QR): `pdfkit` + `qrcode` na API — sem Chromium headless
 - [x] Fatia C — restante documentação: `docs/testar-no-telemovel.md` §12 (recompilar, ligar o Google, checklist), `MORNING.md` (S24 a recompilar, TODOs e propostas 42–46), `CLAUDE.md` mobile, risco do SDK legado em §9 (31-10-2026)
 - [ ] Login real com o Google (emulador e S24) — precisa dos clientes OAuth do responsável (`docs/testar-no-telemovel.md` §12); até lá o botão fica escondido
 
+### Depois da Fase 5 — backlog no GitHub
+
+A partir de 2026-11-04 o trabalho é gerido por tickets no Project "Patudos" do GitHub (milestones M0–M4, épicos
+E1–E10), criados a partir das decisões revistas com o responsável. Ver `CLAUDE.md`, "Como se trabalha".
+
 ### Fora do MVP (espaço reservado)
 
 Correspondência por imagem v2 (`PhotoEmbedding` + pgvector + nova `MatchStrategy`), Apple Sign-In
