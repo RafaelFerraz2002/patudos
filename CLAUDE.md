@@ -3,6 +3,21 @@
 Rede social para animais de estimação + Perdidos & Achados. Mercado: Portugal (pt-PT, RGPD).
 O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md](PLAN.md) — atualizá-lo no fim de cada fase.
 
+## Como se trabalha
+
+- **Tickets:** GitHub Issues + Project "Patudos" (`gh project view 5 --owner RafaelFerraz2002`). Épicos E1–E10 = issues com a label `epic` (cada ticket diz `Épico: #nr` e é sub-issue dele); as fases são as milestones M0–M4 (M1 antes do lançamento, M2 lançamento Android, M3 iPhone, M4 depois). A label `dono` marca o que só o responsável pode fazer (contas, chaves, jurista, empresa). As decisões de produto que originaram os tickets estão em `docs/reviews/2026-10-26/MORNING.md` e no questionário de decisões (revisto a 2026-11-04).
+
+1. Todo o trabalho nasce de um ticket. Se não houver ticket, cria-se um antes de começar.
+2. Branch `tipo/#nr-descricao` (ex.: `feat/#30-correspondencias`) a partir de `main`, atualizado.
+3. Funcionalidades novas passam por brainstorming → desenho aprovado → plano, **antes** de escrever código.
+4. PR para `main` com `Closes #nr` e título em Conventional Commits (`feat(api): …`, `fix(mobile): …`), validado pela Action `pr-title`. Entra por **squash merge**. A descrição segue o template: "O que muda", a checklist "Pronto?" e `Closes #nr`. Sem secção "Como rever", sem rodapé "Generated with Claude Code" e sem link da sessão. Os commits também não levam a linha `Claude-Session`.
+5. Ao começar um ticket, passa para "Em curso"; ao abrir o PR, para "Em revisão". Só o utilizador aprova o merge.
+   Estados possíveis: `Backlog`, `Pronto`, `Em curso`, `Em revisão`, `Feito`.
+   ```sh
+   scripts/ticket-status.sh <nr> "Em curso"
+   ```
+6. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+
 ## Stack
 
 - Monorepo pnpm 10 workspaces (`node-linker=hoisted`, por causa do Metro) + Turborepo
