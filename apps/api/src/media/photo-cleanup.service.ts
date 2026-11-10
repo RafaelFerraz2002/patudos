@@ -10,6 +10,9 @@ export const PHOTO_UNUSED_GRACE_DAYS = 7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Interactive transaction timeout for one sweep batch (Prisma's default is 5 s). */
+const SWEEP_BATCH_TIMEOUT_MS = 30_000;
+
 type DeletedPhoto = Pick<Photo, 'id' | 'variants' | 'incomingKey'>;
 
 export interface PhotoSweepResult {
@@ -76,24 +79,34 @@ export class PhotoCleanupService {
       objects: 0,
       storageFailures: 0,
     };
-    for (;;) {
-      const { selected, deleted } = await this.prisma.$transaction(
-        async (tx) => {
-          // Same lock as deleteIfUnreferenced (see there); SKIP LOCKED leaves rows another
-          // transaction is working on for the next run.
-          const rows = await tx.$queryRaw<{ id: string }[]>`
-            SELECT p.id FROM "Photo" p
-            WHERE p."createdAt" < ${cutoff} AND ${unreferencedSql('p')}
-            ORDER BY p."createdAt"
-            LIMIT ${batchSize}
-            FOR UPDATE SKIP LOCKED`;
-          const ids = rows.map((r) => r.id);
-          return {
-            selected: ids.length,
-            deleted: ids.length ? await this.deleteUnreferenced(tx, ids) : [],
-          };
-        },
-      );
+    for (let batch = 1; ; batch++) {
+      let outcome: { selected: number; deleted: DeletedPhoto[] };
+      try {
+        outcome = await this.prisma.$transaction(
+          async (tx) => {
+            // Same lock as deleteIfUnreferenced (see there); SKIP LOCKED leaves rows another
+            // transaction is working on for the next run.
+            const rows = await tx.$queryRaw<{ id: string }[]>`
+              SELECT p.id FROM "Photo" p
+              WHERE p."createdAt" < ${cutoff} AND ${unreferencedSql('p')}
+              ORDER BY p."createdAt"
+              LIMIT ${batchSize}
+              FOR UPDATE SKIP LOCKED`;
+            const ids = rows.map((r) => r.id);
+            return {
+              selected: ids.length,
+              deleted: ids.length ? await this.deleteUnreferenced(tx, ids) : [],
+            };
+          },
+          { timeout: SWEEP_BATCH_TIMEOUT_MS },
+        );
+      } catch (err) {
+        this.logger.error(
+          `photo sweep failed at batch ${batch} (${result.photos} photos deleted before it) — ${err instanceof Error ? err.message : err}`,
+        );
+        throw err;
+      }
+      const { selected, deleted } = outcome;
       const objects = await this.deleteObjects(deleted);
       result.photos += deleted.length;
       result.objects += objects.deleted;
