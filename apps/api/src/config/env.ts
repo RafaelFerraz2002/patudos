@@ -148,6 +148,15 @@ const baseSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  /**
+   * The daily cleanup of unused photos (04:00 Europe/Lisbon). false = never runs (the e2e
+   * suite calls PhotoCleanupService.sweep).
+   */
+  PHOTO_CLEANUP_CRON_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   // --- Error reporting (optional; read by src/instrument.ts before Nest boots) ---
   /** Sentry DSN; unset = error reporting off. */
   SENTRY_DSN: z.preprocess(

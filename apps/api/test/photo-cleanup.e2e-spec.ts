@@ -1,0 +1,180 @@
+import { randomUUID } from 'node:crypto';
+import { type INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { PhotoCleanupService } from '../src/media/photo-cleanup.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { StorageService } from '../src/storage/storage.service.js';
+import { createTestApp } from './create-app.js';
+import {
+  createReadyPhotoRow,
+  registerUser,
+  testJpeg,
+  type TestUser,
+  uploadTestPhoto,
+} from './helpers.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe('photo cleanup (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let storage: StorageService;
+  let cleanup: PhotoCleanupService;
+  let owner: TestUser;
+  const http = () => request(app.getHttpServer());
+
+  // A "now" far in the past: only rows this suite back-dates are ever older than the sweep's
+  // cutoff, so the counts are exact even with the other suites' fresh photos in the database.
+  const now = new Date('2001-03-10T04:00:00Z');
+  const daysBefore = (days: number) => new Date(now.getTime() - days * DAY_MS);
+
+  const backdate = (id: string, days: number) =>
+    prisma.photo.update({
+      where: { id },
+      data: { createdAt: daysBefore(days) },
+    });
+  const rowExists = async (id: string) =>
+    (await prisma.photo.findUnique({ where: { id } })) !== null;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    storage = app.get(StorageService);
+    cleanup = app.get(PhotoCleanupService);
+    owner = await registerUser(app);
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('deleteIfUnreferenced', () => {
+    it('deletes an unlinked photo: the row and its public objects', async () => {
+      const photo = await uploadTestPhoto(app, owner.auth);
+      expect((await fetch(photo.large.url)).status).toBe(200);
+
+      await expect(cleanup.deleteIfUnreferenced([photo.id])).resolves.toBe(1);
+
+      expect(await rowExists(photo.id)).toBe(false);
+      expect((await fetch(photo.large.url)).status).toBe(404);
+    });
+
+    it('keeps a photo that is still linked (an avatar) and returns 0', async () => {
+      const photo = await uploadTestPhoto(app, owner.auth);
+      await prisma.user.update({
+        where: { id: owner.user.id },
+        data: { avatarPhotoId: photo.id },
+      });
+
+      await expect(cleanup.deleteIfUnreferenced([photo.id])).resolves.toBe(0);
+
+      expect(await rowExists(photo.id)).toBe(true);
+      expect((await fetch(photo.large.url)).status).toBe(200);
+      await prisma.user.update({
+        where: { id: owner.user.id },
+        data: { avatarPhotoId: null },
+      });
+    });
+
+    it('takes repeated and unknown ids without throwing (deleted once)', async () => {
+      const id = await createReadyPhotoRow(app, owner.user.id);
+
+      await expect(
+        cleanup.deleteIfUnreferenced([id, id, randomUUID()]),
+      ).resolves.toBe(1);
+      await expect(cleanup.deleteIfUnreferenced([])).resolves.toBe(0);
+
+      expect(await rowExists(id)).toBe(false);
+    });
+
+    it('does not throw when the storage fails (the row is still deleted)', async () => {
+      const id = await createReadyPhotoRow(app, owner.user.id);
+      vi.spyOn(storage, 'deleteObjects').mockRejectedValueOnce(
+        new Error('storage down'),
+      );
+
+      await expect(cleanup.deleteIfUnreferenced([id])).resolves.toBe(1);
+
+      expect(await rowExists(id)).toBe(false);
+    });
+  });
+
+  describe('sweep', () => {
+    // Rows left behind by an interrupted earlier run (E2E_KEEP_DB) would skew the counts.
+    beforeEach(async () => {
+      await cleanup.sweep(now);
+    });
+
+    it('deletes unlinked photos older than 7 days, of any status, with their objects', async () => {
+      const old = await uploadTestPhoto(app, owner.auth);
+      await backdate(old.id, 8);
+      const recent = await createReadyPhotoRow(app, owner.user.id);
+      await backdate(recent, 6);
+      const avatar = await createReadyPhotoRow(app, owner.user.id);
+      await backdate(avatar, 30);
+      await prisma.user.update({
+        where: { id: owner.user.id },
+        data: { avatarPhotoId: avatar },
+      });
+
+      // A PENDING upload whose original reached the private bucket but was never completed.
+      const jpeg = await testJpeg();
+      const created = await http()
+        .post('/v1/uploads')
+        .set(owner.auth)
+        .send({ contentType: 'image/jpeg', sizeBytes: jpeg.length })
+        .expect(201);
+      const put = await fetch(created.body.uploadUrl, {
+        method: 'PUT',
+        headers: created.body.headers,
+        body: new Uint8Array(jpeg),
+      });
+      expect(put.ok).toBe(true);
+      const pendingId = created.body.photoId as string;
+      const pending = await prisma.photo.findUniqueOrThrow({
+        where: { id: pendingId },
+      });
+      expect(pending.status).toBe('PENDING');
+      const incomingKey = pending.incomingKey!;
+      expect(await storage.objectSize('incoming', incomingKey)).not.toBeNull();
+      await backdate(pendingId, 8);
+
+      await expect(cleanup.sweep(now)).resolves.toEqual({
+        photos: 2,
+        objects: 4,
+        storageFailures: 0,
+      });
+
+      expect(await rowExists(old.id)).toBe(false);
+      expect((await fetch(old.large.url)).status).toBe(404);
+      expect(await rowExists(pendingId)).toBe(false);
+      expect(await storage.objectSize('incoming', incomingKey)).toBeNull();
+      expect(await rowExists(recent)).toBe(true);
+      expect(await rowExists(avatar)).toBe(true);
+
+      await prisma.user.update({
+        where: { id: owner.user.id },
+        data: { avatarPhotoId: null },
+      });
+      await prisma.photo.deleteMany({
+        where: { id: { in: [recent, avatar] } },
+      });
+    });
+
+    it('empties more orphans than one batch', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const id = await createReadyPhotoRow(app, owner.user.id);
+        await backdate(id, 8);
+        ids.push(id);
+      }
+
+      const result = await cleanup.sweep(now, 2);
+
+      expect(result.photos).toBe(5);
+      expect(await prisma.photo.count({ where: { id: { in: ids } } })).toBe(0);
+    });
+  });
+});
