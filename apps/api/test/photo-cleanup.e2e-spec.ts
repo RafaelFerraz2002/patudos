@@ -97,12 +97,13 @@ describe('photo cleanup (e2e)', () => {
 
     it('does not throw when the storage fails (the row is still deleted)', async () => {
       const id = await createReadyPhotoRow(app, owner.user.id);
-      vi.spyOn(storage, 'deleteObjects').mockRejectedValueOnce(
-        new Error('storage down'),
-      );
+      const spy = vi
+        .spyOn(storage, 'deleteObjects')
+        .mockRejectedValueOnce(new Error('storage down'));
 
       await expect(cleanup.deleteIfUnreferenced([id])).resolves.toBe(1);
 
+      expect(spy).toHaveBeenCalledWith('public', expect.any(Array));
       expect(await rowExists(id)).toBe(false);
     });
   });
@@ -167,6 +168,21 @@ describe('photo cleanup (e2e)', () => {
       await prisma.photo.deleteMany({
         where: { id: { in: [recent, avatar] } },
       });
+    });
+
+    it('counts a storage failure and still deletes the row', async () => {
+      const id = await createReadyPhotoRow(app, owner.user.id);
+      await backdate(id, 8);
+      const spy = vi
+        .spyOn(storage, 'deleteObjects')
+        .mockRejectedValueOnce(new Error('storage down'));
+
+      const result = await cleanup.sweep(now);
+
+      expect(spy).toHaveBeenCalledWith('public', expect.any(Array));
+      expect(result.photos).toBe(1);
+      expect(result.storageFailures).toBe(1);
+      expect(await rowExists(id)).toBe(false);
     });
 
     it('empties more orphans than one batch', async () => {
@@ -240,12 +256,13 @@ describe('photo cleanup (e2e)', () => {
         photoIds: [a.id],
         caption: 'x',
       });
-      vi.spyOn(storage, 'deleteObjects').mockRejectedValueOnce(
-        new Error('storage down'),
-      );
+      const spy = vi
+        .spyOn(storage, 'deleteObjects')
+        .mockRejectedValueOnce(new Error('storage down'));
 
       await http().delete(`/v1/posts/${post.id}`).set(owner.auth).expect(204);
 
+      expect(spy).toHaveBeenCalledWith('public', expect.any(Array));
       expect(await rowExists(a.id)).toBe(false);
     });
   });
