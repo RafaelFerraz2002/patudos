@@ -7,6 +7,9 @@ import { StorageService } from '../src/storage/storage.service.js';
 import { createTestApp } from './create-app.js';
 import {
   createReadyPhotoRow,
+  createTestAlert,
+  createTestAnimal,
+  createTestPost,
   registerUser,
   testJpeg,
   type TestUser,
@@ -175,6 +178,72 @@ describe('photo cleanup (e2e)', () => {
 
       expect(result.photos).toBe(5);
       expect(await prisma.photo.count({ where: { id: { in: ids } } })).toBe(0);
+    });
+  });
+
+  describe('posts', () => {
+    it('deleting a post deletes its photos', async () => {
+      const animal = await createTestAnimal(app, owner.auth);
+      const a = await uploadTestPhoto(app, owner.auth);
+      const b = await uploadTestPhoto(app, owner.auth);
+      const post = await createTestPost(app, owner.auth, {
+        animalIds: [animal.id],
+        photoIds: [a.id, b.id],
+        caption: 'Passeio',
+      });
+
+      await http().delete(`/v1/posts/${post.id}`).set(owner.auth).expect(204);
+
+      expect(await rowExists(a.id)).toBe(false);
+      expect(await rowExists(b.id)).toBe(false);
+      expect((await fetch(a.large.url)).status).not.toBe(200);
+      expect((await fetch(b.large.url)).status).not.toBe(200);
+    });
+
+    it('deleting a reunion post keeps the alert and animal photos', async () => {
+      const photo = await uploadTestPhoto(app, owner.auth);
+      const animal = await createTestAnimal(app, owner.auth);
+      await http()
+        .put(`/v1/animals/${animal.id}/photos`)
+        .set(owner.auth)
+        .send({ photoIds: [photo.id] })
+        .expect(200);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const found = await http()
+        .post(`/v1/alerts/${alert.id}/found`)
+        .set(owner.auth)
+        .send({ createPost: true })
+        .expect(200);
+      const reunion = { id: found.body.reunionPostId as string };
+      expect(reunion.id).toBeTruthy();
+
+      await http()
+        .delete(`/v1/posts/${reunion.id}`)
+        .set(owner.auth)
+        .expect(204);
+
+      expect(await rowExists(photo.id)).toBe(true);
+      expect((await fetch(photo.large.url)).status).toBe(200);
+      expect(
+        await prisma.alertPhoto.count({ where: { photoId: photo.id } }),
+      ).toBe(1);
+    });
+
+    it('storage failure does not change the response', async () => {
+      const animal = await createTestAnimal(app, owner.auth);
+      const a = await uploadTestPhoto(app, owner.auth);
+      const post = await createTestPost(app, owner.auth, {
+        animalIds: [animal.id],
+        photoIds: [a.id],
+        caption: 'x',
+      });
+      vi.spyOn(storage, 'deleteObjects').mockRejectedValueOnce(
+        new Error('storage down'),
+      );
+
+      await http().delete(`/v1/posts/${post.id}`).set(owner.auth).expect(204);
+
+      expect(await rowExists(a.id)).toBe(false);
     });
   });
 });
