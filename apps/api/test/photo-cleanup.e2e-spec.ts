@@ -9,8 +9,10 @@ import {
   createReadyPhotoRow,
   createTestAlert,
   createTestAnimal,
+  createTestOrganization,
   createTestPost,
   createTestSighting,
+  makeAdmin,
   registerUser,
   testJpeg,
   type TestUser,
@@ -325,6 +327,133 @@ describe('photo cleanup (e2e)', () => {
 
       expect(await rowExists(a.id)).toBe(true);
       expect((await fetch(a.large.url)).status).toBe(200);
+    });
+  });
+
+  describe('avatar, logo and moderation', () => {
+    const patchMe = (user: TestUser, body: Record<string, unknown>) =>
+      http().patch('/v1/me').set(user.auth).send(body).expect(200);
+
+    it('changing the avatar deletes the previous one', async () => {
+      const user = await registerUser(app);
+      const first = await uploadTestPhoto(app, user.auth);
+      const second = await uploadTestPhoto(app, user.auth);
+      await patchMe(user, { avatarPhotoId: first.id });
+
+      await patchMe(user, { avatarPhotoId: second.id });
+
+      expect(await rowExists(first.id)).toBe(false);
+      expect((await fetch(first.large.url)).status).not.toBe(200);
+      expect(await rowExists(second.id)).toBe(true);
+    });
+
+    it('removing the avatar (null) deletes it', async () => {
+      const user = await registerUser(app);
+      const photo = await uploadTestPhoto(app, user.auth);
+      await patchMe(user, { avatarPhotoId: photo.id });
+
+      await patchMe(user, { avatarPhotoId: null });
+
+      expect(await rowExists(photo.id)).toBe(false);
+      expect((await fetch(photo.large.url)).status).not.toBe(200);
+    });
+
+    it('sending the same avatar again keeps it', async () => {
+      const user = await registerUser(app);
+      const photo = await uploadTestPhoto(app, user.auth);
+      await patchMe(user, { avatarPhotoId: photo.id });
+
+      await patchMe(user, { avatarPhotoId: photo.id });
+
+      expect(await rowExists(photo.id)).toBe(true);
+      expect((await fetch(photo.large.url)).status).toBe(200);
+    });
+
+    it('changing or removing the organization logo deletes the previous one', async () => {
+      const user = await registerUser(app);
+      const first = await uploadTestPhoto(app, user.auth);
+      const second = await uploadTestPhoto(app, user.auth);
+      await createTestOrganization(app, user.auth, { logoPhotoId: first.id });
+      const patchOrg = (body: Record<string, unknown>) =>
+        http()
+          .patch('/v1/me/organization')
+          .set(user.auth)
+          .send(body)
+          .expect(200);
+
+      await patchOrg({ logoPhotoId: second.id });
+      expect(await rowExists(first.id)).toBe(false);
+      expect((await fetch(first.large.url)).status).not.toBe(200);
+      expect(await rowExists(second.id)).toBe(true);
+
+      await patchOrg({ logoPhotoId: null });
+      expect(await rowExists(second.id)).toBe(false);
+    });
+
+    it('same logo again keeps it', async () => {
+      const user = await registerUser(app);
+      const photo = await uploadTestPhoto(app, user.auth);
+      await createTestOrganization(app, user.auth, { logoPhotoId: photo.id });
+
+      await http()
+        .patch('/v1/me/organization')
+        .set(user.auth)
+        .send({ logoPhotoId: photo.id })
+        .expect(200);
+
+      expect(await rowExists(photo.id)).toBe(true);
+      expect((await fetch(photo.large.url)).status).toBe(200);
+    });
+
+    async function sightingAndPostWithPhotos() {
+      const finder = await registerUser(app);
+      const reporter = await registerUser(app);
+      const admin = await registerUser(app);
+      await makeAdmin(app, admin.user.id);
+      const animal = await createTestAnimal(app, owner.auth);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      const sightingPhoto = await uploadTestPhoto(app, finder.auth);
+      const sighting = await createTestSighting(app, finder.auth, alert.id, {
+        photoId: sightingPhoto.id,
+      });
+      const postPhoto = await uploadTestPhoto(app, owner.auth);
+      const post = await createTestPost(app, owner.auth, {
+        animalIds: [animal.id],
+        photoIds: [postPhoto.id],
+        caption: 'Denunciada',
+      });
+      const hide = async (targetType: string, targetId: string) => {
+        const filed = await http()
+          .post('/v1/reports')
+          .set(reporter.auth)
+          .send({ targetType, targetId, reason: 'SPAM' })
+          .expect(201);
+        await http()
+          .patch(`/v1/admin/reports/${filed.body.id}`)
+          .set(admin.auth)
+          .send({ action: 'HIDE_CONTENT' })
+          .expect(200);
+      };
+      return { sighting, sightingPhoto, post, postPhoto, hide };
+    }
+
+    it('a moderator hiding a sighting deletes its photo', async () => {
+      const { sighting, sightingPhoto, hide } =
+        await sightingAndPostWithPhotos();
+
+      await hide('SIGHTING', sighting.id);
+
+      expect(await rowExists(sightingPhoto.id)).toBe(false);
+      expect((await fetch(sightingPhoto.large.url)).status).not.toBe(200);
+    });
+
+    it('a hidden post keeps its photos', async () => {
+      const { post, postPhoto, hide } = await sightingAndPostWithPhotos();
+
+      await hide('POST', post.id);
+
+      expect(await rowExists(postPhoto.id)).toBe(true);
+      expect((await fetch(postPhoto.large.url)).status).toBe(200);
     });
   });
 });

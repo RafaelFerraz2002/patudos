@@ -9,6 +9,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { photoObjectKeys, toPhotoDto } from '../media/photo.mapper.js';
 import { toOrgRef } from '../organizations/org-visibility.js';
+import { PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ErasureGeoRepository } from './erasure.geo.repository.js';
@@ -86,6 +87,7 @@ export class UsersService {
     private readonly storage: StorageService,
     private readonly exportGeo: ExportGeoRepository,
     private readonly erasureGeo: ErasureGeoRepository,
+    private readonly photoCleanup: PhotoCleanupService,
   ) {}
 
   /**
@@ -163,6 +165,15 @@ export class UsersService {
         );
       }
     }
+    const previousAvatarId =
+      dto.avatarPhotoId === undefined
+        ? null
+        : ((
+            await this.prisma.user.findUnique({
+              where: { id: userId },
+              select: { avatarPhotoId: true },
+            })
+          )?.avatarPhotoId ?? null);
     const user = await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -174,6 +185,8 @@ export class UsersService {
       },
       include: this.privateInclude,
     });
+    if (previousAvatarId && previousAvatarId !== dto.avatarPhotoId)
+      await this.photoCleanup.deleteIfUnreferenced([previousAvatarId]);
     return this.toPrivateDto(user);
   }
 

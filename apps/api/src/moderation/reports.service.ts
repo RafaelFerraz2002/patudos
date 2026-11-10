@@ -14,6 +14,7 @@ import {
 } from '../common/pagination/cursor.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { publicOrgWhere } from '../organizations/org-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -46,6 +47,7 @@ export class ReportsService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly tokens: TokenService,
+    private readonly photoCleanup: PhotoCleanupService,
   ) {}
 
   // ---------- reporting ----------
@@ -177,37 +179,47 @@ export class ReportsService {
     const resolution = buildResolution(dto.action, dto.note);
     const now = new Date();
 
-    const suspendedUserId = await this.prisma.$transaction(async (tx) => {
-      let suspended: string | null = null;
-      if (dto.action === 'HIDE_CONTENT') {
-        await this.hideContent(tx, report.targetType, report.targetId, now);
-      } else if (dto.action === 'SUSPEND_USER') {
-        suspended = await this.suspendResponsible(
-          tx,
-          report.targetType,
-          report.targetId,
-        );
-        await this.takeDownLostAndFound(tx, suspended, now);
-      }
-      await tx.report.updateMany({
-        where: {
-          OR: [
-            { id: report.id },
-            {
-              targetType: report.targetType,
-              targetId: report.targetId,
-              status: 'OPEN',
-            },
-          ],
-        },
-        data: { status, resolution, reviewedById: adminId, reviewedAt: now },
-      });
-      return suspended;
-    });
+    const { suspendedUserId, photoIds } = await this.prisma.$transaction(
+      async (tx) => {
+        let suspended: string | null = null;
+        let photoIds: string[] = [];
+        if (dto.action === 'HIDE_CONTENT') {
+          photoIds = await this.hideContent(
+            tx,
+            report.targetType,
+            report.targetId,
+            now,
+          );
+        } else if (dto.action === 'SUSPEND_USER') {
+          suspended = await this.suspendResponsible(
+            tx,
+            report.targetType,
+            report.targetId,
+          );
+          await this.takeDownLostAndFound(tx, suspended, now);
+        }
+        await tx.report.updateMany({
+          where: {
+            OR: [
+              { id: report.id },
+              {
+                targetType: report.targetType,
+                targetId: report.targetId,
+                status: 'OPEN',
+              },
+            ],
+          },
+          data: { status, resolution, reviewedById: adminId, reviewedAt: now },
+        });
+        return { suspendedUserId: suspended, photoIds };
+      },
+    );
 
     // After the commit: the guard already rejects the suspended user, this just
     // makes sure no refresh token of theirs keeps working.
     if (suspendedUserId) await this.tokens.revokeAllForUser(suspendedUserId);
+    // A removed sighting's photo is no longer referenced by anything.
+    await this.photoCleanup.deleteIfUnreferenced(photoIds);
 
     return this.get(id);
   }
@@ -219,7 +231,7 @@ export class ReportsService {
     type: ReportTargetType,
     targetId: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<string[]> {
     if (type === 'POST') {
       const post = await tx.post.findUnique({
         where: { id: targetId },
@@ -240,7 +252,7 @@ export class ReportsService {
           data: { postsCount: { decrement: 1 } },
         });
       }
-      return;
+      return [];
     }
     if (type === 'COMMENT') {
       const comment = await tx.comment.findUnique({
@@ -258,7 +270,7 @@ export class ReportsService {
           data: { commentsCount: { decrement: 1 } },
         });
       }
-      return;
+      return [];
     }
     if (type === 'ALERT') {
       // Same end state as the owner cancelling it: off the map, lists and public page.
@@ -271,7 +283,7 @@ export class ReportsService {
         where: { id: targetId, status: 'ACTIVE' },
         data: { status: 'CANCELLED', resolvedAt: now },
       });
-      return;
+      return [];
     }
     if (type === 'FOUND_REPORT') {
       const found = await tx.foundReport.findUnique({
@@ -283,15 +295,19 @@ export class ReportsService {
         where: { id: targetId, status: 'OPEN' },
         data: { status: 'CLOSED', resolvedAt: now },
       });
-      return;
+      return [];
     }
     if (type === 'SIGHTING') {
       // Sightings have no status: the row goes (it is also the owner's trail point).
+      const sighting = await tx.sighting.findUnique({
+        where: { id: targetId },
+        select: { photoId: true },
+      });
       const { count } = await tx.sighting.deleteMany({
         where: { id: targetId },
       });
       if (count === 0) throw targetGone();
-      return;
+      return sighting?.photoId ? [sighting.photoId] : [];
     }
     throw invalidAction(`HIDE_CONTENT does not apply to ${type}`);
   }
