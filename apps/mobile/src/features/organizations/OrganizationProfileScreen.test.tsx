@@ -55,11 +55,15 @@ async function renderScreen() {
 
 describe('OrganizationProfileScreen', () => {
   it('shows loading, then the organization with its seal, contacts, hours and taken-in animals', async () => {
-    api.get.mockResolvedValue(publicOrg);
+    // Held by the test: a promise resolved up front can settle inside the async render, and
+    // the loading state is gone before it is checked (#80).
+    let respond!: (org: typeof publicOrg) => void;
+    api.get.mockReturnValue(new Promise((resolve) => (respond = resolve)));
     api.foundReports.mockResolvedValue({ items: [foundReport()], nextCursor: null });
     await renderScreen();
     expect(screen.getByText('A carregar…')).toBeTruthy();
 
+    respond(publicOrg);
     expect(await screen.findByText('Associação Patas de Exemplo')).toBeTruthy();
     expect(api.get).toHaveBeenCalledWith(SLUG);
     expect(screen.getByText('Verificado')).toBeTruthy();
