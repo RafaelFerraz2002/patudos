@@ -85,6 +85,7 @@ model User {
   qrScans               QrScan[]            @relation("QrScanner")
   organization          Organization?       @relation("OrganizationUser")
   verifiedOrganizations Organization[]      @relation("OrganizationVerifier")
+
   @@index([avatarPhotoId])
 }
 
