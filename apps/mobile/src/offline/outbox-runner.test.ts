@@ -211,6 +211,79 @@ describe('flushOutbox', () => {
     );
   });
 
+  describe('photos the API cleaned up after an earlier upload', () => {
+    const gone = () => rejected(404, 'PHOTO_NOT_FOUND');
+
+    it('re-uploads once when the photos it uploaded earlier are gone', async () => {
+      enqueue(
+        { id: 'k1', kind: 'found', userId: user.id, body: foundBody, photoUris: ['f1', 'f2'] },
+        '2026-09-26T10:00:01.000Z',
+      );
+      useOutbox.getState().setUploadedPhotoIds('k1', ['old-1', 'old-2']);
+      deps.foundApi.create.mockRejectedValueOnce(gone()).mockResolvedValueOnce({});
+
+      expect(await flush()).toEqual({ sent: 1, failed: 0, offline: false });
+      expect(deps.uploadPhoto.mock.calls.map((c) => c[0])).toEqual(['f1', 'f2']);
+      expect(deps.foundApi.create).toHaveBeenCalledTimes(2);
+      expect(deps.foundApi.create).toHaveBeenNthCalledWith(
+        1,
+        { ...foundBody, photoIds: ['old-1', 'old-2'] },
+        'k1',
+      );
+      expect(deps.foundApi.create).toHaveBeenNthCalledWith(
+        2,
+        { ...foundBody, photoIds: ['photo-of-f1', 'photo-of-f2'] },
+        'k1',
+      );
+      expect(ids()).toEqual([]);
+    });
+
+    it('re-uploads once for a sighting too', async () => {
+      enqueue(
+        { id: 'k2', kind: 'sighting', userId: user.id, body: sightingBody, photoUris: ['s1'] },
+        '2026-09-26T10:00:01.000Z',
+      );
+      useOutbox.getState().setUploadedPhotoIds('k2', ['old-s']);
+      deps.alertsApi.addSighting.mockRejectedValueOnce(gone()).mockResolvedValueOnce({});
+
+      expect(await flush()).toMatchObject({ sent: 1, failed: 0 });
+      expect(deps.uploadPhoto).toHaveBeenCalledTimes(1);
+      const { alertId: _alertId, ...sighting } = sightingBody;
+      expect(deps.alertsApi.addSighting).toHaveBeenNthCalledWith(
+        2,
+        'alert-1',
+        { ...sighting, photoId: 'photo-of-s1' },
+        'k2',
+      );
+      expect(ids()).toEqual([]);
+    });
+
+    it('a second PHOTO_NOT_FOUND marks the item failed', async () => {
+      enqueue(
+        { id: 'k3', kind: 'found', userId: user.id, body: foundBody, photoUris: ['f1'] },
+        '2026-09-26T10:00:01.000Z',
+      );
+      useOutbox.getState().setUploadedPhotoIds('k3', ['old-1']);
+      deps.foundApi.create.mockRejectedValue(gone());
+
+      expect(await flush()).toMatchObject({ sent: 0, failed: 1 });
+      expect(deps.foundApi.create).toHaveBeenCalledTimes(2);
+      expect(useOutbox.getState().items[0]?.status).toBe('failed');
+    });
+
+    it('without earlier uploads it does not retry', async () => {
+      enqueue(
+        { id: 'k4', kind: 'found', userId: user.id, body: foundBody, photoUris: ['f1'] },
+        '2026-09-26T10:00:01.000Z',
+      );
+      deps.foundApi.create.mockRejectedValue(gone());
+
+      expect(await flush()).toMatchObject({ sent: 0, failed: 1 });
+      expect(deps.foundApi.create).toHaveBeenCalledTimes(1);
+      expect(useOutbox.getState().items[0]?.status).toBe('failed');
+    });
+  });
+
   it('marks a 4xx rejection as failed and carries on with the next item', async () => {
     enqueue(
       { id: 'k1', kind: 'alert', userId: user.id, body: alertBody, photoUris: [] },

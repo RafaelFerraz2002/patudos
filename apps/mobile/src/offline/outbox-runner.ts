@@ -2,6 +2,7 @@ import {
   type CreateAlertBody,
   type CreateFoundReportBody,
   type CreateSightingBody,
+  MEDIA_ERROR_CODES,
 } from '@patudos/shared';
 import { type InvalidateQueryFilters, type QueryClient } from '@tanstack/react-query';
 import { alertsApi } from '@/api/alerts';
@@ -129,6 +130,29 @@ async function uploadAll(item: OutboxItem, deps: OutboxDeps): Promise<string[]> 
   return ids;
 }
 
+/**
+ * Uploads the item's photos and runs `create` with their ids. The API deletes photos that stay
+ * unlinked for 7 days (#55), so ids an earlier attempt uploaded may be gone: on PHOTO_NOT_FOUND
+ * the photos are re-uploaded once from the local copies and the creation is repeated with the
+ * same Idempotency-Key. Only when earlier uploads existed (fresh ones cannot have been cleaned).
+ */
+async function withPhotos<T>(
+  item: OutboxItem,
+  deps: OutboxDeps,
+  create: (photoIds: string[]) => Promise<T>,
+): Promise<T> {
+  const hadEarlier = (item.uploadedPhotoIds?.length ?? 0) > 0;
+  const photoIds = await uploadAll(item, deps);
+  try {
+    return await create(photoIds);
+  } catch (err) {
+    const gone = err instanceof ApiClientError && err.code === MEDIA_ERROR_CODES.PHOTO_NOT_FOUND;
+    if (!hadEarlier || !gone) throw err;
+    useOutbox.getState().setUploadedPhotoIds(item.id, []);
+    return create(await uploadAll({ ...item, uploadedPhotoIds: [] }, deps));
+  }
+}
+
 /** Sends one item and returns the query filters its success makes stale. */
 async function send(item: OutboxItem, deps: OutboxDeps): Promise<InvalidateQueryFilters[]> {
   const alerts = deps.alertsApi ?? alertsApi;
@@ -142,15 +166,23 @@ async function send(item: OutboxItem, deps: OutboxDeps): Promise<InvalidateQuery
     }
     case 'found': {
       const body = item.body as CreateFoundReportBody;
-      const photoIds = item.photoUris.length ? await uploadAll(item, deps) : body.photoIds;
-      await found.create({ ...body, photoIds }, item.id);
+      if (item.photoUris.length) {
+        await withPhotos(item, deps, (photoIds) => found.create({ ...body, photoIds }, item.id));
+      } else {
+        await found.create(body, item.id);
+      }
       return [{ queryKey: foundKeys.mine() }];
     }
     case 'sighting': {
       const { alertId, ...rest } = item.body as OutboxSightingBody;
       const body: CreateSightingBody = rest;
-      const photoId = item.photoUris.length ? (await uploadAll(item, deps))[0] : body.photoId;
-      await alerts.addSighting(alertId, { ...body, photoId }, item.id);
+      const add = (photoId: string | null | undefined) =>
+        alerts.addSighting(alertId, { ...body, photoId }, item.id);
+      if (item.photoUris.length) {
+        await withPhotos(item, deps, (photoIds) => add(photoIds[0]));
+      } else {
+        await add(body.photoId);
+      }
       // The alert detail shows sightingsCount, so refresh it too. `exact` keeps this from
       // also refetching the matches list, which lives under the same key prefix.
       return [
