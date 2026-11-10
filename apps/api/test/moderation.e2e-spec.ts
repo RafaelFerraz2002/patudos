@@ -752,6 +752,33 @@ describe('reports & admin moderation (e2e)', () => {
     ).toBe('ACTIVE');
   });
 
+  it("SUSPEND_USER shows the author's reported post and comment as hidden", async () => {
+    const { author, reporter, post, comment } = await scenario();
+    const aboutPost = await report(reporter.auth, {
+      targetType: 'POST',
+      targetId: post.id,
+      reason: 'SPAM',
+    });
+    const aboutComment = await report(reporter.auth, {
+      targetType: 'COMMENT',
+      targetId: comment.id,
+      reason: 'SPAM',
+    });
+    for (const id of [aboutPost.id, aboutComment.id]) {
+      expect((await getReport(id)).target?.hidden).toBe(false);
+    }
+    const aboutUser = await report(reporter.auth, {
+      targetType: 'USER',
+      targetId: author.user.id,
+      reason: 'SPAM',
+    });
+    await resolve(aboutUser.id, { action: 'SUSPEND_USER' });
+
+    for (const id of [aboutPost.id, aboutComment.id]) {
+      expect((await getReport(id)).target?.hidden).toBe(true);
+    }
+  });
+
   it('SUSPEND_USER on a comment report suspends the author and ends their sessions', async () => {
     const { author, reporter, comment } = await scenario();
     const aboutUser = await report(reporter.auth, {

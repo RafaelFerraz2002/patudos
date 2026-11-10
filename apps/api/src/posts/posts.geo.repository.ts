@@ -20,7 +20,7 @@ export class PostsGeoRepository {
 
   /**
    * PUBLIC, non-hidden posts with a location within `radiusKm` of `point`, whose author is
-   * not in `hiddenUserIds`, newest first with keyset on (createdAt, id). Returns `take` rows.
+   * not in `hiddenUserIds` and not suspended, newest first with keyset on (createdAt, id). Returns `take` rows.
    */
   async nearby(params: {
     point: LatLng;
@@ -50,6 +50,7 @@ export class PostsGeoRepository {
         AND p.visibility = 'PUBLIC'
         AND p."hiddenAt" IS NULL
         AND p."authorId"::text <> ALL(${hiddenUserIds}::text[])
+        AND EXISTS (SELECT 1 FROM "User" u WHERE u.id = p."authorId" AND u.status = 'ACTIVE')
         AND ST_DWithin(p.location, q.geog, ${radiusM}::float8)
         ${cursorSql}
       ORDER BY p."createdAt" DESC, p.id DESC

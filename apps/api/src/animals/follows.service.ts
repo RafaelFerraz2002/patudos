@@ -13,6 +13,7 @@ import {
 } from '../common/pagination/cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
+import { activeAccount } from '../users/active-account.js';
 import { UsersService } from '../users/users.service.js';
 
 /** Following targets animals, not people. Counters live on Animal.followersCount. */
@@ -25,8 +26,9 @@ export class FollowsService {
   ) {}
 
   async follow(userId: string, animalId: string): Promise<void> {
-    const animal = await this.prisma.animal.findUnique({
-      where: { id: animalId },
+    // A suspended owner's animal is a 404, like its profile.
+    const animal = await this.prisma.animal.findFirst({
+      where: { id: animalId, owner: activeAccount },
       select: { ownerId: true },
     });
     if (!animal)
@@ -91,8 +93,8 @@ export class FollowsService {
     animalId: string,
     query: CursorQueryDto,
   ): Promise<CursorPage<PublicUser>> {
-    const exists = await this.prisma.animal.findUnique({
-      where: { id: animalId },
+    const exists = await this.prisma.animal.findFirst({
+      where: { id: animalId, owner: activeAccount },
       select: { id: true },
     });
     if (!exists)
@@ -107,6 +109,7 @@ export class FollowsService {
       where: {
         animalId,
         userId: { notIn: hidden },
+        user: activeAccount,
         ...(key
           ? {
               OR: [

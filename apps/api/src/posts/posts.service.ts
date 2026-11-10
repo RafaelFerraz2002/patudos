@@ -20,6 +20,7 @@ import { type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { activeAccount } from '../users/active-account.js';
 import { UsersService } from '../users/users.service.js';
 import {
   type CreatePostDto,
@@ -315,9 +316,10 @@ export class PostsService {
     animalId: string,
     query: CursorQueryDto,
   ): Promise<CursorPage<PostDto>> {
+    // A suspended owner's animal is a 404, like its profile (AnimalsService#getForViewer).
     const animal = isUUID(animalId)
-      ? await this.prisma.animal.findUnique({
-          where: { id: animalId },
+      ? await this.prisma.animal.findFirst({
+          where: { id: animalId, owner: activeAccount },
           select: { id: true },
         })
       : null;
