@@ -10,6 +10,7 @@ import {
   createTestAlert,
   createTestAnimal,
   createTestPost,
+  createTestSighting,
   registerUser,
   testJpeg,
   type TestUser,
@@ -244,6 +245,86 @@ describe('photo cleanup (e2e)', () => {
       await http().delete(`/v1/posts/${post.id}`).set(owner.auth).expect(204);
 
       expect(await rowExists(a.id)).toBe(false);
+    });
+  });
+
+  describe('animals', () => {
+    const setPhotos = (animalId: string, photoIds: string[]) =>
+      http()
+        .put(`/v1/animals/${animalId}/photos`)
+        .set(owner.auth)
+        .send({ photoIds })
+        .expect(200);
+
+    it("deleting an animal deletes its photos, its alerts' photos and their sightings' photos", async () => {
+      const finder = await registerUser(app);
+      const a = await uploadTestPhoto(app, owner.auth);
+      const s = await uploadTestPhoto(app, finder.auth);
+      const animal = await createTestAnimal(app, owner.auth);
+      await setPhotos(animal.id, [a.id]);
+      const alert = await createTestAlert(app, owner.auth, animal.id);
+      await createTestSighting(app, finder.auth, alert.id, { photoId: s.id });
+      await http()
+        .post(`/v1/alerts/${alert.id}/cancel`)
+        .set(owner.auth)
+        .expect(200);
+
+      await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(204);
+
+      expect(await rowExists(a.id)).toBe(false);
+      expect(await rowExists(s.id)).toBe(false);
+      expect((await fetch(a.large.url)).status).not.toBe(200);
+      expect((await fetch(s.large.url)).status).not.toBe(200);
+    });
+
+    it('a photo of the deleted animal that is also in a post survives', async () => {
+      const a = await uploadTestPhoto(app, owner.auth);
+      const animal = await createTestAnimal(app, owner.auth);
+      await setPhotos(animal.id, [a.id]);
+      const post = await createTestPost(app, owner.auth, {
+        animalIds: [animal.id],
+        photoIds: [a.id],
+        caption: 'Foto partilhada',
+      });
+
+      await http()
+        .delete(`/v1/animals/${animal.id}`)
+        .set(owner.auth)
+        .expect(204);
+
+      expect(await rowExists(a.id)).toBe(true);
+      expect((await fetch(a.large.url)).status).toBe(200);
+      expect(
+        await prisma.post.findUnique({ where: { id: post.id } }),
+      ).not.toBeNull();
+    });
+
+    it('editing the animal without a photo deletes that photo', async () => {
+      const a = await uploadTestPhoto(app, owner.auth);
+      const b = await uploadTestPhoto(app, owner.auth);
+      const animal = await createTestAnimal(app, owner.auth);
+      await setPhotos(animal.id, [a.id, b.id]);
+
+      await setPhotos(animal.id, [b.id]);
+
+      expect(await rowExists(a.id)).toBe(false);
+      expect(await rowExists(b.id)).toBe(true);
+      expect((await fetch(a.large.url)).status).not.toBe(200);
+    });
+
+    it('a photo removed from the animal but used by its alert survives', async () => {
+      const a = await uploadTestPhoto(app, owner.auth);
+      const animal = await createTestAnimal(app, owner.auth);
+      await setPhotos(animal.id, [a.id]);
+      await createTestAlert(app, owner.auth, animal.id);
+
+      await setPhotos(animal.id, []);
+
+      expect(await rowExists(a.id)).toBe(true);
+      expect((await fetch(a.large.url)).status).toBe(200);
     });
   });
 });

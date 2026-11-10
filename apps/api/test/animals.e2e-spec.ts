@@ -428,9 +428,9 @@ describe('animals (e2e)', () => {
       const patch = await http()
         .patch(`/v1/animals/${animal.id}`)
         .set(owner.auth)
-        .send({ photoIds: [b] })
+        .send({ photoIds: [a] })
         .expect(200);
-      expect(patch.body.photos.map((p: { id: string }) => p.id)).toEqual([b]);
+      expect(patch.body.photos.map((p: { id: string }) => p.id)).toEqual([a]);
 
       // A PATCH without photoIds leaves the photos alone.
       const rename = await http()
@@ -438,7 +438,7 @@ describe('animals (e2e)', () => {
         .set(owner.auth)
         .send({ name: 'Ainda com fotos' })
         .expect(200);
-      expect(rename.body.photos.map((p: { id: string }) => p.id)).toEqual([b]);
+      expect(rename.body.photos.map((p: { id: string }) => p.id)).toEqual([a]);
 
       const foreign = await createReadyPhoto(stranger.user.id);
       const bad = await http()
