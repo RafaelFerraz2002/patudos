@@ -203,7 +203,7 @@ export const privacyPolicy: LegalDocument = {
             'Fotografias',
             'Perfis, publicações, alertas e registos de animais encontrados. Ao processá-las retiramos os metadados (EXIF), incluindo a localização GPS, e não guardamos o original.',
             CONTRACT,
-            ['Até apagares a conta (ver ', retentionLink, ')'],
+            ['Até apagares o conteúdo em que aparecem ou a conta (ver ', retentionLink, ')'],
           ],
           [
             'Publicações, comentários e a localização aproximada de cada publicação',
