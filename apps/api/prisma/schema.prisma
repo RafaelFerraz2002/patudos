@@ -85,6 +85,8 @@ model User {
   qrScans               QrScan[]            @relation("QrScanner")
   organization          Organization?       @relation("OrganizationUser")
   verifiedOrganizations Organization[]      @relation("OrganizationVerifier")
+
+  @@index([avatarPhotoId])
 }
 
 enum OrganizationKind {
@@ -137,6 +139,7 @@ model Organization {
   updatedAt          DateTime                              @updatedAt
 
   @@index([verificationStatus, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([logoPhotoId])
 }
 
 /// Google sign-in identities (decisions 233–254); `subject` = the Google `sub`, never shown outside the export.
@@ -216,6 +219,7 @@ model Photo {
   organizationLogos Organization[]     @relation("OrganizationLogo")
 
   @@index([ownerId])
+  @@index([createdAt])
 }
 
 /// Reserved for image-similarity matching v2 (pgvector). Written by nothing yet.
@@ -322,6 +326,7 @@ model AnimalPhoto {
 
   @@id([animalId, photoId])
   @@unique([animalId, position])
+  @@index([photoId])
 }
 
 // ---------- Social ----------
@@ -384,6 +389,7 @@ model PostPhoto {
 
   @@id([postId, photoId])
   @@unique([postId, position])
+  @@index([photoId])
 }
 
 model Like {
@@ -576,6 +582,7 @@ model AlertPhoto {
 
   @@id([alertId, photoId])
   @@unique([alertId, position])
+  @@index([photoId])
 }
 
 /// "I saw it" / "I have it" on an alert. Anonymous (web) sightings have no reporter and an ipHash.
@@ -606,6 +613,7 @@ model Sighting {
 
   @@unique([reporterId, clientRequestId])
   @@index([alertId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([photoId])
 }
 
 /// "I found an animal" without a known owner.
@@ -648,6 +656,7 @@ model FoundReportPhoto {
 
   @@id([foundReportId, photoId])
   @@unique([foundReportId, position])
+  @@index([photoId])
 }
 
 /// Candidate pairing produced by a MatchStrategy (v1: rules).

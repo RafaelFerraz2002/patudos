@@ -390,11 +390,11 @@ Fora das páginas:
         conhece recebe 422 no registo. O URL tem de estar público e sem rascunho **antes** de submeter.
 14. [ ] Decidir as lacunas G1–G13 (especificação §2.4) e atualizar a secção `conservacao` da política com o que
         for implementado.
-15. [ ] **Nova lacuna G14 — fotografias de conteúdo apagado**: apagar uma publicação ou um animal apaga as ligações,
-        mas não a linha `Photo` nem os ficheiros no bucket `public` (`PostsService.remove`, `AnimalsService.remove`;
-        só `DELETE /me` e `DELETE /photos/:id` — que a app não chama — apagam ficheiros). As variantes continuam
-        acessíveis por quem já tiver o URL (chave UUID). A política di-lo; proposta: apagar as fotos órfãs com o
-        conteúdo (ou um job diário).
+15. [x] **Lacuna G14 — fotografias de conteúdo apagado** (feito no #55): apagar uma publicação, um animal (ou as suas
+        fotos), a fotografia de perfil, o logótipo ou um avistamento apaga a linha `Photo` e os ficheiros quando já
+        não está ligada a mais nada (`PhotoCleanupService.deleteIfUnreferenced`, `media/photo-links.ts`), e o
+        `PhotoCleanupCron` das 04:00 apaga as não ligadas há mais de 7 dias (envios nunca usados e originais no
+        `incoming`). A política (`conservacao`, `apagar-conta`) já o diz.
 16. [ ] **Configuração que a política dá como feita** (sem isto o texto fica falso): logs com no máximo 14 dias
         **por idade** (`journald` com `MaxRetentionSec`, `docs/operacoes.md` §8 — G9; uma rotação só por tamanho não
         cumpre o prazo); backups no servidor com

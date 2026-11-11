@@ -199,8 +199,9 @@ describe('privacy policy', () => {
       (m) => `${m[1]} ${m[2]}`,
     );
     // 30 dias: refresh token TTL and HealthReminderLog; 15 minutos: reset code;
-    // 14 dias: on-server backups and logs (docs/operacoes.md §3, §8).
-    expect(new Set(periods)).toEqual(new Set(['30 dias', '15 minutos', '14 dias']));
+    // 14 dias: on-server backups and logs (docs/operacoes.md §3, §8);
+    // 7 dias: PhotoCleanupCron margin for unlinked photos (#55).
+    expect(new Set(periods)).toEqual(new Set(['30 dias', '15 minutos', '14 dias', '7 dias']));
   });
 });
 

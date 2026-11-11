@@ -18,6 +18,7 @@ import {
 import { type Env } from '../config/env.js';
 import { type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { activeAccount } from '../users/active-account.js';
@@ -51,6 +52,7 @@ export class PostsService {
     private readonly users: UsersService,
     private readonly storage: StorageService,
     private readonly blocks: BlocksService,
+    private readonly photoCleanup: PhotoCleanupService,
     config: ConfigService<Env, true>,
   ) {
     this.include = postInclude(users);
@@ -252,11 +254,16 @@ export class PostsService {
 
   async remove(authorId: string, id: string): Promise<void> {
     await this.findOwnOrThrow(id, authorId);
-    await this.prisma.$transaction(async (tx) => {
+    const photoIds = await this.prisma.$transaction(async (tx) => {
       const tagged = await tx.postAnimal.findMany({
         where: { postId: id },
         select: { animalId: true },
       });
+      const photos = await tx.postPhoto.findMany({
+        where: { postId: id },
+        select: { photoId: true },
+      });
+      const ids = photos.map((p) => p.photoId);
       // A post hidden by moderation already left postsCount (reports.service#hideTarget).
       // The conditional delete re-checks hiddenAt under the row lock, so a hide racing with
       // this delete cannot make both decrement.
@@ -265,7 +272,7 @@ export class PostsService {
       });
       if (!visible) {
         await tx.post.deleteMany({ where: { id } });
-        return;
+        return ids;
       }
       if (tagged.length)
         await tx.animal.updateMany({
@@ -275,7 +282,9 @@ export class PostsService {
           },
           data: { postsCount: { decrement: 1 } },
         });
+      return ids;
     });
+    await this.photoCleanup.deleteIfUnreferenced(photoIds);
   }
 
   // ---------- likes ----------

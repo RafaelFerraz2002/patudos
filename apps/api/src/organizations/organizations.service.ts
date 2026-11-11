@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type CursorPage,
   MEDIA_ERROR_CODES,
@@ -15,7 +15,7 @@ import { normalizePhone } from '../common/phone.js';
 import { type FoundReportDto } from '../found/dto/found.dto.js';
 import { FoundService } from '../found/found.service.js';
 import { type Prisma } from '../generated/prisma/client.js';
-import { photoObjectKeys } from '../media/photo.mapper.js';
+import { PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -59,13 +59,12 @@ export function orgNotFound(): AppError {
  */
 @Injectable()
 export class OrganizationsService {
-  private readonly logger = new Logger(OrganizationsService.name);
-
   private readonly webBaseUrl: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly photoCleanup: PhotoCleanupService,
     private readonly blocks: BlocksService,
     private readonly found: FoundService,
     private readonly geo: OrganizationsGeoRepository,
@@ -193,7 +192,15 @@ export class OrganizationsService {
         }
         return count === 1;
       });
-      if (updated) return this.getMine(userId);
+      if (updated) {
+        if (
+          dto.logoPhotoId !== undefined &&
+          current.logoPhotoId &&
+          current.logoPhotoId !== dto.logoPhotoId
+        )
+          await this.photoCleanup.deleteIfUnreferenced([current.logoPhotoId]);
+        return this.getMine(userId);
+      }
     }
     throw new AppError(
       ORGANIZATION_ERROR_CODES.ORG_INVALID_TRANSITION,
@@ -208,54 +215,16 @@ export class OrganizationsService {
    */
   async remove(userId: string): Promise<void> {
     const org = await this.findMineOrThrow(userId);
-    const logo = org.logoPhotoId
-      ? await this.prisma.photo.findFirst({
-          where: { id: org.logoPhotoId, ownerId: userId },
-          select: {
-            id: true,
-            variants: true,
-            incomingKey: true,
-            _count: {
-              select: {
-                avatarOf: true,
-                animalPhotos: true,
-                postPhotos: true,
-                alertPhotos: true,
-                foundReportPhotos: true,
-                sightings: true,
-              },
-            },
-          },
-        })
-      : null;
-    // The same photo may also be the avatar or in a post: then only the link goes.
-    const deleteLogo =
-      logo !== null && Object.values(logo._count).every((n) => n === 0);
-
     await this.prisma.$transaction([
       this.prisma.organization.delete({ where: { id: org.id } }),
       this.prisma.user.update({
         where: { id: userId },
         data: { accountType: 'PERSONAL' },
       }),
-      ...(deleteLogo && logo
-        ? [this.prisma.photo.delete({ where: { id: logo.id } })]
-        : []),
     ]);
-
-    if (deleteLogo && logo) {
-      const keys = photoObjectKeys(logo);
-      try {
-        if (keys.public.length)
-          await this.storage.deleteObjects('public', keys.public);
-        if (keys.incoming.length)
-          await this.storage.deleteObjects('incoming', keys.incoming);
-      } catch (err) {
-        this.logger.error(
-          `orphaned objects after deleting organization logo ${logo.id}: ${[...keys.public, ...keys.incoming].join(',')} — ${err instanceof Error ? err.message : err}`,
-        );
-      }
-    }
+    // The logo goes with the request unless the same photo is also used elsewhere.
+    if (org.logoPhotoId)
+      await this.photoCleanup.deleteIfUnreferenced([org.logoPhotoId]);
   }
 
   // ---------- public reads ----------

@@ -10,6 +10,7 @@ import { activeAlertVisibleTo } from '../alerts/alert-visibility.js';
 import { AppError } from '../common/errors/app-error.js';
 import { uniqueViolation } from '../common/errors/unique-violation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BlocksService } from '../social/blocks.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -51,6 +52,7 @@ export class AnimalsService {
     private readonly storage: StorageService,
     private readonly follows: FollowsService,
     private readonly blocks: BlocksService,
+    private readonly photoCleanup: PhotoCleanupService,
   ) {
     this.include = animalInclude(users);
   }
@@ -163,9 +165,16 @@ export class AnimalsService {
       microchip: dto.microchip,
     };
 
+    let previous: string[] = [];
     const row = await this.prisma.$transaction(async (tx) => {
-      if (photoIds)
+      if (photoIds) {
+        const rows = await tx.animalPhoto.findMany({
+          where: { animalId: id },
+          select: { photoId: true },
+        });
+        previous = rows.map((r) => r.photoId);
         await tx.animalPhoto.deleteMany({ where: { animalId: id } });
+      }
       return tx.animal.update({
         where: { id },
         data: photoIds
@@ -174,6 +183,12 @@ export class AnimalsService {
         include: this.include,
       });
     });
+    if (photoIds) {
+      const kept = new Set(photoIds);
+      await this.photoCleanup.deleteIfUnreferenced(
+        previous.filter((p) => !kept.has(p)),
+      );
+    }
     return this.toOwnerDto(row);
   }
 
@@ -205,6 +220,25 @@ export class AnimalsService {
         { alertId: active.id },
       );
     }
+    // Photos the deletion unlinks, collected before the cascade removes the links: the
+    // animal's own, its alerts' and the sightings' on those alerts (any reporter).
+    const [own, alertPhotos, sightingPhotos] = await Promise.all([
+      this.prisma.animalPhoto.findMany({
+        where: { animalId: id },
+        select: { photoId: true },
+      }),
+      this.prisma.alertPhoto.findMany({
+        where: { alert: { animalId: id } },
+        select: { photoId: true },
+      }),
+      this.prisma.sighting.findMany({
+        where: { alert: { animalId: id }, photoId: { not: null } },
+        select: { photoId: true },
+      }),
+    ]);
+    const candidates = [...own, ...alertPhotos, ...sightingPhotos].flatMap(
+      (r) => (r.photoId ? [r.photoId] : []),
+    );
     await this.prisma.$transaction([
       // Health reminders name the animal and its entries; without it they would point at a 404.
       this.prisma.$executeRaw`
@@ -213,6 +247,7 @@ export class AnimalsService {
           AND payload->>'animalId' = ${id}`,
       this.prisma.animal.delete({ where: { id } }),
     ]);
+    await this.photoCleanup.deleteIfUnreferenced(candidates);
   }
 
   /** The caller's animal; anyone else's (or an unknown id) is 404 ANIMAL_NOT_FOUND. */

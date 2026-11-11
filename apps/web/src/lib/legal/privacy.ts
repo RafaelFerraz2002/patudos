@@ -110,7 +110,7 @@ export const privacyPolicy: LegalDocument = {
           'As cópias de segurança da base de dados guardam os dados apagados até serem substituídas: 14 dias no servidor e [PRAZO DA CÓPIA EXTERNA] na cópia fora do servidor. Só servem para repor o serviço depois de uma falha.',
         ]),
         p(
-          'Apagar dados sem apagar a conta: na app podes apagar publicações, comentários, animais (com os seus alertas, boletim e leituras da coleira; um animal com um alerta ativo só pode ser apagado depois de resolveres ou cancelares o alerta), registos do boletim e a tua organização, e desligar a zona de alertas. Para apagar outros dados — por exemplo, as fotografias de publicações ou animais que já apagaste (os ficheiros continuam guardados até apagares a conta) ou um registo de animal encontrado — escreve para o mesmo endereço.',
+          'Apagar dados sem apagar a conta: na app podes apagar publicações, comentários, animais (com os seus alertas, boletim e leituras da coleira; um animal com um alerta ativo só pode ser apagado depois de resolveres ou cancelares o alerta), registos do boletim e a tua organização, e desligar a zona de alertas. Para apagar outros dados — por exemplo, um registo de animal encontrado — escreve para o mesmo endereço.',
         ),
       ],
     },
@@ -203,7 +203,7 @@ export const privacyPolicy: LegalDocument = {
             'Fotografias',
             'Perfis, publicações, alertas e registos de animais encontrados. Ao processá-las retiramos os metadados (EXIF), incluindo a localização GPS, e não guardamos o original.',
             CONTRACT,
-            ['Até apagares a conta (ver ', retentionLink, ')'],
+            ['Até apagares o conteúdo em que aparecem ou a conta (ver ', retentionLink, ')'],
           ],
           [
             'Publicações, comentários e a localização aproximada de cada publicação',
@@ -545,7 +545,7 @@ export const privacyPolicy: LegalDocument = {
           'Registo dos lembretes de saúde já enviados: 30 dias.',
           'Alertas, avistamentos e leituras da coleira: enquanto existirem o animal e a conta do dono. Um alerta resolvido como encontrado continua público, sem o local.',
           'Registos de animais encontrados: até apagares a conta, também depois de resolvidos.',
-          'Fotografias: até apagares a conta. Quando apagas uma publicação ou um animal, as fotografias deixam de aparecer na app, mas os ficheiros só são apagados com a conta ou a pedido. Uma fotografia cujo envio não chegou ao fim pode ficar no armazenamento privado na forma original, com os metadados, até apagares a conta.',
+          'Fotografias: até apagares a publicação, o animal ou a conta, ou até trocares ou retirares a fotografia de perfil ou o logótipo da organização. Uma fotografia que aparece em mais do que um sítio (por exemplo, no alerta e na publicação de reencontro) só é apagada quando deixar de aparecer em todos. As fotografias que envias e não chegas a usar, e os originais de envios que não chegaram ao fim, são apagados ao fim de 7 dias.',
           'Registos técnicos do servidor: 14 dias, no máximo.',
           'Cópias de segurança da base de dados: 14 dias no servidor; [PRAZO DA CÓPIA EXTERNA] na cópia fora do servidor.',
           'Relatórios de erro (Sentry): [PRAZO DO SENTRY].',

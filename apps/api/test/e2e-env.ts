@@ -26,6 +26,8 @@ export const E2E_ENV = {
   THROTTLE_HEALTH_LIMIT: '100000',
   // A real 09:00 run in the middle of the suite would use up the test entries' milestones.
   HEALTH_REMINDERS_CRON_ENABLED: 'false',
+  // A real 04:00 sweep would delete the photo rows a suite back-dates (photo-cleanup calls sweep).
+  PHOTO_CLEANUP_CRON_ENABLED: 'false',
   PROXY_SHARED_SECRET: 'e2e-only-proxy-secret-0000',
   // Google sign-in off unless a suite overrides the verifier (test/fake-google.ts): a
   // developer's apps/api/.env never turns the real Google client on in the e2e suite.

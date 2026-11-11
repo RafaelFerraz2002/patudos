@@ -1,4 +1,5 @@
 import { privateUserSchema, publicUserSchema } from '@patudos/shared';
+import { type PhotoCleanupService } from '../media/photo-cleanup.service.js';
 import { type PrismaService } from '../prisma/prisma.service.js';
 import { type StorageService } from '../storage/storage.service.js';
 import { type ErasureGeoRepository } from './erasure.geo.repository.js';
@@ -13,6 +14,7 @@ const users = new UsersService(
   storage,
   {} as ExportGeoRepository,
   {} as ErasureGeoRepository,
+  {} as PhotoCleanupService,
 );
 
 const created = new Date('2026-10-01T10:00:00.000Z');

@@ -22,6 +22,7 @@ import { HealthBookletModule } from './health-booklet/health-booklet.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MapModule } from './map/map.module.js';
 import { MediaModule } from './media/media.module.js';
+import { PhotoCleanupModule } from './media/photo-cleanup.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
@@ -77,6 +78,7 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     UsersModule,
     MediaModule,
+    PhotoCleanupModule,
     BlocksModule,
     NotificationsModule,
     AnimalsModule,
