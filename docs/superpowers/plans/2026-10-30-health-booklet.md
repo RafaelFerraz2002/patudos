@@ -70,10 +70,10 @@ Refinamentos desta especificação (registados em PLAN.md §8, decisões 142–1
 - **R3 Séries e "pendente", sem coluna de "feito"** (144) — um registo com `nextDueAt` só está **pendente** se for
   o mais recente da sua **série** `(animalId, type, seriesKey)` (por `date DESC, createdAt DESC, id DESC`).
   `seriesKey` é calculada na escrita por `healthSeriesKey(type, title)` (shared, pura): o título normalizado
-  (minúsculas, sem acentos, espaços colapsados) em `VACCINE`, `MEDICATION` e `VET_VISIT` (há várias vacinas e
-  medicações em paralelo: "Raiva" e "Polivalente" são séries diferentes); **vazia** em `DEWORMING_INTERNAL` e
-  `DEWORMING_EXTERNAL` (uma só série por tipo — trocar de Milbemax para Drontal não deixa o Milbemax "em atraso"
-  para sempre) e em `WEIGHT`. Registar a vacina seguinte da mesma série fecha a anterior sozinho; "Já não é
+  (minúsculas, sem acentos, espaços colapsados) em `VACCINE`, `MEDICATION`, `VET_VISIT` e, desde o #47 (decisão
+  277), `DEWORMING_EXTERNAL` (há várias vacinas e medicações em paralelo: "Raiva" e "Polivalente" são séries
+  diferentes; a coleira da leishmaniose e a pipeta mensal também); **vazia** em `DEWORMING_INTERNAL` (uma só série
+  por tipo — trocar de Milbemax para Drontal não deixa o Milbemax "em atraso" para sempre) e em `WEIGHT`. Registar a vacina seguinte da mesma série fecha a anterior sozinho; "Já não é
   preciso" = `PATCH nextDueAt: null`. Na app, "Registar como feito" num próximo abre o formulário já preenchido
   (tipo, título, data de hoje e a próxima data com o mesmo intervalo do registo anterior). Assim não há estado
   "feito" a manter coerente com edições e apagamentos: apagar a vacina nova volta a pôr a antiga pendente, como deve.
@@ -280,7 +280,7 @@ Notas da migração (`pnpm exec prisma migrate dev --name health_booklet --creat
     `HEALTH_MIN_DATE = '2000-01-01'`, `HEALTH_NEXT_DUE_MAX_YEARS = 10`, `HEALTH_MAX_ENTRIES_PER_ANIMAL = 500`,
     `HEALTH_EARLY_REMINDER_DAYS = 7`, `HEALTH_REMINDER_CATCHUP_DAYS = 1`, `HEALTH_REMINDER_MAX_ITEMS = 5`,
     `HEALTH_SOON_DAYS = 30` (grupo "Próximos 30 dias" na app), `HEALTH_SERIES_BY_TYPE_ONLY`
-    (`DEWORMING_INTERNAL`, `DEWORMING_EXTERNAL`, `WEIGHT`).
+    (`DEWORMING_INTERNAL`, `WEIGHT`; `DEWORMING_EXTERNAL` saiu no #47).
   - `isoDateSchema` (`z.iso.date()`), `createHealthEntryBodySchema` (`type`, `date`, `title?`, `weightKg?`,
     `notes?`, `nextDueAt?`), `updateHealthEntryBodySchema` (o mesmo sem `type`, tudo opcional, `null` permitido nos
     opcionais).

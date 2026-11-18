@@ -249,6 +249,29 @@ describe('health reminders (e2e)', () => {
     ).toBe(moved);
   });
 
+  it('a leishmaniasis collar and a pipette due the same day are both reminded (#47)', async () => {
+    const user = await owner();
+    const pet = await animal(user);
+    const D = freshDay();
+    const collar = await entry(user, pet.id, {
+      type: 'DEWORMING_EXTERNAL',
+      title: 'Coleira Scalibor',
+      nextDueAt: D,
+    });
+    const pipette = await entry(user, pet.id, {
+      type: 'DEWORMING_EXTERNAL',
+      title: 'Pipeta',
+      nextDueAt: D,
+    });
+    await reminders.runForDay(D);
+    const rows = await inbox(user.user.id);
+    expect(rows).toHaveLength(1);
+    const payload = rows[0]!.payload as unknown as HealthReminderPayload;
+    expect(payload.items.map((i) => i.entryId).sort()).toEqual(
+      [collar.id, pipette.id].sort(),
+    );
+  });
+
   it('an entry closed by a newer one of its series is not reminded', async () => {
     const user = await owner();
     const pet = await animal(user);

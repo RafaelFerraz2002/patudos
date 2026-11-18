@@ -842,7 +842,7 @@ model HealthEntry {
   date             DateTime        @db.Date
   /// Vaccine, product, reason or medicine. NULL only for WEIGHT.
   title            String?
-  /// healthSeriesKey(type, title): normalised title, '' for deworming and WEIGHT (decision 144).
+  /// healthSeriesKey(type, title): normalised title, '' for internal deworming and WEIGHT (decisions 144, 277).
   seriesKey        String          @default("")
   /// WEIGHT only, 0.05–150.
   weightKg         Decimal?        @db.Decimal(5, 2)

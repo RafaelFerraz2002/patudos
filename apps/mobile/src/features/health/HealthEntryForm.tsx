@@ -377,7 +377,7 @@ export function HealthEntryForm({ animalId, initial, entry }: Props) {
   );
 }
 
-/** Types whose series is the title (vaccines, visits, medication): the title decides what closes. */
+/** Types whose series is the title (vaccines, visits, medication, external deworming): the title decides what closes. */
 function titleKeysSeries(type: HealthEntryType): boolean {
   return type !== 'WEIGHT' && !(HEALTH_SERIES_BY_TYPE_ONLY as readonly string[]).includes(type);
 }

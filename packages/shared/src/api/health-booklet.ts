@@ -28,10 +28,12 @@ export const HEALTH_SOON_DAYS = 30;
  * settings leaves the lost-animal alerts of the default channel on (decision 174).
  */
 export const HEALTH_REMINDER_ANDROID_CHANNEL = 'health';
-/** Types with a single series per animal (`seriesKey` is empty). */
+/**
+ * Types with a single series per animal (`seriesKey` is empty). External deworming is per product
+ * (a leishmaniasis collar and a monthly pipette run side by side; #47, decision 28).
+ */
 export const HEALTH_SERIES_BY_TYPE_ONLY = [
   'DEWORMING_INTERNAL',
-  'DEWORMING_EXTERNAL',
   'WEIGHT',
 ] as const satisfies readonly HealthEntryType[];
 /** Iterable copy of the entry types (tests, filters). */
@@ -70,7 +72,7 @@ export const healthEntrySchema = z.object({
   nextDueAt: isoDateSchema.nullable(),
   /**
    * True when the entry has a `nextDueAt` and is the latest of its series (same animal, type
-   * and normalised title — one series per type for deworming): the next one is still to do.
+   * and normalised title — one series per type for internal deworming): the next one is still to do.
    */
   pending: z.boolean(),
   createdAt: z.iso.datetime(),
