@@ -33,9 +33,20 @@ describe('health reminders (e2e)', () => {
   let sent: ExpoPushMessage[];
   const http = () => request(app.getHttpServer());
   const today = () => lisbonTodayIso(new Date());
-  /** A day 400–3200 days from now: dates of entries are today, so nextDueAt stays ≤ 10 years. */
-  const freshDay = () =>
-    addDaysIso(today(), 400 + Math.floor(Math.random() * 2800));
+  /**
+   * A day no other test of this file uses: 150 days apart, more than any test's span of dates
+   * (D−30 … D+100) plus the reminder windows, so one test's run never meets another's entries.
+   * A random start keeps re-runs on a kept database (E2E_KEEP_DB) apart too. Dates of entries
+   * are today, so nextDueAt stays ≤ 10 years.
+   */
+  const FRESH_DAY_STEP = 150;
+  const firstFreshDay = 400 + Math.floor(Math.random() * 250);
+  let freshDays = 0;
+  const freshDay = () => {
+    const offset = firstFreshDay + FRESH_DAY_STEP * freshDays++;
+    if (offset > 3200) throw new Error('freshDay: too many days for 10 years');
+    return addDaysIso(today(), offset);
+  };
 
   beforeAll(async () => {
     process.env.PUSH_ENABLED = 'true';
@@ -384,18 +395,29 @@ describe('health reminders (e2e)', () => {
     const user = await owner();
     const pet = await animal(user);
     const D = freshDay();
+    // Another animal reminded on D and visited first (by id), as can happen in a shared run (#84).
+    const other = await owner();
+    let neighbour = await animal(other);
+    while (neighbour.id > pet.id) neighbour = await animal(other);
+    await entry(other, neighbour.id, { title: 'Raiva', nextDueAt: D });
     const a = await entry(user, pet.id, { title: 'Raiva', nextDueAt: D });
     const moved = addDaysIso(D, 14);
-    // The change lands between the per-animal read and the marks.
+    // The change lands between this animal's read and its marks.
     const claim = repo.claimDay.bind(repo);
-    vi.spyOn(repo, 'claimDay').mockImplementationOnce(async (...args) => {
-      await prisma.healthEntry.update({
-        where: { id: a.id },
-        data: { nextDueAt: new Date(`${moved}T00:00:00.000Z`) },
-      });
-      return claim(...args);
+    let changed = false;
+    vi.spyOn(repo, 'claimDay').mockImplementation(async (db, animalId, day) => {
+      if (animalId === pet.id && !changed) {
+        changed = true;
+        await prisma.healthEntry.update({
+          where: { id: a.id },
+          data: { nextDueAt: new Date(`${moved}T00:00:00.000Z`) },
+        });
+      }
+      return claim(db, animalId, day);
     });
     await reminders.runForDay(D);
+    expect(changed).toBe(true);
+    expect(await inbox(other.user.id)).toHaveLength(1);
     expect(await inbox(user.user.id)).toHaveLength(1);
     expect((await marks(a.id)).dueRemindedFor).toBeNull();
 
