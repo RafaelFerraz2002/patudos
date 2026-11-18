@@ -72,17 +72,21 @@ describe('calendar helpers', () => {
 });
 
 describe('healthSeriesKey', () => {
-  it('normalises the title (case, accents, spaces) for vaccines, visits and medication', () => {
+  it('normalises the title (case, accents, spaces) for vaccines, visits, medication and external deworming', () => {
     expect(healthSeriesKey('VACCINE', 'Raiva')).toBe('raiva');
     expect(healthSeriesKey('VACCINE', '  RÁIVA  ')).toBe('raiva');
     expect(healthSeriesKey('VACCINE', 'Polivalente   (DHPPi)')).toBe('polivalente (dhppi)');
     expect(healthSeriesKey('MEDICATION', 'Anti-inflamatório')).toBe('anti-inflamatorio');
     expect(healthSeriesKey('VET_VISIT', 'Revisão\tanual')).toBe('revisao anual');
+    // A collar and a monthly pipette are separate series (#47, decision 28).
+    expect(healthSeriesKey('DEWORMING_EXTERNAL', '  Coleira  ESCALIBOR ')).toBe(
+      'coleira escalibor',
+    );
+    expect(healthSeriesKey('DEWORMING_EXTERNAL', 'Pipeta')).toBe('pipeta');
   });
 
-  it('is empty for deworming and weight (one series per type)', () => {
+  it('is empty for internal deworming and weight (one series per type)', () => {
     expect(healthSeriesKey('DEWORMING_INTERNAL', 'Milbemax')).toBe('');
-    expect(healthSeriesKey('DEWORMING_EXTERNAL', 'Pipeta')).toBe('');
     expect(healthSeriesKey('WEIGHT', null)).toBe('');
   });
 });

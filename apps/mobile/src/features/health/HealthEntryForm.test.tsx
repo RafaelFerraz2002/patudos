@@ -144,8 +144,13 @@ describe('new entry', () => {
     await fireEvent.press(screen.getByText('Raiva'));
     expect(screen.getByTestId('health-title').props.value).toBe('Raiva');
     expect(api.upcoming).toHaveBeenCalledWith(expect.objectContaining({ animalId: ANIMAL_ID }));
-    // Deworming is one series per type: the name does not matter, no chips.
+    // External deworming is one series per product (#47): the collar and the pipette each get theirs.
     await fireEvent.press(screen.getByTestId('health-type-DEWORMING_EXTERNAL'));
+    expect(screen.getByText('Já marcado para este animal')).toBeTruthy();
+    expect(screen.getByText('Pipeta')).toBeTruthy();
+    expect(screen.queryByText('Raiva')).toBeNull();
+    // Internal deworming is one series per type: the name does not matter, no chips.
+    await fireEvent.press(screen.getByTestId('health-type-DEWORMING_INTERNAL'));
     expect(screen.queryByText('Já marcado para este animal')).toBeNull();
   });
 

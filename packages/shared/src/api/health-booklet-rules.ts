@@ -75,8 +75,9 @@ const SERIES_BY_TYPE_ONLY: readonly HealthEntryType[] = HEALTH_SERIES_BY_TYPE_ON
 
 /**
  * The series an entry belongs to within (animal, type): the normalised title (lower case, no
- * accents, single spaces) for vaccines, visits and medication; '' for deworming and weight,
- * which have one series per type. Only the latest entry of a series can be pending.
+ * accents, single spaces) for vaccines, visits, medication and external deworming (one series per
+ * product, #47); '' for internal deworming and weight, which have one series per type. Only the
+ * latest entry of a series can be pending. The migration external_deworming_series mirrors it in SQL.
  */
 export function healthSeriesKey(type: HealthEntryType, title: string | null | undefined): string {
   if (SERIES_BY_TYPE_ONLY.includes(type)) return '';

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { type INestApplication } from '@nestjs/common';
 import {
   addDaysIso,
   type HealthEntry,
   healthEntryPageSchema,
   healthEntrySchema,
+  healthSeriesKey,
   lisbonTodayIso,
   type OwnerAnimal,
   upcomingHealthPageSchema,
@@ -446,6 +448,81 @@ describe('health booklet (e2e)', () => {
       expect(
         upcomingHealthPageSchema.parse(upcoming.body).items.map((i) => i.id),
       ).toEqual([dewormA.id, external.id, rabies2.id]);
+    });
+
+    it('external deworming is one series per product: a pipette never closes the collar (#47)', async () => {
+      const { owner, animal } = await ownerWithAnimal();
+      const external = (title: string, date: number, nextDueAt: number) =>
+        addEntry(owner.auth, animal.id, {
+          type: 'DEWORMING_EXTERNAL',
+          date: daysFromToday(date),
+          title,
+          nextDueAt: daysFromToday(nextDueAt),
+        });
+      const collar = await external('Coleira Scalibor', -30, 150);
+      const pipette1 = await external('Pipeta', -20, 10);
+      let pending = await pendingOf(owner.auth, animal.id);
+      expect(pending.get(collar.id)).toBe(true);
+      expect(pending.get(pipette1.id)).toBe(true);
+
+      // The next pipette (same product despite case and spaces) closes only the first one.
+      const pipette2 = await external(' PIPETA ', -1, 29);
+      pending = await pendingOf(owner.auth, animal.id);
+      expect(pending.get(collar.id)).toBe(true);
+      expect(pending.get(pipette1.id)).toBe(false);
+      expect(pending.get(pipette2.id)).toBe(true);
+    });
+  });
+
+  describe('migration external_deworming_series (#47)', () => {
+    it('recomputes the seriesKey of existing external dewormings as healthSeriesKey does', async () => {
+      const { animal } = await ownerWithAnimal();
+      const old = (
+        type: 'DEWORMING_EXTERNAL' | 'DEWORMING_INTERNAL',
+        title: string,
+      ) =>
+        prisma.healthEntry.create({
+          data: {
+            animalId: animal.id,
+            type,
+            date: new Date(`${lisbonTodayIso(new Date())}T00:00:00.000Z`),
+            title,
+            seriesKey: '',
+          },
+        });
+      const titles = [
+        'Coleira  Scalibor',
+        '\tPIPETA ',
+        'Pipeta Advantíx  Ção',
+        'Anti-pulgas',
+      ];
+      const external = await Promise.all(
+        titles.map((t) => old('DEWORMING_EXTERNAL', t)),
+      );
+      const internal = await old('DEWORMING_INTERNAL', 'Milbemax');
+
+      const sql = readFileSync(
+        new URL(
+          '../prisma/migrations/20261118120000_external_deworming_series/migration.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      );
+      await prisma.$executeRawUnsafe(sql);
+
+      const rows = await prisma.healthEntry.findMany({
+        where: { animalId: animal.id },
+        select: { id: true, type: true, title: true, seriesKey: true },
+      });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (const e of external) {
+        expect(byId.get(e.id)!.seriesKey).toBe(
+          healthSeriesKey('DEWORMING_EXTERNAL', e.title),
+        );
+      }
+      expect(byId.get(external[1]!.id)!.seriesKey).toBe('pipeta');
+      expect(byId.get(external[2]!.id)!.seriesKey).toBe('pipeta advantix cao');
+      expect(byId.get(internal.id)!.seriesKey).toBe('');
     });
   });
 
