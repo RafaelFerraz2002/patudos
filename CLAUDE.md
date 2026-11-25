@@ -133,6 +133,8 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 
 ## Decisões tomadas (resumo; detalhe e porquê em PLAN.md §1, §2 e §8)
 
+Decisões de arquitetura: [`docs/adr/`](docs/adr/README.md) (começa pelo `docs/adr/README.md`). **Não contrariar um ADR aceite**; se algo pedir uma mudança, propõe-se um ADR novo. Resumo abaixo; detalhe e porquê no ADR e no PLAN.md §8.
+
 - Monólito modular, sem filas/microserviços; push e correspondências correm em-processo depois da resposta.
 - Refresh tokens opacos rotativos com deteção de reutilização (revoga a família).
 - Zona de alerta com desvio determinístico ~200 m + grelha (um desvio aleatório por gravação pode ser anulado pela média).
