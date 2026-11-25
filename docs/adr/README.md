@@ -24,6 +24,7 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 | [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy`             | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [009](009-contratos.md)                     | Contratos entre a API e as apps                      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [010](010-offline-e-idempotencia.md)        | Offline e idempotência nos fluxos de emergência      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [011](011-testes.md)                        | Testes                                               | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
 ## Modelo
 
