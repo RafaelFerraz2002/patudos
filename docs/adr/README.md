@@ -12,8 +12,9 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 
 ## Índice
 
-| ADR | Título | Estado | Ticket |
-| --- | ------ | ------ | ------ |
+| ADR                            | Título           | Estado | Ticket                                                       |
+| ------------------------------ | ---------------- | ------ | ------------------------------------------------------------ |
+| [001](001-stack-e-monorepo.md) | Stack e monorepo | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
 ## Modelo
 
