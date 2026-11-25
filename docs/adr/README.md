@@ -19,6 +19,7 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 | [003](003-autenticacao-e-limites.md)        | Autenticação e limites de pedidos                    | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [004](004-privacidade-localizacao.md)       | Privacidade da localização                           | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [005](005-fotos.md)                         | Fotos: bucket privado, processamento e sem metadados | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [006](006-visibilidade-e-dados-pessoais.md) | Visibilidade, DTOs do dono e dados pessoais          | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy`             | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [009](009-contratos.md)                     | Contratos entre a API e as apps                      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
