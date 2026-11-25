@@ -12,10 +12,11 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 
 ## Índice
 
-| ADR                              | Título                      | Estado | Ticket                                                       |
-| -------------------------------- | --------------------------- | ------ | ------------------------------------------------------------ |
-| [001](001-stack-e-monorepo.md)   | Stack e monorepo            | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
-| [002](002-monolito-sem-filas.md) | Monólito modular, sem filas | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| ADR                                         | Título                                   | Estado | Ticket                                                       |
+| ------------------------------------------- | ---------------------------------------- | ------ | ------------------------------------------------------------ |
+| [001](001-stack-e-monorepo.md)              | Stack e monorepo                         | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [002](002-monolito-sem-filas.md)            | Monólito modular, sem filas              | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy` | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
 ## Modelo
 
