@@ -3,7 +3,7 @@
 - **Estado:** Aceite
 - **Data:** 2026-09-25
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
-- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Contratos», «i18n», «Web → API») e §6, e da decisão 14 do §8.
+- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Contratos», «i18n», «Web → API») e §6, e das decisões 14 e 55 do §8.
 
 ## Contexto
 
@@ -19,8 +19,8 @@ Não registadas na altura.
 - **Nas apps**, os schemas zod de `packages/shared` são a fonte para a validação de formulários e para os tipos das respostas.
 - **Um teste de contrato** compara o OpenAPI gerado com os schemas zod das respostas principais, para não divergirem.
 - **Os erros da API** devolvem um `code` estável; o texto é traduzido no cliente. A língua do utilizador guardada no servidor prevalece sobre a do dispositivo (decisão 14).
-- **Endpoints** com o prefixo `/v1` e paginação por cursor (`?cursor=&limit=`), por `(createdAt, id)` salvo exceção registada (decisão 55).
-- **A web** só fala com a API pelos endpoints `/v1/public/*`, chamados do lado do servidor pelo Next.
+- **Endpoints** com o prefixo `/v1` (exceto `/health` e `/docs`) e paginação por cursor (`?cursor=&limit=`), por `(createdAt, id)` salvo exceção registada (decisão 55).
+- **A web** só fala com a API do lado do servidor (server components e route handlers do Next), por endpoints sem autenticação: `/v1/public/*` e `/v1/places/nearby` (§1, §6, decisão 125). O browser nunca fala com a API.
 
 ## Consequências
 

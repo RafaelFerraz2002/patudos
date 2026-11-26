@@ -1,7 +1,7 @@
 # ADR-008: Correspondência atrás de `MatchStrategy`
 
 - **Estado:** Aceite
-- **Data:** 2026-09-25
+- **Data:** 2026-09-25 (revisto na Fase 3, 26-09-2026, e na auditoria de 26-10-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
 - **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §4 e das decisões 23, 32 e 55 do §8.
 
@@ -22,7 +22,7 @@ O centro dos Perdidos & Achados é ligar um alerta de animal perdido a um regist
   - pontos por distância, tempo, porte, cores e sexo, com limiar 40;
   - as razões (`reasons`) são códigos i18n, para o utilizador perceber porquê.
 - **Quando corre:** ao criar um encontrado, de forma síncrona (o encontrado mostra logo as correspondências); ao criar um alerta, depois da resposta; e outra vez ao mudar o local ou a data de um alerta (decisões 23 e 32).
-- Uma correspondência que deixou de fazer sentido ou cuja contraparte deixou de estar visível sai das listas, mas **não é apagada** (decisões 23 e 32).
+- Uma correspondência cuja contraparte deixou de estar visível sai das listas, mas fica na BD (decisão 23); ao editar o alerta, as que deixaram de fazer sentido **não são apagadas** (decisão 32).
 - As listas ordenam por `score DESC, createdAt DESC, id DESC`, com cursor próprio (`matching/match-cursor.ts`), exceção à paginação geral por `(createdAt, id)` (decisão 55).
 
 ## Consequências

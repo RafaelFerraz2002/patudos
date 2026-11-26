@@ -1,7 +1,7 @@
 # ADR-002: Monólito modular, sem filas
 
 - **Estado:** Aceite
-- **Data:** 2026-09-25
+- **Data:** 2026-09-25 (convenção dos jobs `@Cron` em 30-10-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
 - **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («API = monólito modular», «Sem filas») e §9, das decisões 24 e 154 do §8 e das convenções do [`CLAUDE.md`](../../CLAUDE.md) (trabalho depois da resposta e jobs `@Cron`).
 
@@ -12,7 +12,7 @@ A API tem trabalho que não precisa de acabar antes da resposta: enviar push, ca
 ## Opções consideradas
 
 - **Filas e microserviços**: rejeitados para o MVP. O porquê não foi registado além do risco que se aceita (ver Consequências).
-- **Uma fila em Postgres (pg-boss)**: fica como o primeiro passo se for preciso, sem mudar de base de dados.
+- **Uma fila (pg-boss)**: é onde entra uma fila se for preciso (§1, §9); o porquê da escolha não foi registado.
 
 ## Decisão
 
