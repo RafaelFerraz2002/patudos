@@ -25,4 +25,3 @@ O chat é onde o dono e quem encontrou o animal combinam o reencontro. Nasce sem
 
 - Não há ligação permanente para manter no servidor nem na app; as mensagens chegam com até 4 s de atraso com o ecrã aberto, e por push fora dele.
 - Passar a tempo real (WebSockets) pede um ADR novo.
-- Um tipo novo de contexto de conversa tem de dizer como a API verifica quem o pode abrir.

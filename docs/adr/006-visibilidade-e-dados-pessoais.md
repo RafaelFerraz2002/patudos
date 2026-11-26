@@ -1,13 +1,13 @@
 # ADR-006: Visibilidade, DTOs do dono e dados pessoais
 
 - **Estado:** Aceite
-- **Data:** 2026-09-26 (revisto na auditoria de 26-10-2026, na Fase 5 e no #53)
+- **Data:** 2026-09-25 (revisto na auditoria de 26-10-2026, na Fase 5 e no #53)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
 - **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §2, das decisões 16, 17, 45, 74, 122, 200, 222 e 275 do §8 e das convenções do [`CLAUDE.md`](../../CLAUDE.md) (DTOs explícitos, `post-visibility.ts`).
 
 ## Contexto
 
-A parte social mistura conteúdo público, conteúdo só para seguidores, bloqueios, moderação e contas suspensas. Ao mesmo tempo há dados que nunca podem sair fora do dono: microchip, email, telefone, boletim de saúde e localizações exatas. Se cada leitura tiver a sua própria regra, uma esquece-se de uma condição e expõe o que não devia.
+A parte social mistura conteúdo público, conteúdo só para seguidores, bloqueios, moderação e contas suspensas. Ao mesmo tempo há dados que só saem em condições definidas no §2: microchip e boletim de saúde nunca saem fora do dono; telefone e email só no chat, se o próprio ativar a partilha; as localizações exatas conforme a tabela do §2 (ADR-004). Se cada leitura tiver a sua própria regra, uma esquece-se de uma condição e expõe o que não devia.
 
 ## Opções consideradas
 
@@ -16,11 +16,11 @@ A parte social mistura conteúdo público, conteúdo só para seguidores, bloque
 ## Decisão
 
 - **Serialização por DTO de saída explícito**: nunca devolver entidades Prisma. `microchip`, `email`, `phone` e as localizações exatas só saem em DTOs do próprio dono. Um teste e2e procura `microchip`, `email` e `phone` nas respostas públicas (§2).
-- **A visibilidade decide-se num só sítio** (`posts/post-visibility.ts`), usado por todas as leituras da parte social: bloqueio nos dois sentidos, conteúdo oculto pela moderação, `FOLLOWERS` e contas suspensas (decisões 16 e 275).
-- **Bloquear é simétrico** e remove os follows nos dois sentidos; com sessão, um bloqueio também esconde perfis de organizações e itens do mapa (decisões 17 e 74).
-- **Uma conta suspensa desaparece da parte social para todos**, incluindo anónimos, por filtro na leitura (`activeAccount`); a suspensão só muda `User.status` (decisão 275). O mesmo vale para organizações suspensas entre duas leituras (decisão 122).
-- **Apagar a conta** apaga tudo em cascata e **anonimiza** o que ficou nos registos de outros: sem nota, telefone nem hash do IP, e com o ponto público no lugar do exato (§2, decisão 45).
-- **O Sentry da app não recebe dados pessoais:** as migalhas passam por uma lista branca (navegação e HTTP), sem query strings, fragmentos nem texto do ecrã (decisões 200 e 222).
+- **A visibilidade decide-se num só sítio** (`posts/post-visibility.ts`), usado em todas as leituras de publicações e comentários (post, likes, comentários, grelha, feeds): bloqueio nos dois sentidos, conteúdo oculto pela moderação, `FOLLOWERS` e contas suspensas (decisões 16 e 275).
+- **Bloquear é simétrico** e remove os follows nos dois sentidos; com sessão, um bloqueio também esconde o perfil da organização e os seus itens `ORG` do mapa e do `nearby` (decisões 17 e 74).
+- **Uma conta suspensa desaparece da parte social para todos**, incluindo anónimos, por filtro na leitura (`activeAccount`, também no feed «Perto de ti» e nas leituras públicas de animais e seguidores): a suspensão não esconde nem apaga o conteúdo social na escrita (decisão 275). Uma organização suspensa a meio de uma leitura sai também da lista de locais (decisão 122).
+- **Apagar a conta** apaga tudo em cascata e **anonimiza** o que ficou nos registos de outros: sem nota, telefone nem hash do IP; nos avistamentos fica o ponto público no lugar do exato e, nas leituras do QR, sem localização (§2, decisão 45).
+- **As migalhas do Sentry da app passam por uma lista branca** (navegação e HTTP), sem query strings, fragmentos nem texto do ecrã (decisões 200 e 222).
 - O inventário completo dos dados pessoais está em `docs/superpowers/plans/2026-10-30-launch-pack.md` §2, a fonte da política de privacidade e do Data safety.
 
 ## Consequências

@@ -1,7 +1,7 @@
 # ADR-010: Offline e idempotência nos fluxos de emergência
 
 - **Estado:** Aceite
-- **Data:** 2026-09-25 (detalhado na Fase 3, 26-09-2026)
+- **Data:** 2026-09-25 (detalhado na Fase 3, 26-09-2026; boletim fora da fila em 30-10-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
 - **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Offline (fluxos de emergência)») e das decisões 22, 38 e 156 do §8.
 
@@ -18,7 +18,7 @@ Não registadas na altura. Ficou registado o que fica de fora da fila offline:
 
 ## Decisão
 
-- **Outbox na app:** os pedidos de emergência ficam numa fila em Zustand persistida (AsyncStorage); as fotos copiam-se para `FileSystem.documentDirectory`; o `NetInfo` dispara o envio quando a rede volta.
+- **Outbox na app:** sem rede, os pedidos de emergência ficam numa fila em Zustand persistida (AsyncStorage); as fotos copiam-se para `FileSystem.documentDirectory`; o `NetInfo` dispara o envio quando a rede volta.
 - **Cada pedido leva um `Idempotency-Key`** (UUID do cliente), guardado em `clientRequestId`, único por utilizador. Um replay devolve o recurso original (200) em vez de criar outro, mesmo depois de o alerta ter sido resolvido (decisão 22).
 - **Os URLs pré-assinados das fotos pedem-se só no momento do envio**, porque expiram (ADR-005).
 

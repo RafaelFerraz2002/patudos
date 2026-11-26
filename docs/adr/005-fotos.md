@@ -1,18 +1,17 @@
 # ADR-005: Fotos: bucket privado, processamento e sem metadados
 
 - **Estado:** Aceite
-- **Data:** 2026-09-25 (revisto no #55)
+- **Data:** 2026-09-25 (revisto no #55, 11-11-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
 - **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Ficheiros») e das decisões 4, 12, 13, 210 e 276 do §8.
 
 ## Contexto
 
-As fotos de animais, publicações, avistamentos e logótipos chegam do telemóvel com metadados (EXIF), que muitas vezes incluem a localização de casa. Os ficheiros vivem num armazenamento compatível com S3 (ADR-001).
+As fotos de animais, publicações, avistamentos e logótipos chegam do telemóvel com metadados (EXIF), que muitas vezes incluem a localização de casa. Os ficheiros vivem num armazenamento compatível com S3 (ADR-001). Até ao #55, apagar uma publicação ou um animal deixava as fotos acessíveis pelo URL (lacuna G14, decisão 210).
 
 ## Opções consideradas
 
 - **Upload pré-assinado direto para um bucket público**: rejeitado, porque o original com EXIF ficava acessível (decisão 4).
-- **Deixar as fotos quando o conteúdo é apagado**: era o comportamento até ao #55 (lacuna G14, decisão 210); substituído pela limpeza da decisão 276.
 
 ## Decisão
 
@@ -23,7 +22,7 @@ As fotos de animais, publicações, avistamentos e logótipos chegam do telemóv
 - Os URLs assinados e públicos usam o endpoint que o telemóvel alcança (`S3_PUBLIC_ENDPOINT`), separado do interno (decisão 12).
 - **Fotos apagadas com o conteúdo** (decisão 276):
   - quem desliga fotos de conteúdo chama `PhotoCleanupService.deleteIfUnreferenced(ids)` depois do commit, nunca `photo.delete` direto;
-  - um job noturno (`PhotoCleanupCron`, 04:00 de Lisboa) apaga as fotos sem ligação há mais de 7 dias, incluindo originais no `incoming`;
+  - um job noturno (`PhotoCleanupCron`, 04:00 de Lisboa) apaga as fotos sem ligação criadas há mais de 7 dias, incluindo originais no `incoming`;
   - "ligada" define-se num só sítio (`PHOTO_LINKS`), e um teste compara-o com o schema.
 
 ## Consequências

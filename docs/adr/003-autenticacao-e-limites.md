@@ -12,7 +12,7 @@ As contas guardam dados de animais, localizações e conversas. A app móvel usa
 ## Opções consideradas
 
 - **Recuperação da palavra-passe por deep link**: rejeitada; usa-se um código de 6 dígitos por email, mais simples no telemóvel (§1).
-- **Confiar no `X-Forwarded-For` com `trust proxy`** (`TRUST_PROXY`): substituído, porque qualquer um escolhia o seu balde de rate limit rodando o cabeçalho (decisão 31).
+- **Confiar no `X-Forwarded-For` com `trust proxy`** (`TRUST_PROXY`): substituído, porque qualquer um escolhia o seu balde de rate limit com um `X-Forwarded-For` rodado (decisão 31).
 - **Responder 401 a um refresh repetido depois de uma resposta perdida**: rejeitado, porque terminava a sessão e revogava a família na mesma (decisão 42).
 - **Revogar só os refresh tokens ao terminar todas as sessões**: rejeitado, porque o access token e os dispositivos de push continuavam a funcionar (decisões 269 e 270).
 
@@ -21,7 +21,7 @@ As contas guardam dados de animais, localizações e conversas. A app móvel usa
 **Sessões**
 
 - Palavras-passe com argon2id; access JWT de 15 minutos; refresh token opaco (32 bytes, guardado com hash) e rotativo, com `familyId`: reutilizar um refresh já usado revoga a família toda. A app guarda-os em `expo-secure-store`.
-- A rotação é atómica: de dois refreshes simultâneos com o mesmo token só um ganha. Um token reapresentado dentro da janela de tolerância (`REFRESH_REUSE_GRACE_SECONDS`) reemite tokens em vez de dar 401 (decisão 42).
+- A rotação é atómica: de dois refreshes simultâneos com o mesmo token só um ganha. Um token reapresentado dentro da janela de tolerância (`REFRESH_REUSE_GRACE_SECONDS`) e com o sucessor ainda por usar reemite tokens (200); com o sucessor já usado conta como reutilização e revoga a família (decisão 42).
 - A app só termina a sessão quando o refresh responde 401 ou 403; 408, 429, 5xx e falhas de rede são transitórios (decisão 43).
 - **Terminar todas as sessões** (repor a palavra-passe, ligar o Google, suspender) passa sempre por `TokenService.revokeAllForUser(userId, tx?)`: incrementa `User.tokenVersion` (claim `tv`, que invalida os access tokens), revoga os refresh tokens e apaga os dispositivos de push (decisões 269 e 270).
 
@@ -29,7 +29,7 @@ As contas guardam dados de animais, localizações e conversas. A app móvel usa
 
 - `POST /auth/google` verifica o ID token do Google; o verificador é um fornecedor anulável, e sem `GOOGLE_OAUTH_CLIENT_IDS` a funcionalidade fica desligada (decisão 233).
 - Liga a uma conta existente só quando o Google é autoritativo para o email; uma conta nova exige email verificado; uma só identidade Google por utilizador, sem substituição automática (decisões 237–240).
-- Ligar o Google apaga a palavra-passe que o Patudos nunca verificou, termina todas as sessões e avisa o dono por email, contra o _pre-account hijacking_ (decisão 265). Contas só-Google não têm `passwordHash`; o login com palavra-passe falha igual a um email desconhecido (decisão 242).
+- Ligar o Google apaga a palavra-passe que o Patudos nunca verificou, termina todas as sessões e avisa o dono por email, contra o _pre-account hijacking_ (decisão 265, que substitui a 257 no ligar). Contas só-Google não têm `passwordHash`; o login com palavra-passe falha igual a um email desconhecido (decisão 242).
 - Certificados do Google indisponíveis dão 503, não 401 (decisão 266).
 
 **Limites de pedidos**
