@@ -17,7 +17,7 @@ A API é um monólito com uma instância (ADR-002), com Postgres (PostGIS + pgve
 
 ## Decisão
 
-- **Produção com Docker Compose** (`docker-compose.prod.yml`): Caddy à frente da API e da web (e do MinIO, com `local-s3`). Só o Caddy publica portas (80/443), com certificados Let's Encrypt automáticos. A configuração vem toda do `.env.prod` (decisão 259).
+- **Produção com Docker Compose** (`docker-compose.prod.yml`): Caddy à frente da API e da web (e do MinIO, com `local-s3`). Só o Caddy publica portas (80/443), com certificados Let's Encrypt automáticos. A API lê toda a configuração do `.env.prod` (decisão 259).
 - **Deploy por tag** `v*` (`.github/workflows/deploy.yml`): espera pelas imagens da CI, copia os ficheiros para o servidor, faz `pull` + `up -d` e verifica `/health`. Fica desligado enquanto `DEPLOY_ENABLED` não for `true`. A API aplica as migrações ao arrancar.
 - **Reverter** é fazer deploy da tag anterior; as migrações não se revertem, por isso uma migração destrutiva precisa de um plano próprio antes da tag.
 - **Backups** (com `local-db`): `pg_dump` diário, com retenção por dias e cópia opcional para fora do servidor (`BACKUP_S3_URI`, recomendada). As fotos não entram neste backup.

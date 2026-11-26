@@ -131,7 +131,7 @@ web `http://localhost:3001`, MinIO consola `http://localhost:9001` (patudos / pa
 - **Imagens**: nunca servir originais. Upload para bucket privado `incoming` → sharp remove EXIF/GPS e gera variantes WebP no bucket `public` → original apagado.
 - **Segredos**: nunca no repositório. Cada app tem `.env.example` com placeholders e um comentário por variável. `google-services.json` e chaves Google Maps ficam fora do git.
 
-## Decisões tomadas (resumo; detalhe e porquê em PLAN.md §1, §2 e §8)
+## Decisões tomadas (resumo; detalhe e porquê em docs/adr/ e PLAN.md §1, §2 e §8)
 
 Decisões de arquitetura: [`docs/adr/`](docs/adr/README.md) (começa pelo `docs/adr/README.md`). **Não contrariar um ADR aceite**; se algo pedir uma mudança, propõe-se um ADR novo. Resumo abaixo; detalhe e porquê no ADR e no PLAN.md §8.
 
