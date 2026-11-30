@@ -17,6 +17,9 @@ Publicar na Play Store (ficha, Data safety, capturas, teste fechado, TODOs do re
     `apps/*` e `packages/shared`, Prettier em tudo).
   - `commit-msg`: commitlint com Conventional Commits. Âmbitos permitidos: `api`, `mobile`, `web`,
     `shared`, `config`, `docker`, `ci`, `deps`, `docs`, `release` (ou nenhum: `docs: …`).
+  - Num clone que ainda tem o Husky (de antes do #94), uma vez: `git config --unset core.hooksPath && pnpm install`.
+    O Husky deixou o `core.hooksPath` a apontar para `.husky/_`, e o lefthook 2 recusa instalar com ele definido
+    («core.hooksPath is set locally»), por isso o `pnpm install` falha até se tirar.
   - Saltar um hook numa emergência: `git commit --no-verify` (a CI volta a verificar tudo).
 
 ## 2. CI (`.github/workflows/ci.yml`)
