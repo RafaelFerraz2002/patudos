@@ -11,10 +11,10 @@ Publicar na Play Store (ficha, Data safety, capturas, teste fechado, TODOs do re
 - **Merge commit** para as fases (preserva os commits das fatias verticais, que já são Conventional Commits).
 - Versões com tags anotadas `vX.Y.Z` em `main` (`git tag -a v0.4.0 -m "Fase 4" && git push origin v0.4.0`):
   a tag gera imagens `X.Y.Z` e `X.Y` e dispara o deploy (se estiver ativo).
-- Hooks locais (instalados pelo `pnpm install`, via Husky):
-  - `pre-commit`: `gitleaks protect --staged` (se o binário existir — `brew install gitleaks`; sem ele o
-    hook avisa e continua) e `lint-staged` (ESLint `--fix` nos ficheiros de `apps/*` e `packages/shared`,
-    Prettier em tudo).
+- Hooks locais (`lefthook.yml`, instalados pelo `pnpm install` via `prepare: lefthook install`; os mesmos nos três projetos):
+  - `pre-commit`, em sequência: `gitleaks git --pre-commit --staged --config .gitleaks.toml` (se o binário existir —
+    `brew install gitleaks`; sem ele o hook avisa e continua) e depois `lint-staged` (ESLint `--fix` nos ficheiros de
+    `apps/*` e `packages/shared`, Prettier em tudo).
   - `commit-msg`: commitlint com Conventional Commits. Âmbitos permitidos: `api`, `mobile`, `web`,
     `shared`, `config`, `docker`, `ci`, `deps`, `docs`, `release` (ou nenhum: `docs: …`).
   - Saltar um hook numa emergência: `git commit --no-verify` (a CI volta a verificar tudo).

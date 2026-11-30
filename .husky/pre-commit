@@ -1,8 +1,0 @@
-# Secret scan of the staged changes (skipped with a notice when gitleaks is not installed).
-if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks protect --staged --redact --no-banner --config .gitleaks.toml || exit 1
-else
-  echo "pre-commit: gitleaks not found, skipping the secret scan (install it: brew install gitleaks)"
-fi
-
-pnpm exec lint-staged

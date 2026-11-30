@@ -1,0 +1,22 @@
+# Hooks de git (instalados pelo `pnpm install`, via `prepare: lefthook install`).
+# Os mesmos nos três projetos: segredos primeiro, depois formatação e lint. Ver docs/operacoes.md §1.
+pre-commit:
+  # Em sequência: o gitleaks olha para o que está em stage antes de o lint-staged o mexer.
+  piped: true
+  commands:
+    gitleaks:
+      priority: 1
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml .
+        else
+          echo "pre-commit: gitleaks não encontrado, segredos não verificados (brew install gitleaks)"
+        fi
+    lint-staged:
+      priority: 2
+      run: pnpm exec lint-staged
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}

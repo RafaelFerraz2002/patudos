@@ -1,0 +1,7 @@
+# Caminhos que o Claude Code só edita depois de o dono confirmar (hook ~/.claude/hooks/guarda-ficheiros.sh).
+# Um padrão glob por linha, relativo à raiz do repositório. Os ADRs aceites já são protegidos pelo próprio hook.
+
+# Cliente Prisma gerado: regenera-se com `prisma generate`, não se edita.
+apps/api/src/generated/**
+# Atualiza-se com `pnpm install`, nunca à mão.
+pnpm-lock.yaml

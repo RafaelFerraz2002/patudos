@@ -81,7 +81,7 @@
         "@vitest/**",
         "jest",
         "jest-*",
-        "husky",
+        "lefthook",
         "lint-staged",
         "@commitlint/**",
         "@types/**"
