@@ -27,7 +27,7 @@
 1. **ADR que contradiz a fonte** (o mais provável): um resumo que generaliza («nunca», «sempre») o que o `PLAN.md` diz com exceções. O revisor relê cada decisão citada e confirma cada frase da secção Decisão.
 2. **Decisão substituída citada como atual**: o §8 tem decisões que substituem outras (ex.: 44 substitui o desvio de 1 e os 0,1 km de 15; 134 revê 105; 276 resolve 210). O ADR descreve o estado atual e diz qual substituiu qual.
 3. **Porquê inventado**: «Opções consideradas» com alternativas que não aparecem nas fontes.
-4. **Data errada**: a data tem de vir da fase/revisão no `PLAN.md` ou do `git log` (`git log --diff-filter=A -S '<texto da decisão>' -- PLAN.md`), não do dia de hoje.
+4. **Data errada**: a data tem de vir da fase/revisão no `PLAN.md` ou do `git log` (`git log -S '<texto da decisão>' -- PLAN.md`, o commit mais antigo), não do dia de hoje.
 5. **Ligações partidas**: caminhos relativos para `../../PLAN.md`, `../operacoes.md` e entre ADRs.
 
 ## Tabela dos ADRs (fontes a ler antes de escrever)
@@ -57,7 +57,7 @@ Correr na raiz da worktree, com `F=docs/adr/NNN-….md`:
 for h in '- **Estado:** Aceite' '- **Data:** ' '- **Ticket:** [#87]' '- **Origem:** ' '## Contexto' '## Opções consideradas' '## Decisão' '## Consequências'; do grep -qF -- "$h" "$F" || echo "FALTA: $h"; done
 grep -oE 'decis(ão|ões) [0-9, –e]+' "$F" | grep -oE '[0-9]+' | awk '$1>277{print "NÃO EXISTE: " $1}'
 grep -oE '\]\(\.[^)#]+' "$F" | sed 's/](//' | while read -r l; do [ -e "docs/adr/$l" ] || echo "LIGAÇÃO PARTIDA: $l"; done
-"$HOME/Desktop/Rich baby/Lost&Found/node_modules/.bin/prettier" --check "$F"
+pnpm exec prettier --check "$F"
 ```
 
 Esperado: nenhuma linha `FALTA`, `NÃO EXISTE` ou `LIGAÇÃO PARTIDA`, e o Prettier diz «All matched files use Prettier code style!».
@@ -74,8 +74,8 @@ Esperado: nenhuma linha `FALTA`, `NÃO EXISTE` ou `LIGAÇÃO PARTIDA`, e o Prett
 
 - Produces: o índice (tabela `| ADR | Título | Estado | Ticket |`) a que cada tarefa seguinte acrescenta a sua linha.
 
-- [ ] **Step 1:** Escrever o README a partir do do senior-care (`~/Desktop/Rich baby/CoopHousing/senior-care-platform/docs/adr/README.md`): o mesmo parágrafo de abertura, as mesmas regras, mais uma regra: «Os ADR-001 a 012 foram registados a posteriori (#87) a partir do `PLAN.md`; o `PLAN.md` mantém-se como histórico e notas de implementação.» Índice vazio (só o cabeçalho). O modelo inclui a linha opcional `- **Origem:**`.
-- [ ] **Step 2:** `prettier --check docs/adr/README.md` (caminho como na Verificação comum). Esperado: passa.
+- [ ] **Step 1:** Escrever o README a partir do do senior-care (`docs/adr/README.md` do repositório senior-care-platform): o mesmo parágrafo de abertura, as mesmas regras, mais uma regra: «Os ADR-001 a 012 foram registados a posteriori (#87) a partir do `PLAN.md`; o `PLAN.md` mantém-se como histórico e notas de implementação.» Índice vazio (só o cabeçalho). O modelo inclui a linha opcional `- **Origem:**`.
+- [ ] **Step 2:** `pnpm exec prettier --check docs/adr/README.md`. Esperado: passa.
 - [ ] **Step 3:** Commit com o desenho e o plano: `git add docs/adr/README.md docs/superpowers && git commit -m "docs(adr): índice e regras dos ADRs"`.
 
 ### Tasks 2–5 (PR 1): ADR-001, 002, 008, 009 · Tasks 6–11 (PR 2): ADR-003, 004, 005, 006, 007, 010 · Tasks 12–13 (PR 3): ADR-011, 012
@@ -104,7 +104,7 @@ No ADR-012, a secção Decisão termina com: «O fornecedor do servidor fica par
 
 - [ ] **Step 1:** No `CLAUDE.md`, a frase de abertura da secção passa a: «Decisões de arquitetura: `docs/adr/` (começa pelo `docs/adr/README.md`). **Não contrariar um ADR aceite**; se algo pedir uma mudança, propõe-se um ADR novo. Resumo abaixo; detalhe e porquê no ADR e no PLAN.md §8.» As linhas do resumo ficam.
 - [ ] **Step 2:** No topo do §8 do `PLAN.md`, uma linha: «As decisões de arquitetura estão resumidas em ADRs (`docs/adr/`, #87). Esta lista continua a ser o registo completo.»
-- [ ] **Step 3:** `prettier --check CLAUDE.md PLAN.md docs/adr`. Esperado: passa.
+- [ ] **Step 3:** `pnpm exec prettier --check CLAUDE.md PLAN.md docs/adr`. Esperado: passa.
 - [ ] **Step 4:** Commit: `git commit -am "docs: apontar para os ADRs no CLAUDE.md e no PLAN.md"`.
 
 ### Task 15: Abrir os PRs

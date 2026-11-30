@@ -3,7 +3,7 @@
 - **Estado:** Aceite
 - **Data:** 2026-09-25
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
-- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1, §6 e §7 (Fase 0), das decisões 5, 8, 10 e 11 do §8 e das respostas às perguntas bloqueantes de 25-09-2026; versões atuais e a imagem própria do Postgres em [`CLAUDE.md`](../../CLAUDE.md) («Stack» e «Decisões tomadas»).
+- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1, §6 e §7 (Fase 0), de [`docs/operacoes.md`](../operacoes.md) §3, das decisões 5, 8, 10 e 11 do §8 e das respostas às perguntas bloqueantes de 25-09-2026; versões atuais e a imagem própria do Postgres em [`CLAUDE.md`](../../CLAUDE.md) («Stack» e «Decisões tomadas»).
 
 ## Contexto
 
@@ -29,7 +29,7 @@ As alternativas à stack em si não foram registadas na altura. Ficaram registad
   - `packages/config`: ESLint (flat config), tsconfig base e Prettier.
 - **TypeScript** em todo o repositório.
 - **Desenvolvimento local** com `docker-compose.yml` (Postgres, MinIO, Mailpit, API e web) e uma BD de teste à parte (`docker-compose.test.yml`).
-- **Ficheiros** num armazenamento compatível com S3: MinIO em local (`bitnamilegacy/minio`, porque a MinIO deixou de publicar imagens; alternativa `rustfs/rustfs`); em produção, MinIO no servidor (perfil `local-s3`) ou um fornecedor S3 externo (ADR-012; a decisão 8 previa só S3 real).
+- **Ficheiros** num armazenamento compatível com S3: MinIO em local (`bitnamilegacy/minio`, porque a MinIO deixou de publicar imagens; alternativa `rustfs/rustfs`); em produção, MinIO no servidor (perfil `local-s3`) ou um fornecedor S3 externo ([`docs/operacoes.md`](../operacoes.md) §3, ADR-012; a decisão 8 previa só S3 real).
 - As versões de cada peça estão no [`CLAUDE.md`](../../CLAUDE.md) e nos `package.json`.
 
 ## Consequências
