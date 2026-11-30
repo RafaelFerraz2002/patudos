@@ -45,6 +45,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm --filter api prisma:generate
+      # Cache do Jest do mobile entre execuções: a frio, o primeiro teste de cada ficheiro paga a
+      # transformação dos módulos (~2,5 s em vez de ~0,25 s) e, com o runner carregado, passava dos
+      # 5 s por teste (#92). Uma chave por lockfile; sem ela, aproveita a mais recente.
+      - uses: actions/cache@v4
+        with:
+          path: apps/mobile/node_modules/.cache/jest
+          key: jest-mobile-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json') }}
+          restore-keys: jest-mobile-${{ runner.os }}-
       - run: pnpm test
 
   e2e:

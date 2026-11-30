@@ -110,9 +110,13 @@ describe('useHealthEntry', () => {
       pages: [{ items: [entry('e1', { title: 'Raiva' })], nextCursor: null }],
       pageParams: [undefined],
     });
-    api.get.mockResolvedValue(entry('e1', { title: 'Raiva (fresh)' }));
+    // The refresh stays pending until the cached value has been checked: with an already resolved
+    // mock, the async renderHook could flush it first and the first expectation lost the race (#92).
+    let refresh!: (fresh: HealthEntry) => void;
+    api.get.mockReturnValue(new Promise<HealthEntry>((resolve) => (refresh = resolve)));
     const { result } = await renderHook(() => useHealthEntry(ANIMAL, 'e1'), { wrapper });
     expect(result.current.data?.title).toBe('Raiva');
+    await act(async () => refresh(entry('e1', { title: 'Raiva (fresh)' })));
     await waitFor(() => expect(result.current.data?.title).toBe('Raiva (fresh)'));
   });
 
