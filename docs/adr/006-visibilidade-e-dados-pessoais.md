@@ -15,7 +15,7 @@ A parte social mistura conteúdo público, conteúdo só para seguidores, bloque
 
 ## Decisão
 
-- **Serialização por DTO de saída explícito**: nunca devolver entidades Prisma. `microchip`, `email`, `phone` e as localizações exatas só saem em DTOs do próprio dono. Um teste e2e procura `microchip`, `email` e `phone` nas respostas públicas (§2).
+- **Serialização por DTO de saída explícito**: nunca devolver entidades Prisma. `microchip` e o boletim só saem em DTOs do próprio dono; `email`, `phone` e as localizações exatas só saem nas condições do §2 (o telefone e o email no chat, se o próprio ativar a partilha; as localizações exatas conforme o ADR-004). Um teste e2e procura `microchip`, `email` e `phone` nas respostas públicas (§2).
 - **A visibilidade decide-se num só sítio** (`posts/post-visibility.ts`), usado em todas as leituras de publicações e comentários (post, likes, comentários, grelha, feeds): bloqueio nos dois sentidos, conteúdo oculto pela moderação, `FOLLOWERS` e contas suspensas (decisões 16 e 275).
 - **Bloquear é simétrico** e remove os follows nos dois sentidos; com sessão, um bloqueio também esconde o perfil da organização e os seus itens `ORG` do mapa e do `nearby` (decisões 17 e 74).
 - **Uma conta suspensa desaparece da parte social para todos**, incluindo anónimos, por filtro na leitura (`activeAccount`, também no feed «Perto de ti» e nas leituras públicas de animais e seguidores): a suspensão não esconde nem apaga o conteúdo social na escrita (decisão 275). Uma organização suspensa a meio de uma leitura sai também da lista de locais (decisão 122).

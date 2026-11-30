@@ -18,10 +18,10 @@ O Patudos vive de localizações: a zona onde cada pessoa quer receber alertas, 
 
 ## Decisão
 
-- **O desvio aplica-se na escrita, nunca na leitura**, e de forma **determinística** quando o mesmo utilizador pode gravar várias vezes:
+- **O desvio aplica-se na escrita, nunca na leitura.** É **determinístico** onde o mesmo ponto se volta a gravar (zona de alerta e publicações) e aleatório, uma vez por registo, nos avistamentos e encontrados:
   - zona de alerta: desvio de ~200 m tirado de um hash do utilizador com um segredo (`GEO_FUZZ_SECRET`) e arredondado a uma grelha de 100 m; nunca é pública (decisão 20). Regravar sem mexer no marcador não volta a deslocar o ponto (decisão 29);
   - publicações: o ponto exato nunca chega à BD; guarda-se um ponto deslocado por autor e por célula de 500 m, e o público só vê a distância arredondada ao km, com raio em km inteiros (decisões 15 e 44; a 44 substitui o desvio aleatório e os 0,1 km originais da 15);
-  - avistamentos e encontrados: guardam o par exato/público (`location` + `publicLocation`), com o desvio aplicado uma vez na escrita (decisão 21).
+  - avistamentos e encontrados: guardam o par exato/público (`location` + `publicLocation`), com um desvio aleatório de 100–300 m aplicado uma vez na escrita; cada registo é escrito uma vez, por isso não há pontos do mesmo registo para fazer a média (decisão 21).
 - **Quem vê o ponto exato**, por tipo de dado (§2):
   - avistamento: só o dono do alerta;
   - encontrado: quem o reportou e o dono de um alerta ativo com correspondência, depois de quem encontrou responder no chat (decisões 2 e 21);

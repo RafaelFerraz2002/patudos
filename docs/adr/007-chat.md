@@ -16,12 +16,12 @@ O chat é onde o dono e quem encontrou o animal combinam o reencontro. Nasce sem
 
 ## Decisão
 
-- **Transporte:** REST + polling (TanStack Query com `refetchInterval` de 4 s com o ecrã aberto) + push para mensagens novas. Sem WebSockets no MVP.
-- **Cada conversa tem um contexto verificado pela API.** Numa leitura do QR, o `contextId` é o id do próprio `QrScan` de quem inicia, nunca o id do animal (decisão 36). O dono também pode iniciar a conversa com quem o contactou por uma leitura ou um avistamento com conta (decisão 47).
+- **Transporte:** REST + polling (com o ecrã aberto, a app consulta as mensagens a cada 4 s com o `refetchInterval` do TanStack Query) + push para mensagens novas. Sem WebSockets no MVP.
+- **Cada conversa tem um contexto verificado pela API.** Numa leitura do QR, o `contextId` é sempre o id de um `QrScan`, nunca o id do animal: o do próprio leitor (decisão 36) ou, quando é o dono a iniciar, uma leitura com conta de um animal seu. O dono também pode iniciar a conversa a partir de um avistamento com conta (decisão 47).
 - **Uma só conversa por reencontro:** se as mesmas duas pessoas já falam sobre o outro lado de uma correspondência não descartada, a API devolve essa conversa em vez de abrir outra (decisão 48).
 - **A partilha de telefone e email é simétrica e por conversa:** cada lado liga a sua; os contactos do outro só aparecem se ele os tiver ligado. Quem está bloqueado, nos dois sentidos, recebe 404 (decisão 27).
 
 ## Consequências
 
-- Não há ligação permanente para manter no servidor nem na app; as mensagens chegam com até 4 s de atraso com o ecrã aberto, e por push fora dele.
+- Não há ligação permanente para manter no servidor nem na app; com o ecrã aberto a app consulta a cada 4 s, e fora dele as mensagens novas chegam por push.
 - Passar a tempo real (WebSockets) pede um ADR novo.

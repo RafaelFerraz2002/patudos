@@ -3,7 +3,7 @@
 - **Estado:** Aceite
 - **Data:** 2026-09-25 (revisto na auditoria de 26-10-2026 e na Fase 5, 31-10-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
-- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Auth», «Rate limiting», «Emails») e §9, e das decisões 19, 31, 42, 43, 233, 237–240, 242, 258, 265, 266, 269 e 270 do §8.
+- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §1 («Auth», «Rate limiting», «Emails») e §9, e das decisões 19, 31, 42, 43, 233, 237–240, 242, 257, 258, 265, 266, 269 e 270 do §8.
 
 ## Contexto
 

@@ -29,4 +29,5 @@ As fotos de animais, publicações, avistamentos e logótipos chegam do telemóv
 
 - Nenhum EXIF chega a quem vê uma foto, e o original não fica guardado.
 - Um tipo novo de conteúdo com fotos tem de entrar em `PHOTO_LINKS`, senão as suas fotos são apagadas ao fim de 7 dias.
+- **Risco conhecido, não aceite:** a linha `Photo` apaga-se antes dos ficheiros; se o armazenamento falhar nesse momento, os ficheiros ficam no bucket público sem nova tentativa. A corrigir no [#93](https://github.com/RafaelFerraz2002/patudos/issues/93).
 - **Risco aceite:** como o tamanho só se verifica depois do PUT, podem chegar uploads grandes que são descartados; o rate limit de uploads por utilizador limita-o (decisão 13).
