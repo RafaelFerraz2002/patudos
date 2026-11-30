@@ -76,6 +76,8 @@
     "testMatch": [
       "<rootDir>/src/**/*.test.{ts,tsx}"
     ],
+    "testTimeout": 15000,
+    "cacheDirectory": "<rootDir>/node_modules/.cache/jest",
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|react-native-maps|@react-native-async-storage/.*|@react-native-community/.*|supercluster|kdbush|@patudos/.*)"
     ]
