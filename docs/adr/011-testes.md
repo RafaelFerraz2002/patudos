@@ -1,9 +1,9 @@
 # ADR-011: Testes
 
 - **Estado:** Aceite
-- **Data:** 2026-09-25 (completado em 27-09-2026 com a base de DevOps e em 30-10-2026)
+- **Data:** 2026-09-25 (completado em 27-09-2026 com a base de DevOps, em 30-10-2026 e em 30-11-2026)
 - **Ticket:** [#87](https://github.com/RafaelFerraz2002/patudos/issues/87)
-- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §7 (Fase 0), das decisões 7, 9, 34, 118, 167 e 254 do §8, de [`docs/operacoes.md`](../operacoes.md) §6–7 e do [`CLAUDE.md`](../../CLAUDE.md) (BD de teste).
+- **Origem:** registado a posteriori a partir do [`PLAN.md`](../../PLAN.md) §7 (Fase 0), das decisões 7, 9, 34, 118, 167 e 254 do §8, de [`docs/operacoes.md`](../operacoes.md) §6–7 e do [`CLAUDE.md`](../../CLAUDE.md) (BD de teste) e do [#92](https://github.com/RafaelFerraz2002/patudos/issues/92) (testes do mobile no CI).
 
 ## Contexto
 
@@ -18,7 +18,7 @@ O monorepo tem uma API com regras de privacidade e de acesso que não podem falh
 ## Decisão
 
 - **API e `shared`:** Vitest (unitários) e e2e com Supertest contra uma BD de teste própria (`docker-compose.test.yml`, porta 5433). O `globalSetup` faz `DROP SCHEMA public CASCADE`, só se a URL for `patudos_test`, e `prisma migrate deploy` (decisão 9).
-- **Mobile:** Jest (`jest-expo`), o caminho suportado pelo Expo (decisão 7), com `TZ=America/Sao_Paulo` para apanhar erros de datas de calendário que em UTC não se veem (decisão 167).
+- **Mobile:** Jest (`jest-expo`), o caminho suportado pelo Expo (decisão 7), com `TZ=America/Sao_Paulo` para apanhar erros de datas de calendário que em UTC não se veem (decisão 167). Cada teste tem 15 s e o CI guarda o cache do Jest entre execuções: a frio, o primeiro teste de cada ficheiro paga a transformação dos módulos e passava dos 5 s ([#92](https://github.com/RafaelFerraz2002/patudos/issues/92)).
 - **Além dos unitários** (decisão 34, `docs/operacoes.md` §6–7):
   - teste de contrato OpenAPI ↔ zod no e2e da API (ADR-009);
   - Playwright na página pública da web, na CI (`web-e2e`);
