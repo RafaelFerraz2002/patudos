@@ -12,12 +12,18 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 
 ## Índice
 
-| ADR                                         | Título                                   | Estado | Ticket                                                       |
-| ------------------------------------------- | ---------------------------------------- | ------ | ------------------------------------------------------------ |
-| [001](001-stack-e-monorepo.md)              | Stack e monorepo                         | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
-| [002](002-monolito-sem-filas.md)            | Monólito modular, sem filas              | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
-| [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy` | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
-| [009](009-contratos.md)                     | Contratos entre a API e as apps          | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| ADR                                         | Título                                               | Estado | Ticket                                                       |
+| ------------------------------------------- | ---------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| [001](001-stack-e-monorepo.md)              | Stack e monorepo                                     | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [002](002-monolito-sem-filas.md)            | Monólito modular, sem filas                          | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [003](003-autenticacao-e-limites.md)        | Autenticação e limites de pedidos                    | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [004](004-privacidade-localizacao.md)       | Privacidade da localização                           | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [005](005-fotos.md)                         | Fotos: bucket privado, processamento e sem metadados | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [006](006-visibilidade-e-dados-pessoais.md) | Visibilidade, DTOs do dono e dados pessoais          | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [007](007-chat.md)                          | Chat por REST, polling e push                        | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy`             | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [009](009-contratos.md)                     | Contratos entre a API e as apps                      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [010](010-offline-e-idempotencia.md)        | Offline e idempotência nos fluxos de emergência      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
 ## Modelo
 
