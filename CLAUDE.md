@@ -16,7 +16,8 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
    ```sh
    scripts/ticket-status.sh <nr> "Em curso"
    ```
-6. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+6. **Tickets sem código** (pesquisa, decisões, contas e tarefas do dono) não têm branch nem PR; o resultado fica no próprio ticket (um comentário com o que se decidiu e as ligações) ou em `docs/`, se for para durar. Só fecham depois de o utilizador concordar. Se o ticket mudar alguma coisa no repositório, segue o fluxo normal, com PR.
+7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
 
 ## Stack
 

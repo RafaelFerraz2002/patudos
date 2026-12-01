@@ -1,4 +1,4 @@
-# Caminhos que o Claude Code só edita depois de o dono confirmar (hook ~/.claude/hooks/guarda-ficheiros.sh).
+# Caminhos que o Claude Code nunca edita: o hook ~/.claude/hooks/guarda-ficheiros.sh recusa. Muda-os o dono.
 # Um padrão glob por linha, relativo à raiz do repositório. Os ADRs aceites já são protegidos pelo próprio hook.
 
 # Cliente Prisma gerado: regenera-se com `prisma generate`, não se edita.

@@ -3,7 +3,7 @@
   "extends": ["config:recommended"],
   "timezone": "Europe/Lisbon",
   "schedule": ["* * * * 0,6"],
-  "labels": ["deps"],
+  "labels": ["dependencies"],
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
   "semanticCommitScope": "deps",
