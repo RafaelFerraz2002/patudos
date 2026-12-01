@@ -18,6 +18,7 @@ O plano, o modelo de dados, os endpoints e o estado das fases estão em [PLAN.md
    ```
 6. **Tickets sem código** (pesquisa, decisões, contas e tarefas do dono) não têm branch nem PR; o resultado fica no próprio ticket (um comentário com o que se decidiu e as ligações) ou em `docs/`, se for para durar. Só fecham depois de o utilizador concordar. Se o ticket mudar alguma coisa no repositório, segue o fluxo normal, com PR.
 7. **Nunca** fazer push direto para `main`, force push, nem merge sem pedido explícito.
+8. **A seguir:** o milestone da fase (`.claude/projeto.md`) tem sempre 2–3 tickets abertos com a etiqueta `a-seguir`: os que fazem mais sentido fazer a seguir, pelas dependências, pelo que desbloqueiam e pela prioridade. Ao fechar um ticket, ou quando a fase muda, revê-os: tira a etiqueta aos que deixaram de ser os próximos, põe-na nos novos com um comentário curto a dizer porquê, e diz ao dono o que mudou (ele pode trocar). O painel do Notion mostra-os.
 
 ## Stack
 
