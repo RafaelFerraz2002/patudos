@@ -19,7 +19,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml,yaml}\"",
     "ci": "pnpm lint && pnpm typecheck && pnpm test",
-    "prepare": "husky"
+    "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "//": [
     "pnpm.auditConfig: high advisories with no usable fix inside the current majors.",
@@ -33,7 +33,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
-    "husky": "^9.1.7",
+    "lefthook": "^2.2.2",
     "lint-staged": "^17.6.0",
     "prettier": "^3.6.2",
     "turbo": "^2.11.4",

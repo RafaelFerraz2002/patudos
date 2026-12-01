@@ -19,7 +19,7 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
   TURBO_TELEMETRY_DISABLED: '1'
   NEXT_TELEMETRY_DISABLED: '1'
-  HUSKY: '0'
+  LEFTHOOK: '0'
   # prisma.config.ts needs a DATABASE_URL even for `prisma generate` (which never connects).
   # This is the throwaway e2e database from docker-compose.test.yml.
   DATABASE_URL: postgresql://patudos:patudos@localhost:5433/patudos_test

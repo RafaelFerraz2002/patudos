@@ -1,4 +1,4 @@
-// Conventional Commits, checked by .husky/commit-msg. Subjects may be in any case and may use
+// Conventional Commits, checked by the commit-msg hook in lefthook.yml. Subjects may be in any case and may use
 // em dashes or Portuguese words (the phase commits do); the scope, when present, must be listed.
 module.exports = {
   extends: ['@commitlint/config-conventional'],
