@@ -8,7 +8,7 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 - Cada ADR nasce de um ticket no GitHub e entra por PR, como o resto do código.
 - Um ADR aceite não se reescreve. Se a decisão mudar, cria-se um ADR novo com estado _Substitui ADR-NNN_, e o antigo passa a _Substituído por ADR-MMM_.
 - Escritos em português de Portugal.
-- Os ADR-001 a 012 registam a posteriori ([#87](https://github.com/RafaelFerraz2002/patudos/issues/87)) decisões que já estavam no [`PLAN.md`](../../PLAN.md). Entram em três PRs; o índice abaixo mostra os que já entraram. Cada um diz, na linha **Origem**, de que secções e decisões vem. O `PLAN.md` mantém-se como histórico e notas de implementação: o detalhe está lá, a decisão que não se pode contrariar está aqui.
+- Os ADR-001 a 012 registam a posteriori ([#87](https://github.com/RafaelFerraz2002/patudos/issues/87)) decisões que já estavam no [`PLAN.md`](../../PLAN.md). Cada um diz, na linha **Origem**, de que secções e decisões vem. O `PLAN.md` mantém-se como histórico e notas de implementação: o detalhe está lá, a decisão que não se pode contrariar está aqui.
 
 ## Índice
 
@@ -24,6 +24,8 @@ Um ADR regista **uma decisão de arquitetura**: o contexto, as opções que fora
 | [008](008-correspondencia-matchstrategy.md) | Correspondência atrás de `MatchStrategy`             | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [009](009-contratos.md)                     | Contratos entre a API e as apps                      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 | [010](010-offline-e-idempotencia.md)        | Offline e idempotência nos fluxos de emergência      | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [011](011-testes.md)                        | Testes                                               | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
+| [012](012-alojamento-e-operacoes.md)        | Alojamento e operações                               | Aceite | [#87](https://github.com/RafaelFerraz2002/patudos/issues/87) |
 
 ## Modelo
 

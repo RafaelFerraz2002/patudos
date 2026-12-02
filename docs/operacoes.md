@@ -7,8 +7,7 @@ Publicar na Play Store (ficha, Data safety, capturas, teste fechado, TODOs do re
 ## 1. Fluxo de trabalho no Git
 
 - `main` está sempre verde e publicável. Todo o trabalho entra por pull request (`feat/…`, `fix/…`, `chore/…`).
-- **Squash merge** para correções e alterações pequenas (um commit por PR).
-- **Merge commit** para as fases (preserva os commits das fatias verticais, que já são Conventional Commits).
+- **Squash merge** para tudo (um commit por PR, com o título do PR como mensagem). O repositório só permite squash; as fases marcam-se com a tag de versão.
 - Versões com tags anotadas `vX.Y.Z` em `main` (`git tag -a v0.4.0 -m "Fase 4" && git push origin v0.4.0`):
   a tag gera imagens `X.Y.Z` e `X.Y` e dispara o deploy (se estiver ativo).
 - Hooks locais (`lefthook.yml`, instalados pelo `pnpm install` via `prepare`, só dentro de um repositório git (as imagens Docker não têm git); os mesmos nos três projetos):
