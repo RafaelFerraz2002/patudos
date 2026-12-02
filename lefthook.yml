@@ -17,6 +17,6 @@ pre-commit:
       run: pnpm exec lint-staged
 
 commit-msg:
-  commands:
-    commitlint:
-      run: pnpm exec commitlint --edit {1}
+  scripts:
+    'commitlint.sh':
+      runner: sh
