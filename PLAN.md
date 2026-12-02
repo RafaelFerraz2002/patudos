@@ -301,6 +301,8 @@ WebSockets para chat, cache/CDN de imagens.
 
 ## 8. Decisões que alteram o documento original
 
+As decisões de arquitetura estão resumidas em ADRs ([`docs/adr/`](docs/adr/README.md), #87). Esta lista continua a ser o registo completo.
+
 1. **Desvio aleatório de ~200 m na zona** — se for aleatório a cada gravação, gravar várias vezes e fazer a média revela a morada. → desvio determinístico por utilizador + grelha.
 2. **Local do “encontrei” apanhado automaticamente** — com “está comigo” é muitas vezes a casa de quem encontrou. → exato guardado, público aproximado, exato só para o dono de um alerta ativo com correspondência depois de quem encontrou responder no chat (decisão 21); a nota do encontrado é pública e o formulário avisa para não incluir moradas nem telefones.
 3. **“Última vez visto” exato e com a posição atual por defeito** — muitas vezes é a casa do dono. Mantém-se exato (requisito explícito), com aviso no formulário.
