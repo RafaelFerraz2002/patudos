@@ -17,6 +17,6 @@ pre-commit:
       run: pnpm exec lint-staged
 
 commit-msg:
-  commands:
-    commitlint:
-      run: pnpm exec commitlint --edit "$(git rev-parse --git-path COMMIT_EDITMSG)"
+  scripts:
+    'commitlint.sh':
+      runner: sh
